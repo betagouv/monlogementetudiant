@@ -4,12 +4,12 @@ import { useTranslations } from 'next-intl'
 import { FC } from 'react'
 
 import { LanguageLink } from '~/components/ui/header/langage-selection/language-link'
-import { AvailableLocales, resolveLocale } from '~/i18n/locales'
+import { AvailableLocales, resolveLocale, SERVED_LOCALES } from '~/i18n/locales'
 
 export const LanguageSelect: FC = async () => {
   const cookieStore = await cookies()
   const lang = resolveLocale(cookieStore.get('NEXT_LOCALE')?.value)
-  const availablesLocales = [AvailableLocales.FR, AvailableLocales.EN]
+  const availablesLocales = SERVED_LOCALES
   const t = useTranslations('languages')
 
   const fullNameByLang = {
