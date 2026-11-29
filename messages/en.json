@@ -171,7 +171,9 @@
   "header": {
     "a11y": {
       "toolsNavigation": "Tools",
-      "mobileNavigation": "Mobile menu"
+      "mobileNavigation": "Mobile menu",
+      "menu": "Menu",
+      "close": "Close"
     },
     "title": "Mon Logement Étudiant",
     "description": "Making access to social housing easier for students",
@@ -199,6 +201,10 @@
     }
   },
   "footer": {
+    "websiteMap": "Website map",
+    "accessibilityStatus": "Accessibility: non compliant",
+    "licenseName": "etalab-2.0 license",
+    "license": "Unless stated otherwise, all content of this website is under the <link>etalab-2.0 license</link>",
     "linkList": {
       "departmentsCategoryName": "Departments",
       "citiesCategoryName": "Student cities"

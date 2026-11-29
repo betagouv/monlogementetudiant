@@ -1,13 +1,12 @@
 'use client'
 
-import { Header } from '@codegouvfr/react-dsfr/Header'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { BrandTop } from '~/components/ui/brand-top'
+import { DsfrHeader } from '~/components/ui/header/dsfr-header'
 import type { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { TUser } from '~/lib/types'
 import { buildHref } from '~/utils/preserve-query-params'
-import { HeaderA11y } from './header-a11y'
 import { OwnerSwitcher } from './owner-switcher'
 import { UserConnectedDropdown } from './user-connected-dropdown'
 import { WorkspaceHeaderNavigation } from './workspace-navigation'
@@ -50,7 +49,7 @@ export function WorkspaceHeaderClient({
 
   return (
     <div>
-      <Header
+      <DsfrHeader
         homeLinkProps={{
           href: dashboardHref,
           title: t('metadata.workspace.title'),
@@ -80,7 +79,6 @@ export function WorkspaceHeaderClient({
         }
         className="fr-header"
       />
-      <HeaderA11y />
     </div>
   )
 }
