@@ -1,6 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
 import { FC } from 'react'
@@ -73,7 +74,7 @@ export const FindStudentAccomodationNeighborsResults: FC<FindStudentAccomodation
       <h2 className="fr-h4 fr-mb-1w">{t('expandedTitle', { city: formatCityWithPreposition(locale, 'de', cityName) })}</h2>
       <p className="fr-text--sm fr-mb-3w">{t('expandedDescription')}</p>
 
-      <ul className={`fr-raw-list ${styles.grid}`}>
+      <ul className={clsx('fr-raw-list', styles.grid)}>
         {expandedFeatures.map((accommodation) => (
           <li key={accommodation.id} className={cardListStyles.item}>
             <AccomodationCard accomodation={accommodation} showFavorite={showFavorite} targetBlank={targetBlank} user={user} />

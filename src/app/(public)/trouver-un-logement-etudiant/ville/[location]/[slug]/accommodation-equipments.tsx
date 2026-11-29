@@ -2,9 +2,10 @@
 
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
-import { KeyboardEvent, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import toggleStyles from '~/components/shared/equipments-toggle.module.css'
 import { EQUIPMENTS, getEquipmentLabelKey } from '~/helpers/equipments'
+import { useTabs } from '~/hooks/use-tabs'
 import { TAccomodationDetails } from '~/schemas/accommodations/accommodations'
 import styles from './logement.module.css'
 
@@ -20,7 +21,6 @@ type Category = 'collective' | 'individual'
 export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmentsProps) => {
   const t = useTranslations('accomodation')
   const id = useId()
-  const tabRefs = useRef<Partial<Record<Category, HTMLButtonElement | null>>>({})
   const hasCollective = collectiveEquipments.some((e) => accommodation[e.key as keyof TAccomodationDetails])
   const hasIndividual = individualEquipments.some((e) => accommodation[e.key as keyof TAccomodationDetails])
 
@@ -35,32 +35,11 @@ export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmen
   ].filter((c) => c.visible)
 
   const titleId = `${id}-title`
-  const tabId = (category: Category) => `${id}-tab-${category}`
-  const panelId = (category: Category) => `${id}-panel-${category}`
-
-  // RGAA 7.1 / 7.3 : navigation entre onglets aux flèches, Début et Fin (motif « tabs » ARIA).
-  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const index = categories.findIndex((c) => c.key === activeCategory)
-    const targetIndex = (() => {
-      switch (event.key) {
-        case 'ArrowRight':
-          return (index + 1) % categories.length
-        case 'ArrowLeft':
-          return (index - 1 + categories.length) % categories.length
-        case 'Home':
-          return 0
-        case 'End':
-          return categories.length - 1
-        default:
-          return null
-      }
-    })()
-    if (targetIndex === null) return
-    event.preventDefault()
-    const target = categories[targetIndex].key
-    setActiveCategory(target)
-    tabRefs.current[target]?.focus()
-  }
+  const { getTabProps, getPanelProps } = useTabs({
+    tabs: categories.map((category) => category.key),
+    activeTab: activeCategory,
+    onTabChange: setActiveCategory,
+  })
 
   return (
     <div className={styles.section}>
@@ -74,15 +53,7 @@ export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmen
             return (
               <button
                 key={category.key}
-                ref={(node) => {
-                  tabRefs.current[category.key] = node
-                }}
-                id={tabId(category.key)}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                aria-controls={panelId(category.key)}
-                tabIndex={isActive ? 0 : -1}
+                {...getTabProps(category.key)}
                 className={clsx(
                   'fr-btn fr-btn--sm',
                   isActive ? 'fr-btn--secondary fr-text--bold' : 'fr-btn--tertiary',
@@ -90,7 +61,6 @@ export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmen
                   isActive && toggleStyles.equipmentsToggleButtonActive,
                 )}
                 onClick={() => setActiveCategory(category.key)}
-                onKeyDown={onTabKeyDown}
               >
                 {category.label}
               </button>
@@ -102,14 +72,7 @@ export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmen
       {categories.map((category) => {
         const equipments = category.key === 'collective' ? collectiveEquipments : individualEquipments
         return (
-          <div
-            key={category.key}
-            role="tabpanel"
-            id={panelId(category.key)}
-            aria-labelledby={tabId(category.key)}
-            hidden={activeCategory !== category.key}
-            tabIndex={0}
-          >
+          <div key={category.key} {...getPanelProps(category.key)} hidden={activeCategory !== category.key}>
             <ul className={styles.equipmentsGrid}>
               {equipments.map((equipment) => {
                 const value = accommodation[equipment.key as keyof TAccomodationDetails]

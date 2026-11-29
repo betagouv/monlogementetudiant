@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { StudentAccommodationFavorite } from '~/components/student-space/favorites/student-accommodation-favorite'
 import cardListStyles from '~/components/ui/card-list.module.css'
 import { getFavorites } from '~/server/student/get-favorites'
@@ -9,7 +10,7 @@ export const StudentFavorites = async () => {
   const favorites = await getFavorites()
 
   return (
-    <ul className={`fr-raw-list ${styles.container}`}>
+    <ul className={clsx('fr-raw-list', styles.container)}>
       {favorites.results.map(({ accommodation, application }) => (
         <li key={accommodation.slug} className={cardListStyles.item}>
           <StudentAccommodationFavorite accomodation={accommodation} user={session?.user} application={application} />

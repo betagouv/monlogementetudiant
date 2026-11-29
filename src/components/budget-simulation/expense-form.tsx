@@ -6,7 +6,7 @@ import { Select } from '@codegouvfr/react-dsfr/Select'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { NewWindowHint } from '~/components/ui/new-window'
 import { RentSearchModal } from '~/components/ui/rent-search-modal'
 import { CVEC_AMOUNT, EXPENSE_RANGES, ExpenseType, useBudgetSimulator, YEARLY_ONLY_EXPENSE_TYPES } from './budget-simulator-context'
@@ -41,31 +41,28 @@ export function ExpenseForm() {
     'apartmentEquipment',
   ] as ExpenseType[]
 
-  const rowsRef = useRef<HTMLDivElement>(null)
-  const shouldFocusNewRow = useRef(false)
+  // RGAA 12.8 : la ligne ajoutée reçoit le focus sur son premier champ dès son montage.
+  const typeToFocus = useRef<ExpenseType | null>(null)
+  const focusIfAdded = (type: ExpenseType) => (element: HTMLSelectElement | null) => {
+    if (!element || typeToFocus.current !== type) return
+    typeToFocus.current = null
+    element.focus()
+  }
 
   const handleAddExpenseType = () => {
     const unusedType = expenseTypes.find((type) => !state.activeExpenseTypes.includes(type))
     if (unusedType) {
-      shouldFocusNewRow.current = true
+      typeToFocus.current = unusedType
       addExpenseType(unusedType)
     }
   }
-
-  // RGAA 12.8 : après l'ajout d'une ligne, le focus est placé sur son premier champ.
-  const rowsCount = state.activeExpenseTypes.length
-  useEffect(() => {
-    if (!shouldFocusNewRow.current || rowsCount === 0) return
-    shouldFocusNewRow.current = false
-    rowsRef.current?.querySelector<HTMLSelectElement>('fieldset:last-of-type select')?.focus()
-  }, [rowsCount])
 
   const handleRemoveExpenseType = (type: ExpenseType) => removeExpenseType(type)
 
   const canAddMore = state.activeExpenseTypes.length < expenseTypes.length
 
   return (
-    <div ref={rowsRef} className="fr-flex fr-direction-column fr-flex-gap-4v">
+    <div className="fr-flex fr-direction-column fr-flex-gap-4v">
       {state.activeExpenseTypes.map((type, index) => {
         const yearlyOnly = YEARLY_ONLY_EXPENSE_TYPES.includes(type as (typeof YEARLY_ONLY_EXPENSE_TYPES)[number])
 
@@ -77,6 +74,7 @@ export function ExpenseForm() {
                 className={styles.select}
                 label={t('categoryLabel')}
                 nativeSelectProps={{
+                  ref: focusIfAdded(type),
                   value: type,
                   onChange: (e) => replaceExpenseType(type, e.target.value as ExpenseType),
                 }}

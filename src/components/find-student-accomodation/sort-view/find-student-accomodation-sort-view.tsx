@@ -1,9 +1,10 @@
 'use client'
 
 import { SegmentedControl } from '@codegouvfr/react-dsfr/SegmentedControl'
+import clsx from 'clsx'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsString, useQueryStates } from 'nuqs'
-import { FC, useEffect, useRef } from 'react'
+import { FC } from 'react'
 import { tss } from 'tss-react'
 import { useAccomodations } from '~/hooks/use-accomodations'
 import { trackEvent } from '~/lib/tracking'
@@ -29,13 +30,10 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
 
   // React ne met à jour que la propriété `checked` des boutons radio contrôlés : l'attribut
   // HTML restait figé sur la vue initiale et les technologies d'assistance restituaient un état
-  // erroné (RGAA 7.1). On resynchronise l'attribut à chaque changement de vue.
-  const viewSwitchRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    viewSwitchRef.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((input) => {
-      input.defaultChecked = input.checked
-    })
-  }, [queryStates.vue])
+  // erroné (RGAA 7.1). La ref (recréée à chaque rendu) resynchronise l'attribut.
+  const syncCheckedAttribute = (checked: boolean) => (input: HTMLInputElement | null) => {
+    if (input) input.defaultChecked = checked
+  }
 
   const pluralize = sPluriel(accommodations?.count ?? 0)
   const title =
@@ -57,7 +55,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
         )}
       </div>
       <div className={classes.container}>
-        <div ref={viewSwitchRef} className={`fr-hidden fr-unhidden-md ${classes.viewSwitch}`}>
+        <div className={clsx('fr-hidden fr-unhidden-md', classes.viewSwitch)}>
           <SegmentedControl
             hideLegend
             legend={t('view')}
@@ -67,6 +65,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
                 iconId: 'ri-layout-grid-2-line',
                 nativeInputProps: {
                   checked: queryStates.vue === 'grille',
+                  ref: syncCheckedAttribute(queryStates.vue === 'grille'),
                   onChange: () => {
                     trackEvent({ category: 'Recherche', action: 'changement vue', name: 'grille' })
                     setQueryStates({ vue: 'grille' })
@@ -78,6 +77,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
                 iconId: 'ri-road-map-fill',
                 nativeInputProps: {
                   checked: queryStates.vue === 'carte',
+                  ref: syncCheckedAttribute(queryStates.vue === 'carte'),
                   onChange: () => {
                     trackEvent({ category: 'Recherche', action: 'changement vue', name: 'carte' })
                     setQueryStates({ vue: 'carte' })
