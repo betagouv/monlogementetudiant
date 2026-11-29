@@ -85,19 +85,19 @@ export const AccommodationResidence = async ({ accommodation }: AccommodationRes
                   key={accommodation.type}
                 >
                   <div className="fr-flex fr-flex-gap-2v">
-                    <span className="ri-user-line fr-text--bold">{accommodation.title}</span>
+                    <p className="ri-user-line fr-text--bold fr-mb-0">{accommodation.title}</p>
                     <TooltipHoverOnly id={`tooltip-residence-${accommodation.type}`} title={accommodation.tooltip} />
                   </div>
 
                   {accommodation.superficieMin && accommodation.superficieMax && (
-                    <span className="fr-text--sm fr-mb-0">
+                    <p className="fr-text--sm fr-mb-0">
                       {accommodation.superficieMin === accommodation.superficieMax
                         ? `${formatSurface(accommodation.superficieMin)} m²`
                         : t('surfaceRange', {
                             min: formatSurface(accommodation.superficieMin),
                             max: formatSurface(accommodation.superficieMax),
                           })}
-                    </span>
+                    </p>
                   )}
 
                   <p className="fr-mb-0">

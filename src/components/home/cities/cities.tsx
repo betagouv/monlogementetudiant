@@ -19,26 +19,29 @@ export const CitiesSection = async () => {
           </div>
           <div className={clsx('fr-flex fr-direction-column fr-flex-gap-6v', styles.citiesContent)}>
             <h2 className={clsx('fr-text--center fr-h2 fr-mb-0', styles.citiesTitle)}>{tHome('cities.title')}</h2>
-            <div className={clsx('fr-flex fr-flex-wrap fr-flex-gap-4v', styles.citiesGrid)}>
+            <ul className={clsx('fr-raw-list fr-flex fr-flex-wrap fr-flex-gap-4v', styles.citiesGrid)}>
               {sortedPopularCities.map((city) => (
-                <Button
-                  className={styles.cityButton}
-                  linkProps={{ href: `/trouver-un-logement-etudiant/ville/${city.slug}` }}
-                  key={city.id}
-                  priority="secondary"
-                >
-                  {city.name}
-                </Button>
+                <li key={city.id}>
+                  <Button
+                    className={styles.cityButton}
+                    linkProps={{ href: `/trouver-un-logement-etudiant/ville/${city.slug}` }}
+                    priority="secondary"
+                  >
+                    {city.name}
+                  </Button>
+                </li>
               ))}
-              <Button
-                priority="tertiary"
-                linkProps={{ href: '/trouver-un-logement-etudiant' }}
-                iconPosition="right"
-                iconId="ri-arrow-right-line"
-              >
-                {tHome('cities.moreButton')}
-              </Button>
-            </div>
+              <li>
+                <Button
+                  priority="tertiary"
+                  linkProps={{ href: '/trouver-un-logement-etudiant' }}
+                  iconPosition="right"
+                  iconId="ri-arrow-right-line"
+                >
+                  {tHome('cities.moreButton')}
+                </Button>
+              </li>
+            </ul>
           </div>
         </div>
       </div>

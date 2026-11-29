@@ -23,7 +23,7 @@ export default async function StudentAlertsPage() {
     <>
       <div className="fr-border-right fr-border-top fr-border-bottom fr-px-6w fr-py-5w">
         <h1>{t('pageTitle')}</h1>
-        <span className="fr-text--xl fr-text-mention--grey">{t('pageDescription')}</span>
+        <p className="fr-text--xl fr-text-mention--grey fr-mb-0">{t('pageDescription')}</p>
       </div>
       <div
         className={clsx(

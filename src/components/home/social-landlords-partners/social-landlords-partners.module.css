@@ -50,7 +50,12 @@
   outline-color: #fff;
 }
 
-.partnersTitle {
+/**
+ * La classe utilitaire .fr-h1 du DSFR impose la couleur de titre (gris foncé) avec la même
+ * spécificité : selon l'ordre de chargement des feuilles, le titre passait en noir sur ce fond
+ * bleu nuit (RGAA 3.2). On renforce la spécificité pour garantir le blanc (11,6:1).
+ */
+.partnersContent .partnersTitle {
   margin: 0;
   color: white;
 }

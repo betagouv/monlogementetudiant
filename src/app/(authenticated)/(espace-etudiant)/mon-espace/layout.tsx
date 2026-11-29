@@ -13,10 +13,11 @@ import { getServerSession } from '~/services/better-auth'
 
 export const generateMetadata = async () => {
   const t = await getTranslations('metadata')
+  // Le template d'un layout remplace celui du parent : on y répète le nom du site (RGAA 8.6).
   return {
     description: t('student.workspace.description'),
     title: {
-      template: `%s - ${t('student.workspace.shortTitle')}`,
+      template: `%s - ${t('student.workspace.shortTitle')} - ${t('title')}`,
       default: t('student.workspace.title'),
     },
     robots: {

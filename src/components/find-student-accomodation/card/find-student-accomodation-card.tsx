@@ -29,6 +29,7 @@ type AccomodationCardProps = {
   className?: string
   showFavorite?: boolean
   targetBlank?: boolean
+  titleAs?: 'h2' | 'h3'
   user?: TUser
 }
 
@@ -38,6 +39,7 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
   href,
   showFavorite = true,
   targetBlank = false,
+  titleAs = 'h3',
   user,
 }) => {
   const [selectedAccommodation] = useQueryState('id', parseAsString)
@@ -96,7 +98,7 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
       linkProps={{
         href: redirectUri,
         onClick: () => trackEvent({ category: 'Logement', action: 'clic carte logement', name: accomodation.slug }),
-        ...(targetBlank ? { target: '_blank', rel: 'noopener noreferrer', title: tA11y('linkNewWindow', { label: name }) } : {}),
+        ...(targetBlank ? { target: '_blank', rel: 'noopener noreferrer', 'aria-label': tA11y('linkNewWindow', { label: name }) } : {}),
       }}
       desc={
         <>
@@ -126,7 +128,8 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
       endDetail={updatedAt ? t('lastUpdate', { date: formatDay(new Date(updatedAt)) }) : undefined}
       size="small"
       title={<span className="fr-text-title--blue-france fr-mb-0">{name}</span>}
-      titleAs="h2"
+      // Les cartes sont listées par défaut sous un titre de niveau 2 (résultats, logements à proximité) (RGAA 9.1).
+      titleAs={titleAs}
     />
   )
 }

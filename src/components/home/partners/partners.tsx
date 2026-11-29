@@ -20,9 +20,9 @@ export const PartnersSection = async () => {
   return (
     <section className="fr-py-md-8w fr-py-4w fr-background-default--grey fr-border-top">
       <div className="fr-container fr-flex fr-direction-column fr-justify-content-center fr-align-items-center fr-flex-gap-4v">
-        <span className="fr-text--center">
+        <h2 className={`fr-text--center fr-text--md fr-text--regular fr-mb-0 ${styles.label}`}>
           {tHome.rich('institutionalPartners.label', { bold: (chunks) => <strong>{chunks}</strong> })}
-        </span>
+        </h2>
         <div className="fr-flex fr-direction-column fr-direction-sm-row fr-justify-content-space-between">
           {logos.map((logo) => (
             <div key={logo.name} className={styles.partnerLogoItem}>

@@ -21,7 +21,8 @@ export const generateMetadata = async () => {
   const t = await getTranslations('metadata')
   return {
     description: t('description'),
-    title: t('title'),
+    // RGAA 8.6 — titre de page au format « Nom de la page - Mon Logement Étudiant ».
+    title: { template: `%s - ${t('title')}`, default: t('title') },
     robots: {
       index: env.NEXT_PUBLIC_APP_ENV === 'production',
       follow: env.NEXT_PUBLIC_APP_ENV === 'production',

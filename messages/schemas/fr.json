@@ -41,7 +41,7 @@
     "lastnameRequired": "Veuillez saisir votre nom",
     "lettersOnly": "Ce champ ne peut contenir que des lettres",
     "emailRequired": "Veuillez saisir votre email",
-    "emailInvalid": "Veuillez saisir un email valide",
+    "emailInvalid": "Veuillez saisir une adresse e-mail valide au format nom@exemple.fr",
     "passwordRequired": "Veuillez saisir votre mot de passe",
     "passwordMinLength": "Votre mot de passe doit contenir au moins 12 caractères",
     "passwordMinLengthWithRules": "Votre mot de passe doit contenir au moins 12 caractères, composé de chiffres, lettres et caractères spéciaux.",

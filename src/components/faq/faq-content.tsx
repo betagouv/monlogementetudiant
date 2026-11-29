@@ -70,7 +70,10 @@ export const getFaqContents = (t: TFaqContentsTranslator): TFaqQuestionsAnswers[
             <p>{t('chargesIncluded.water')}</p>
           </li>
         </ul>
-        <p className="fr-text--italic fr-m-0">{t('chargesIncluded.warning')}</p>
+        <p className="fr-text--italic fr-m-0">
+          <span aria-hidden="true">⚠️ </span>
+          {t('chargesIncluded.warning')}
+        </p>
         <p className={'fr-text--italic'}>
           {t('chargesIncluded.legal')}
           <Link target="_blank" href="https://www.service-public.fr/particuliers/vosdroits/F947" className="fr-link">
@@ -108,7 +111,10 @@ export const getFaqContents = (t: TFaqContentsTranslator): TFaqQuestionsAnswers[
             <p>{t.rich('energyPerformance.ges', { b: bold })}</p>
           </li>
         </ul>
-        <p className="fr-text--italic fr-m-0">{t('energyPerformance.note')}</p>
+        <p className="fr-text--italic fr-m-0">
+          <span aria-hidden="true">👉 </span>
+          {t('energyPerformance.note')}
+        </p>
       </>
     ),
   },

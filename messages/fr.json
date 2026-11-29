@@ -164,6 +164,10 @@
     }
   },
   "header": {
+    "a11y": {
+      "toolsNavigation": "Outils",
+      "mobileNavigation": "Menu mobile"
+    },
     "title": "Mon Logement Étudiant",
     "description": "Faciliter l'accès au logement social pour les étudiants",
     "alerts": "Alertes logements",
@@ -327,7 +331,8 @@
         "dossierFacileSelectType": "Type de logement",
         "consultDescription": "Vous serez redirigé vers le site de la résidence",
         "consultDescriptionCrous": "Vous serez redirigé vers trouverunlogement.lescrous.fr",
-        "consultDescriptionManager": "Vous serez redirigé vers le site {managerFormatted}",        "call": "Appeler le {phoneNumber}",
+        "consultDescriptionManager": "Vous serez redirigé vers le site {managerFormatted}",
+        "call": "Appeler le {phoneNumber}",
         "dossierFacileDescription": "Dossier de location numérique certifié",
         "link": "Copier le lien",
         "email": "Envoyer par email",
@@ -393,8 +398,7 @@
         "previous": "Précédent",
         "next": "Suivant"
       },
-      "count": "{count} logements",
-      "imageAlt": "Image de la résidence {name}"
+      "count": "{count} logements"
     },
     "nearbyEtablissements": {
       "title": "Établissements à proximité de la résidence",
@@ -823,7 +827,7 @@
         "intro": "Si une annonce indique \"cc\" (charges comprises), cela signifie que certaines charges sont incluses dans le loyer, comme :",
         "commonAreas": "L'entretien des parties communes",
         "water": "L'eau froide/chaude, voir l'électricité",
-        "warning": "⚠️ Vérifiez toujours précisément ce que couvrent les charges avant de signer.",
+        "warning": "Vérifiez toujours précisément ce que couvrent les charges avant de signer.",
         "legal": "Attention ! Le contrat de location et les quittances doivent toujours bien distinguer le montant du loyer (qui peut être encadré s’il s’agit de logements locatifs sociaux ou intermédiaires) et le montant des charges locatives récupérables dont la liste limitative est définie par décret. Vous pouvez trouver ces informations sur"
       },
       "furnished": {
@@ -835,7 +839,7 @@
         "question": "Qu’est-ce que le DPE et le GES ? Pourquoi est-ce important ?",
         "dpe": "<b>DPE (Diagnostic de performance énergétique)</b> : indique la consommation énergétique du logement (note de A à G).",
         "ges": "<b>GES (Gaz à effet de serre) </b> : mesure les émissions liées à l’énergie utilisée.",
-        "note": "👉 Un logement mal noté (E ou F : les logements en G sont interdits à la location depuis janvier 2025, sauf dérogations particulières) peut être mal isolé, coûteux à chauffer et inconfortable en été."
+        "note": "Un logement mal noté (E ou F : les logements en G sont interdits à la location depuis janvier 2025, sauf dérogations particulières) peut être mal isolé, coûteux à chauffer et inconfortable en été."
       },
       "whereToFind": {
         "question": "Où puis-je trouver ce type de logement étudiant ?",
@@ -1206,7 +1210,6 @@
       "loading": "Inscription en cours..."
     },
     "backToLogin": "Retour à la page de connexion",
-    "imageAlt": "S'inscrire",
     "successToast": "Votre demande d'inscription a bien été prise en compte. Si cette adresse email peut être utilisée, vous recevrez un email pour activer votre compte. Pensez à vérifier vos courriers indésirables.",
     "errorToast": "Une erreur est survenue lors de l'inscription."
   },
@@ -1250,6 +1253,7 @@
         "localAidsInfo": "Des aides locales complémentaires peuvent exister pour les étudiants : <strong>{name}</strong>"
       },
       "aids": {
+        "tabsLabel": "Résultats de la simulation",
         "eligibleCount": "Aides disponibles ({count})",
         "ineligibleCount": "Aides non disponibles ({count})",
         "disclaimerTitle": "Important : les montants indiqués sont des estimations.",
@@ -1629,6 +1633,7 @@
       "search": "Ma recherche",
       "installation": "Préparer mon installation",
       "personalInformations": "Informations personnelles",
+      "navLabel": "Menu de mon espace étudiant",
       "menuTitle": "Mon espace",
       "reportProblem": "Signaler un problème"
     },

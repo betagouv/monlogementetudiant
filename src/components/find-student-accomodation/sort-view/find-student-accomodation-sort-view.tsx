@@ -3,7 +3,7 @@
 import { SegmentedControl } from '@codegouvfr/react-dsfr/SegmentedControl'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsString, useQueryStates } from 'nuqs'
-import { FC } from 'react'
+import { FC, useEffect, useRef } from 'react'
 import { tss } from 'tss-react'
 import { useAccomodations } from '~/hooks/use-accomodations'
 import { trackEvent } from '~/lib/tracking'
@@ -27,6 +27,16 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
 
   const { classes } = useStyles({ hasResults: accommodations && accommodations.count > 0 })
 
+  // React ne met à jour que la propriété `checked` des boutons radio contrôlés : l'attribut
+  // HTML restait figé sur la vue initiale et les technologies d'assistance restituaient un état
+  // erroné (RGAA 7.1). On resynchronise l'attribut à chaque changement de vue.
+  const viewSwitchRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    viewSwitchRef.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((input) => {
+      input.defaultChecked = input.checked
+    })
+  }, [queryStates.vue])
+
   const pluralize = sPluriel(accommodations?.count ?? 0)
   const title =
     territory?.name && !queryStates['recherche-par-carte']
@@ -47,7 +57,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
         )}
       </div>
       <div className={classes.container}>
-        <div className="fr-hidden fr-unhidden-md">
+        <div ref={viewSwitchRef} className={`fr-hidden fr-unhidden-md ${classes.viewSwitch}`}>
           <SegmentedControl
             hideLegend
             legend={t('view')}
@@ -89,6 +99,12 @@ const useStyles = tss.withParams<{ hasResults?: boolean }>().create(({ hasResult
     },
     '50%': {
       opacity: 0.5,
+    },
+  },
+  // L'option active ne se distingue pas que par la couleur du contour : elle passe en gras (RGAA 3.1).
+  viewSwitch: {
+    '& input:checked + label': {
+      fontWeight: 700,
     },
   },
   container: {

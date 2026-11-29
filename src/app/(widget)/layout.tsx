@@ -19,7 +19,8 @@ export default async function WidgetLayout({
 }>) {
   const nonce = (await headers()).get('x-nonce') ?? undefined
   return (
-    <main className={styles.container}>
+    // Le widget est intégré en iframe dans des pages disposant de leur propre <main> (RGAA 9.2).
+    <div className={styles.container}>
       <Suspense>
         <WidgetMatomo nonce={nonce} />
       </Suspense>
@@ -29,6 +30,6 @@ export default async function WidgetLayout({
           {children}
         </WidgetCampaignProvider>
       </Suspense>
-    </main>
+    </div>
   )
 }

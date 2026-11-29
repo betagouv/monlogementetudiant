@@ -164,6 +164,10 @@
     }
   },
   "header": {
+    "a11y": {
+      "toolsNavigation": "Tools",
+      "mobileNavigation": "Mobile menu"
+    },
     "title": "Mon Logement Étudiant",
     "description": "Making access to social housing easier for students",
     "alerts": "Housing alerts",
@@ -327,7 +331,8 @@
         "dossierFacileSelectType": "Accommodation type",
         "consultDescription": "You will be redirected to the residence's website",
         "consultDescriptionCrous": "You will be redirected to trouverunlogement.lescrous.fr",
-        "consultDescriptionManager": "You will be redirected to {managerFormatted}'s website",        "call": "Call {phoneNumber}",
+        "consultDescriptionManager": "You will be redirected to {managerFormatted}'s website",
+        "call": "Call {phoneNumber}",
         "dossierFacileDescription": "Certified digital rental file",
         "link": "Copy link",
         "email": "Send by email",
@@ -393,8 +398,7 @@
         "previous": "Previous",
         "next": "Next"
       },
-      "count": "{count} accommodations",
-      "imageAlt": "Image of the {name} residence"
+      "count": "{count} accommodations"
     },
     "nearbyEtablissements": {
       "title": "Institutions near the residence",
@@ -823,7 +827,7 @@
         "intro": "If a listing says \"cc\" (charges comprises, i.e. charges included), it means that some charges are included in the rent, such as:",
         "commonAreas": "Upkeep of shared areas",
         "water": "Cold/hot water, and possibly electricity",
-        "warning": "⚠️ Always check exactly what the charges cover before signing.",
+        "warning": "Always check exactly what the charges cover before signing.",
         "legal": "Please note: the tenancy agreement and rent receipts must always clearly distinguish the rent amount (which may be regulated for social or intermediate rental housing) from the recoverable rental charges, whose exhaustive list is set by decree. You can find this information at"
       },
       "furnished": {
@@ -835,7 +839,7 @@
         "question": "What are the DPE and GES ratings? Why do they matter?",
         "dpe": "<b>DPE (energy performance certificate)</b>: shows the home's energy consumption (rated from A to G).",
         "ges": "<b>GES (greenhouse gases)</b>: measures the emissions linked to the energy used.",
-        "note": "👉 A poorly rated home (E or F: G-rated homes may no longer be rented out since January 2025, except under specific exemptions) may be poorly insulated, expensive to heat and uncomfortable in summer."
+        "note": "A poorly rated home (E or F: G-rated homes may no longer be rented out since January 2025, except under specific exemptions) may be poorly insulated, expensive to heat and uncomfortable in summer."
       },
       "whereToFind": {
         "question": "Where can I find this type of student housing?",
@@ -1206,7 +1210,6 @@
       "loading": "Creating your account..."
     },
     "backToLogin": "Back to sign-in page",
-    "imageAlt": "Sign up",
     "successToast": "Your registration request has been received. If this email address can be used, you will receive an email to activate your account. Remember to check your spam folder.",
     "errorToast": "An error occurred during registration."
   },
@@ -1250,6 +1253,7 @@
         "localAidsInfo": "Additional local aid may be available for students: <strong>{name}</strong>"
       },
       "aids": {
+        "tabsLabel": "Simulation results",
         "eligibleCount": "Available aid ({count})",
         "ineligibleCount": "Unavailable aid ({count})",
         "disclaimerTitle": "Important: the amounts shown are estimates.",
@@ -1629,6 +1633,7 @@
       "search": "My search",
       "installation": "Prepare my move-in",
       "personalInformations": "Personal information",
+      "navLabel": "Student area menu",
       "menuTitle": "My area",
       "reportProblem": "Report a problem"
     },

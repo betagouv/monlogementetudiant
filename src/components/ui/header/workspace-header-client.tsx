@@ -7,6 +7,7 @@ import { BrandTop } from '~/components/ui/brand-top'
 import type { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { TUser } from '~/lib/types'
 import { buildHref } from '~/utils/preserve-query-params'
+import { HeaderA11y } from './header-a11y'
 import { OwnerSwitcher } from './owner-switcher'
 import { UserConnectedDropdown } from './user-connected-dropdown'
 import { WorkspaceHeaderNavigation } from './workspace-navigation'
@@ -79,6 +80,7 @@ export function WorkspaceHeaderClient({
         }
         className="fr-header"
       />
+      <HeaderA11y />
     </div>
   )
 }

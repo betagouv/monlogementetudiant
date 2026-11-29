@@ -16,7 +16,7 @@ export const generateMetadata = async () => {
   const t = await getTranslations('metadata')
   return {
     description: t('home.description'),
-    title: t('home.title'),
+    title: { absolute: t('home.title') },
     robots: {
       index: env.NEXT_PUBLIC_APP_ENV === 'production',
       follow: env.NEXT_PUBLIC_APP_ENV === 'production',

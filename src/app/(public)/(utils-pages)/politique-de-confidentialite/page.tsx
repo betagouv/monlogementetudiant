@@ -164,6 +164,8 @@ export default async function PolitiqueDeConfidentialite() {
 
           <h2 className="fr-mt-6w fr-mb-2w">Combien de temps conservons-nous les données ?</h2>
           <Table
+            // RGAA 5.4 : titre du tableau restitué via un <caption> masqué visuellement.
+            caption="Combien de temps conservons-nous les données ?"
             noCaption
             fixed
             headers={['Catégories de données', 'Durée de la conservation']}
@@ -208,6 +210,8 @@ export default async function PolitiqueDeConfidentialite() {
             personnes suivantes auront accès aux données :
           </p>
           <Table
+            // RGAA 5.4 : titre du tableau restitué via un <caption> masqué visuellement.
+            caption="Quels sont nos sous-traitants ?"
             noCaption
             fixed
             headers={['Partenaire', 'Pays destinataire', 'Traitement réalisé', 'Garanties']}

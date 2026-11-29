@@ -26,7 +26,7 @@ export const AccommodationLocalisation = async ({ addresses, positions }: Accomm
         <h3 className="fr-h4">{t('location.title')}</h3>
         {sorted.map((a, i) => (
           <div key={`${a.address}-${a.postalCode}-${i}`} className="fr-flex fr-direction-column">
-            {a.address && <span>{a.address}</span>}
+            {a.address && <p className="fr-mb-0">{a.address}</p>}
             <Link
               className="fr-link fr-link--no-underline fr-text--underline"
               href={`/trouver-un-logement-etudiant/ville/${encodeURIComponent(a.city)}`}

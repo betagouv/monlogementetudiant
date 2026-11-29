@@ -5,6 +5,7 @@ import { FC } from 'react'
 import { AlertsLoginRequiredButton } from '~/components/auth/login-required-button'
 import { BrandTop } from '~/components/ui/brand-top'
 import { Banner } from '~/components/ui/header/banner/banner'
+import { HeaderA11y } from '~/components/ui/header/header-a11y'
 import { HeaderNavigation } from '~/components/ui/header/navigation'
 import { UserConnectedDropdown } from '~/components/ui/header/user-connected-dropdown'
 import { UserSignInDropdown } from '~/components/ui/header/user-sign-in-dropdown'
@@ -65,6 +66,7 @@ export const CommonHeader: FC<CommonHeaderProps> = async ({ withNavigation = tru
         {...(!!withNavigation && { navigation: <HeaderNavigation /> })}
         className="fr-header"
       />
+      <HeaderA11y />
       <Banner />
     </div>
   )

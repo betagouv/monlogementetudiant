@@ -137,6 +137,8 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
               stateRelatedMessage={formState.errors.email?.message}
               nativeInputProps={{
                 ...register('email'),
+                inputMode: 'email',
+                autoComplete: 'email',
               }}
             />
             <PasswordInput
@@ -145,6 +147,7 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
               messages={formState.errors.password ? [{ severity: 'error', message: formState.errors.password.message ?? '' }] : []}
               nativeInputProps={{
                 ...register('password'),
+                autoComplete: 'current-password',
               }}
             />
           </div>

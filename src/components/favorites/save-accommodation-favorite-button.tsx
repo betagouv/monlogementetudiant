@@ -57,7 +57,8 @@ export const SaveAccommodationFavoriteButton = ({
       }
     : {
         title: t('addTitle'),
-        iconId: 'ri-heart-line' as const,
+        // Pictogramme « + » distinct du cœur plein : l'état ne repose pas que sur la couleur (RGAA 3.1).
+        iconId: 'ri-heart-add-line' as const,
         disabled: isLoading,
         nativeButtonProps: { onClick: handleSave, 'aria-pressed': false },
         label: t('addLabel'),

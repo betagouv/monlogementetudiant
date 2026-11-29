@@ -10,7 +10,6 @@ import { OwnerDetailsActions } from '~/components/find-student-accomodation/owne
 import { OwnerDetailsAlert } from '~/components/find-student-accomodation/owner-details/owner-details-alert'
 import { ReportErrorButton } from '~/components/find-student-accomodation/owner-details/report-error-modal'
 import { WaitingListBadge } from '~/components/shared/waiting-list-badge'
-import { NewWindowHint } from '~/components/ui/new-window'
 import { type ApartmentType } from '~/enums/apartment-type'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { TUser } from '~/lib/types'
@@ -81,9 +80,9 @@ export const OwnerDetails = async ({
               managerName: owner.name,
               manager: (chunks) =>
                 owner.landingUrl ? (
-                  <Link href={owner.landingUrl} target="_blank" rel="noreferrer" title={tA11y('linkNewWindow', { label: owner.name })}>
+                  // RGAA 6.1 : l'aria-label (et non le title) porte l'intitulé visible et la mention de nouvelle fenêtre.
+                  <Link href={owner.landingUrl} target="_blank" rel="noreferrer" aria-label={tA11y('linkNewWindow', { label: owner.name })}>
                     {chunks}
-                    <NewWindowHint />
                   </Link>
                 ) : (
                   <strong>{chunks}</strong>
