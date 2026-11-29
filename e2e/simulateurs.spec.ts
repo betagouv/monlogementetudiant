@@ -14,9 +14,6 @@ test.describe("Simulateur d'aides au logement", () => {
   })
 
   test('explique en français que le statut est obligatoire', async ({ page }) => {
-    // Bug connu : sans statut coché, Zod renvoie son message brut en anglais
-    // (« Invalid input: expected array, received undefined »). Retirer `test.fail` une fois corrigé.
-    test.fail()
     await gotoHydrated(page, '/simuler-mes-aides-au-logement')
 
     await page.getByRole('button', { name: 'Continuer' }).click()
