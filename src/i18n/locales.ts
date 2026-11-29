@@ -3,7 +3,7 @@ export enum AvailableLocales {
   FR = 'fr',
 }
 
-export const SERVED_LOCALES: AvailableLocales[] = [AvailableLocales.FR, AvailableLocales.EN]
+export const SERVED_LOCALES: AvailableLocales[] = [AvailableLocales.FR]
 
 export const resolveLocale = (value?: string | null): AvailableLocales => {
   const normalizedValue = value?.toLowerCase()

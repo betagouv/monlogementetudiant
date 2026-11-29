@@ -9,12 +9,14 @@ import { DossierFacileLinkButton } from '~/components/find-student-accomodation/
 import { OwnerDetailsActions } from '~/components/find-student-accomodation/owner-details/owner-details-actions'
 import { OwnerDetailsAlert } from '~/components/find-student-accomodation/owner-details/owner-details-alert'
 import { ReportErrorButton } from '~/components/find-student-accomodation/owner-details/report-error-modal'
-import { WaitingListBadge } from '~/components/shared/waiting-list-badge'
+import { shouldShowWaitingListBadge, WaitingListBadge } from '~/components/shared/waiting-list-badge'
+import { Toggletip } from '~/components/toggletip'
 import { type ApartmentType } from '~/enums/apartment-type'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { TUser } from '~/lib/types'
 import { TAccomodationDetails } from '~/schemas/accommodations/accommodations'
 import { acceptsContactRequests } from '~/server/bailleur/applications-open'
+import { getAvailabilityStatus } from '~/utils/availability-status'
 import { formatLocalizedDate } from '~/utils/date-helpers'
 import { formatFrenchPhoneNumber, toTelHref } from '~/utils/phone-number'
 import styles from './owner-details.module.css'
@@ -25,7 +27,9 @@ interface OwnerDetailsProps {
   title: string
   location: string
   nbAvailable: number | null
+  nbTotalApartments: number | null
   acceptWaitingList: boolean
+  rejectsOverMaxAge: boolean
   slug?: string
   isAuthenticated: boolean
   user?: TUser
@@ -39,11 +43,13 @@ interface OwnerDetailsProps {
 
 export const OwnerDetails = async ({
   nbAvailable,
+  nbTotalApartments,
   owner,
   externalUrl,
   title,
   location,
   acceptWaitingList,
+  rejectsOverMaxAge,
   slug,
   isAuthenticated,
   user,
@@ -61,12 +67,15 @@ export const OwnerDetails = async ({
     contactMode === EOwnerContactMode.CONTACTS && acceptsContactRequests({ nbAvailableApartments: nbAvailable, acceptWaitingList })
   const consultOfferPriority = showContactRequest ? 'secondary' : !isAuthenticated || !isDossierFacile ? 'primary' : 'tertiary'
 
+  // Crous : les disponibilités ne sont publiées que sur trouverunlogement.lescrous.fr, on affiche la taille du parc.
   const availabilityTitle =
-    nbAvailable === null
-      ? t('unknownAvailability')
-      : nbAvailable === 0
-        ? t('sidebar.noneAvailable')
-        : t('sidebar.availableCount', { count: nbAvailable })
+    isCrous && nbTotalApartments
+      ? t('sidebar.totalCount', { count: nbTotalApartments })
+      : nbAvailable === null
+        ? t('unknownAvailability')
+        : nbAvailable === 0
+          ? t('sidebar.noneAvailable')
+          : t('sidebar.availableCount', { count: nbAvailable })
 
   return (
     <div className={styles.sidebarCard}>
@@ -92,23 +101,39 @@ export const OwnerDetails = async ({
         </div>
       )}
       <h3 className="fr-h6 fr-mb-0 fr-text--center">{availabilityTitle}</h3>
+      {!isCrous && (
+        <div className="fr-flex fr-justify-content-center fr-mt-1v">
+          <Toggletip label={t('availabilityHelp.label')}>
+            <p className="fr-text--sm fr-mb-1w">{t(`availabilityHelp.${getAvailabilityStatus(nbAvailable)}`)}</p>
+            <Link href="/comprendre-les-disponibilites" className="fr-link fr-text--sm">
+              {t('availabilityHelp.link')}
+            </Link>
+          </Toggletip>
+        </div>
+      )}
+      {isCrous && (
+        <p className="fr-text--sm fr-mb-0 fr-mt-1w fr-text--center fr-text-mention--grey">
+          <span className="fr-icon-info-line fr-icon--sm fr-mr-1v" aria-hidden="true" />
+          {t('sidebar.crousAvailability')}
+        </p>
+      )}
       {nbAvailable !== null && (
         <p className="fr-text--xs fr-mb-0 fr-mt-1w fr-text--center">
           {t('sidebar.updatedAt', { date: formatLocalizedDate(updatedAt, 'dd MMMM yyyy', locale) })}
         </p>
       )}
-      <WaitingListBadge
-        acceptWaitingList={acceptWaitingList}
-        nbAvailable={nbAvailable}
-        waitingListText={t('waitingList')}
-        className="fr-mt-2w fr-justify-content-center fr-width-full"
-      />
+      {shouldShowWaitingListBadge(acceptWaitingList, nbAvailable) && (
+        <div className="fr-flex fr-justify-content-center fr-mt-2w">
+          <WaitingListBadge acceptWaitingList={acceptWaitingList} nbAvailable={nbAvailable} waitingListText={t('waitingList')} />
+        </div>
+      )}
 
       <DossierFacileLinkButton
         accommodationSlug={accommodationSlug}
         availableApartmentTypes={availableApartmentTypes}
         nbAvailable={nbAvailable}
         acceptWaitingList={acceptWaitingList}
+        rejectsOverMaxAge={rejectsOverMaxAge}
         isAuthenticated={isAuthenticated}
         contactMode={contactMode}
       />

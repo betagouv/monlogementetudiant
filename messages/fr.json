@@ -63,7 +63,8 @@
         "title": "Signaler un problème"
       }
     },
-    "homeLabel": "Accueil"
+    "homeLabel": "Accueil",
+    "availabilityStatuses": "Comprendre les disponibilités"
   },
   "loading": {
     "card": "Chargement de la carte..."
@@ -161,6 +162,10 @@
     "cookieManagement": {
       "title": "Gestion des cookies",
       "description": "Gérez vos préférences de cookies sur Mon Logement Étudiant."
+    },
+    "availabilityStatuses": {
+      "title": "Comprendre les disponibilités",
+      "description": "Ce que signifient les statuts de disponibilité des résidences étudiantes sur Mon Logement Étudiant, et ce que vous pouvez faire pour chacun."
     }
   },
   "header": {
@@ -240,6 +245,10 @@
     "close": "Fermer"
   },
   "accomodation": {
+    "crousAlert": {
+      "title": "Il ne reste presque plus de logements Crous disponibles cette année",
+      "description": "Pour savoir s'il reste des places dans cette résidence, consultez <link>trouverunlogement.lescrous.fr</link>. Si elle n'y apparaît pas, c'est qu'elle est complète pour l'instant."
+    },
     "availability": {
       "noAvailabilityTitle": "Aucune disponibilité pour le moment",
       "noAvailabilityDescription": "Les logements sont actuellement complets, mais de nouvelles places peuvent se libérer à tout moment.",
@@ -330,7 +339,7 @@
         "dossierFacileApplied": "Candidature envoyée",
         "dossierFacileSelectType": "Type de logement",
         "consultDescription": "Vous serez redirigé vers le site de la résidence",
-        "consultDescriptionCrous": "Vous serez redirigé vers trouverunlogement.lescrous.fr",
+        "consultDescriptionCrous": "Vous serez redirigé vers Trouver un logement Crous",
         "consultDescriptionManager": "Vous serez redirigé vers le site {managerFormatted}",
         "call": "Appeler le {phoneNumber}",
         "dossierFacileDescription": "Dossier de location numérique certifié",
@@ -343,7 +352,8 @@
         "contactRequest": "Être recontacté",
         "contactRequestDescription": "Laissez vos coordonnées, le gestionnaire vous recontactera par e-mail ou téléphone.",
         "contactRequestSuccess": "Vos coordonnées ont bien été transmises au gestionnaire.",
-        "contactRequestError": "Une erreur est survenue. Veuillez réessayer."
+        "contactRequestError": "Une erreur est survenue. Veuillez réessayer.",
+        "consultCrous": "Voir les logements Crous"
       },
       "contactRequestModal": {
         "title": "Être recontacté",
@@ -381,7 +391,8 @@
           "firstnameRequired": "Le prénom est requis",
           "lastnameRequired": "Le nom est requis",
           "emailInvalid": "L'e-mail est invalide",
-          "consentRequired": "Vous devez accepter le partage de vos informations"
+          "consentRequired": "Vous devez accepter le partage de vos informations",
+          "birthdateOverMaxAge": "Cette résidence accueille uniquement les personnes de {age} ans maximum."
         }
       },
       "alert": {
@@ -390,7 +401,9 @@
         "cta": "Créer une alerte logement"
       },
       "copySuccess": "Copié dans le presse-papiers",
-      "copyError": "Erreur lors de la copie dans le presse-papiers"
+      "copyError": "Erreur lors de la copie dans le presse-papiers",
+      "totalCount": "{count, plural, one {# logement} other {# logements}}",
+      "crousAvailability": "Disponibilités non communiquées"
     },
     "nearby": {
       "title": "Autres logements à proximité",
@@ -427,7 +440,7 @@
       "unknownAvailability": "Disponibilité non renseignée",
       "availabilityCount": "{count, plural, one {Disponibilité} other {Disponibilités}}"
     },
-    "waitingList": "Dépôt de dossier possible",
+    "waitingList": "Liste d’attente",
     "unknownAvailability": "Disponibilités non renseignées",
     "unknownAvailabilityTooltip": "Le gestionnaire ne nous a pas transmis les disponibilités de cette résidence.",
     "tooltip": {
@@ -486,6 +499,13 @@
       "removeLabel": "Retirer des favoris",
       "addedAnnouncement": "Résidence ajoutée à vos favoris",
       "removedAnnouncement": "Résidence retirée de vos favoris"
+    },
+    "availabilityHelp": {
+      "label": "Comprendre ce statut",
+      "link": "Comprendre les statuts de disponibilité",
+      "available": "Le gestionnaire a indiqué ce nombre de logements libres lors de sa dernière mise à jour. Il peut évoluer entre deux mises à jour.",
+      "none": "La résidence est complète à la date de mise à jour. Créez une alerte pour être prévenu dès qu’une place se libère.",
+      "unknown": "Le gestionnaire ne nous a pas transmis de disponibilités récentes. Consultez son site ou contactez-le directement."
     }
   },
   "findAccomodation": {
@@ -562,7 +582,7 @@
       "unknownAvailability": "Disponibilités non renseignées",
       "unknownAvailabilityTooltip": "Le gestionnaire ne nous a pas transmis les disponibilités de cette résidence.",
       "noAvailability": "Aucune disponibilité",
-      "waitingList": "Dépôt de dossier possible",
+      "waitingList": "Liste d’attente",
       "accommodationsCount": "{count} logements",
       "availabilityCount": "{count, plural, one {Disponibilité} other {Disponibilités}}",
       "lastUpdate": "Mise à jour le {date}"
@@ -890,7 +910,8 @@
       "legalMentions": "Mentions légales",
       "personalData": "Données personnelles",
       "cookies": "Gestion des cookies",
-      "landing": "Landing - Mon Logement Étudiant"
+      "landing": "Landing - Mon Logement Étudiant",
+      "availabilityStatuses": "Comprendre les disponibilités"
     },
     "lastUpdate": "Mis à jour le"
   },
@@ -1828,6 +1849,22 @@
         "linkedToast": "Votre compte DossierFacile a été lié avec succès",
         "disconnectedToast": "Votre compte DossierFacile a été déconnecté.",
         "disconnectErrorToast": "Une erreur est survenue lors de la déconnexion de votre compte DossierFacile."
+      },
+      "exportData": {
+        "title": "Télécharger mes données",
+        "description": "Récupérez une copie de l'ensemble des données liées à votre compte (profil, candidatures, alertes, favoris, simulations, objectifs) au format JSON.",
+        "cta": "Télécharger mes données"
+      },
+      "deleteAccount": {
+        "title": "Supprimer mon compte",
+        "description": "La suppression de votre compte est immédiate et définitive : vos informations personnelles, candidatures, alertes, favoris, simulations et listes d'objectifs seront effacés.",
+        "cta": "Supprimer mon compte",
+        "confirmTitle": "Supprimer définitivement mon compte",
+        "confirmBody": "Toutes vos données seront effacées : profil, candidatures (y compris celles en cours de traitement par les gestionnaires), alertes, favoris, simulations et listes d'objectifs.",
+        "confirmWarning": "Cette action est irréversible.",
+        "cancel": "Annuler",
+        "confirm": "Supprimer mon compte",
+        "errorToast": "La suppression de votre compte a échoué. Veuillez réessayer."
       }
     },
     "alerts": {
@@ -2413,7 +2450,11 @@
       "stats": {
         "title": "Statistiques des contacts",
         "periodLegend": "Période",
-        "period": { "7d": "7 jours", "30d": "30 jours", "90d": "90 jours" },
+        "period": {
+          "7d": "7 jours",
+          "30d": "30 jours",
+          "90d": "90 jours"
+        },
         "export": "Exporter",
         "caption": "Statistiques des contacts par résidence",
         "residence": "Résidence",
@@ -2561,6 +2602,8 @@
         "addUser": "Ajouter un gestionnaire",
         "waitingListLabel": "La résidence accepte les candidatures en liste d'attente",
         "waitingListHint": "Recevez des demandes d'étudiants même quand votre résidence est complète.",
+        "rejectsOverMaxAgeLabel": "Refuser automatiquement les candidats de plus de {age} ans",
+        "rejectsOverMaxAgeHint": "Pour les FJT et résidences jeunes actifs. L'étudiant est prévenu avant d'envoyer ses coordonnées.",
         "save": "Enregistrer",
         "saving": "Enregistrement...",
         "success": "Paramètres de réception enregistrés.",
@@ -2609,6 +2652,15 @@
         "title": "Aucun gestionnaire n'a accès aux dossiers des étudiants",
         "description": "Par défaut, seuls les administrateurs voient les candidatures. Pour autoriser un gestionnaire à les consulter et à les traiter, cliquez sur le bouton <icon></icon> « Paramètres de réception ».",
         "action": "Paramètres de réception"
+      },
+      "export": {
+        "title": "Exporter les coordonnées des étudiants",
+        "description": "Le fichier CSV contient les coordonnées des étudiants dont la demande est encore visible. Ne le partagez qu'avec vos équipes.",
+        "regionLabel": "Région",
+        "allRegions": "Toutes les régions",
+        "residenceLabel": "Résidence",
+        "allResidences": "Toutes les résidences",
+        "button": "Exporter les coordonnées (CSV)"
       }
     },
     "ownerForm": {
@@ -2739,5 +2791,28 @@
     "unavailable": "Impossible de déterminer votre position. Veuillez saisir votre ville.",
     "unsupported": "Votre navigateur ne permet pas la géolocalisation. Veuillez saisir votre ville.",
     "notFound": "Aucune commune française n’a été trouvée à votre position. Veuillez saisir votre ville."
+  },
+  "availabilityStatuses": {
+    "title": "Comprendre les disponibilités",
+    "intro": "Chaque résidence affiche un statut de disponibilité. Il est renseigné par le gestionnaire et mis à jour au moins une fois par mois. Voici ce que signifie chaque statut et ce que vous pouvez faire.",
+    "statuses": {
+      "available": {
+        "title": "Des logements sont disponibles",
+        "description": "Le gestionnaire a indiqué un nombre de logements libres. Consultez son offre ou transmettez vos coordonnées si la résidence le propose. Le chiffre est indicatif : il peut évoluer entre deux mises à jour."
+      },
+      "none": {
+        "title": "Aucun logement disponible pour le moment",
+        "description": "La résidence est complète à la date de mise à jour. Vous pouvez créer une alerte logement pour être prévenu dès qu’une place se libère, ou candidater en liste d’attente si le gestionnaire l’accepte."
+      },
+      "unknown": {
+        "title": "Le gestionnaire n’a pas mis à jour ses disponibilités",
+        "description": "Aucune information récente du gestionnaire. La résidence peut avoir des places libres. Consultez directement son site ou contactez-le."
+      },
+      "waitingList": {
+        "title": "La résidence accepte les candidatures en liste d’attente",
+        "description": "Même sans logement libre, vous pouvez transmettre vos coordonnées depuis la fiche de la résidence. Le gestionnaire vous recontacte dans l’ordre des demandes quand un logement se libère."
+      }
+    },
+    "reportError": "Vous avez constaté une erreur sur la disponibilité d’une résidence ? Utilisez le bouton « Signaler une erreur » sur sa fiche."
   }
 }

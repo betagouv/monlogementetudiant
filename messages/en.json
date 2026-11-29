@@ -63,7 +63,8 @@
         "title": "Report a problem"
       }
     },
-    "homeLabel": "Home"
+    "homeLabel": "Home",
+    "availabilityStatuses": "Understanding availability"
   },
   "loading": {
     "card": "Loading map..."
@@ -161,6 +162,10 @@
     "cookieManagement": {
       "title": "Cookie management",
       "description": "Manage your cookie preferences on Mon Logement Étudiant."
+    },
+    "availabilityStatuses": {
+      "title": "Understanding availability",
+      "description": "What the availability statuses of student residences mean on Mon Logement Étudiant, and what you can do for each."
     }
   },
   "header": {
@@ -240,6 +245,10 @@
     "close": "Close"
   },
   "accomodation": {
+    "crousAlert": {
+      "title": "Almost no Crous accommodation is left this year",
+      "description": "To find out whether places are left in this residence, visit <link>trouverunlogement.lescrous.fr</link>. If it is not listed there, it is full for now."
+    },
     "availability": {
       "noAvailabilityTitle": "No availability at the moment",
       "noAvailabilityDescription": "The accommodation is currently full, but new places may become available at any time.",
@@ -330,7 +339,7 @@
         "dossierFacileApplied": "Application sent",
         "dossierFacileSelectType": "Accommodation type",
         "consultDescription": "You will be redirected to the residence's website",
-        "consultDescriptionCrous": "You will be redirected to trouverunlogement.lescrous.fr",
+        "consultDescriptionCrous": "You will be redirected to Trouver un logement Crous",
         "consultDescriptionManager": "You will be redirected to {managerFormatted}'s website",
         "call": "Call {phoneNumber}",
         "dossierFacileDescription": "Certified digital rental file",
@@ -343,7 +352,8 @@
         "contactRequest": "Request a callback",
         "contactRequestDescription": "Leave your contact details and the manager will contact you by email or phone.",
         "contactRequestSuccess": "Your contact details have been shared with the manager.",
-        "contactRequestError": "An error occurred. Please try again."
+        "contactRequestError": "An error occurred. Please try again.",
+        "consultCrous": "See Crous accommodation"
       },
       "contactRequestModal": {
         "title": "Request a callback",
@@ -381,7 +391,8 @@
           "firstnameRequired": "First name is required",
           "lastnameRequired": "Last name is required",
           "emailInvalid": "The email address is invalid",
-          "consentRequired": "You must agree to share your information"
+          "consentRequired": "You must agree to share your information",
+          "birthdateOverMaxAge": "This residence only accepts people aged {age} or under."
         }
       },
       "alert": {
@@ -390,7 +401,9 @@
         "cta": "Create a housing alert"
       },
       "copySuccess": "Copied to clipboard",
-      "copyError": "Error while copying to clipboard"
+      "copyError": "Error while copying to clipboard",
+      "totalCount": "{count, plural, one {# accommodation} other {# accommodations}}",
+      "crousAvailability": "Availability not provided"
     },
     "nearby": {
       "title": "Other nearby accommodation",
@@ -427,7 +440,7 @@
       "unknownAvailability": "Availability not provided",
       "availabilityCount": "{count, plural, other {Available}}"
     },
-    "waitingList": "Applications can be submitted",
+    "waitingList": "Waiting list",
     "unknownAvailability": "Availability not provided",
     "unknownAvailabilityTooltip": "The manager has not sent us the availability for this residence.",
     "tooltip": {
@@ -486,6 +499,13 @@
       "removeLabel": "Remove from favourites",
       "addedAnnouncement": "Residence added to your favourites",
       "removedAnnouncement": "Residence removed from your favourites"
+    },
+    "availabilityHelp": {
+      "label": "Understand this status",
+      "link": "Understand availability statuses",
+      "available": "The manager reported this number of vacant units at their last update. It may change between two updates.",
+      "none": "The residence is full as of the last update. Create an alert to be notified as soon as a place becomes available.",
+      "unknown": "The manager has not sent us recent availability. Check their website or contact them directly."
     }
   },
   "findAccomodation": {
@@ -562,7 +582,7 @@
       "unknownAvailability": "Availability not provided",
       "unknownAvailabilityTooltip": "The manager has not sent us the availability for this residence.",
       "noAvailability": "No availability",
-      "waitingList": "Applications can be submitted",
+      "waitingList": "Waiting list",
       "accommodationsCount": "{count} homes",
       "availabilityCount": "{count, plural, other {Available}}",
       "lastUpdate": "Updated on {date}"
@@ -890,7 +910,8 @@
       "legalMentions": "Legal notice",
       "personalData": "Personal data",
       "cookies": "Cookie management",
-      "landing": "Landing page - Mon Logement Étudiant"
+      "landing": "Landing page - Mon Logement Étudiant",
+      "availabilityStatuses": "Understanding availability"
     },
     "lastUpdate": "Updated on"
   },
@@ -1828,6 +1849,22 @@
         "linkedToast": "Your DossierFacile account has been successfully linked",
         "disconnectedToast": "Your DossierFacile account has been disconnected.",
         "disconnectErrorToast": "An error occurred while disconnecting your DossierFacile account."
+      },
+      "exportData": {
+        "title": "Download my data",
+        "description": "Get a copy of all the data linked to your account (profile, applications, alerts, favorites, simulations, goals) in JSON format.",
+        "cta": "Download my data"
+      },
+      "deleteAccount": {
+        "title": "Delete my account",
+        "description": "Deleting your account is immediate and permanent: your personal information, applications, alerts, favorites, simulations and goal lists will be erased.",
+        "cta": "Delete my account",
+        "confirmTitle": "Permanently delete my account",
+        "confirmBody": "All your data will be erased: profile, applications (including those currently being reviewed by property managers), alerts, favorites, simulations and goal lists.",
+        "confirmWarning": "This action cannot be undone.",
+        "cancel": "Cancel",
+        "confirm": "Delete my account",
+        "errorToast": "Your account could not be deleted. Please try again."
       }
     },
     "alerts": {
@@ -2413,7 +2450,11 @@
       "stats": {
         "title": "Contact statistics",
         "periodLegend": "Period",
-        "period": { "7d": "7 days", "30d": "30 days", "90d": "90 days" },
+        "period": {
+          "7d": "7 days",
+          "30d": "30 days",
+          "90d": "90 days"
+        },
         "export": "Export",
         "caption": "Contact statistics by residence",
         "residence": "Residence",
@@ -2561,6 +2602,8 @@
         "addUser": "Add a manager",
         "waitingListLabel": "The residence accepts waiting list applications",
         "waitingListHint": "Receive student requests even when your residence is full.",
+        "rejectsOverMaxAgeLabel": "Automatically refuse applicants over {age}",
+        "rejectsOverMaxAgeHint": "For young workers' hostels and young workers' residences. Students are told before sending their contact details.",
         "save": "Save",
         "saving": "Saving...",
         "success": "Reception settings saved.",
@@ -2609,6 +2652,15 @@
         "title": "No manager can access student applications",
         "description": "By default, only administrators can see applications. To let a manager view and handle them, click the <icon></icon> \"Reception settings\" button.",
         "action": "Reception settings"
+      },
+      "export": {
+        "title": "Export student contact details",
+        "description": "The CSV file contains the contact details of students whose request is still visible. Only share it with your teams.",
+        "regionLabel": "Region",
+        "allRegions": "All regions",
+        "residenceLabel": "Residence",
+        "allResidences": "All residences",
+        "button": "Export contact details (CSV)"
       }
     },
     "ownerForm": {
@@ -2739,5 +2791,28 @@
     "unavailable": "Unable to determine your location. Please enter your city.",
     "unsupported": "Your browser does not support geolocation. Please enter your city.",
     "notFound": "No French town was found at your location. Please enter your city."
+  },
+  "availabilityStatuses": {
+    "title": "Understanding availability",
+    "intro": "Each residence displays an availability status. It is provided by the manager and updated at least once a month. Here is what each status means and what you can do.",
+    "statuses": {
+      "available": {
+        "title": "Units are available",
+        "description": "The manager reported a number of vacant units. Check their offer or share your contact details if the residence offers it. The figure is indicative: it may change between two updates."
+      },
+      "none": {
+        "title": "No units available at the moment",
+        "description": "The residence is full as of the last update. You can create a housing alert to be notified as soon as a place becomes available, or apply to the waiting list if the manager accepts it."
+      },
+      "unknown": {
+        "title": "The manager has not updated their availability",
+        "description": "No recent information from the manager. The residence may have vacant units. Check their website directly or contact them."
+      },
+      "waitingList": {
+        "title": "The residence accepts waiting-list applications",
+        "description": "Even with no vacant unit, you can share your contact details from the residence page. The manager will contact you in the order of requests when a unit becomes available."
+      }
+    },
+    "reportError": "Noticed an error in a residence’s availability? Use the “Report an error” button on its page."
   }
 }

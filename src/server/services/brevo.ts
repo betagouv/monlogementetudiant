@@ -118,6 +118,13 @@ export async function sendVerificationEmail(email: string, url: string): Promise
   })
 }
 
+export async function sendStudentWelcomeEmail(email: string): Promise<void> {
+  await sendTemplateEmail({
+    to: email,
+    templateId: env.BREVO_TEMPLATE_STUDENT_WELCOME,
+  })
+}
+
 export async function sendResetPasswordEmail(email: string, url: string): Promise<void> {
   await sendTemplateEmail({
     to: email,
@@ -305,10 +312,13 @@ export async function sendApplicationsInactivityWarningEmail(
   })
 }
 
-export async function sendApplicationsAutoSuspendedEmail(
+type InactivityEmailOptions = { force?: boolean; reasons?: InactivityReason[] }
+
+async function sendAutoSuspendedEmail(
+  templateId: number,
   email: string,
   params: InactivityEmailParams,
-  { force = false, reasons }: { force?: boolean; reasons?: InactivityReason[] } = {},
+  { force = false, reasons }: InactivityEmailOptions,
 ): Promise<string | null> {
   if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] suspension automatique non envoyée à ${maskEmail(email)}`)
@@ -317,11 +327,20 @@ export async function sendApplicationsAutoSuspendedEmail(
 
   return sendTemplateEmail({
     to: email,
-    templateId: env.BREVO_TEMPLATE_APPLICATIONS_AUTO_SUSPENDED,
+    templateId,
     params: inactivityParams(params),
     tags: reminderTags(EReminderType.APPLICATIONS_AUTO_SUSPENDED, reasons),
   })
 }
+
+export const sendApplicationsAutoSuspendedEmail = (email: string, params: InactivityEmailParams, options: InactivityEmailOptions = {}) =>
+  sendAutoSuspendedEmail(env.BREVO_TEMPLATE_APPLICATIONS_AUTO_SUSPENDED, email, params, options)
+
+export const sendApplicationsStaleAvailabilitySuspendedEmail = (
+  email: string,
+  params: InactivityEmailParams,
+  options: InactivityEmailOptions = {},
+) => sendAutoSuspendedEmail(env.BREVO_TEMPLATE_APPLICATIONS_STALE_AVAILABILITY_SUSPENDED, email, params, options)
 
 export type AvailabilityRecapResidence = { name: string; city: string | null; nbAvailable: number; lastUpdatedAt: Date | null }
 
@@ -592,4 +611,16 @@ export async function syncBrevoDataUpdated(email: string): Promise<void> {
   await updateBrevoContactAttributes(email, {
     DATE_DERNIERE_MAJ_DONNEES: new Date().toISOString().split('T')[0],
   })
+}
+
+export async function deleteBrevoContact(email: string): Promise<void> {
+  const response = await fetch(`${env.BREVO_CONTACTS_API_URL}/${encodeURIComponent(email)}`, {
+    method: 'DELETE',
+    headers: brevoHeaders,
+  })
+
+  if (!response.ok && response.status !== 404) {
+    const error = await response.text()
+    throw new Error(`Échec de la suppression du contact Brevo : ${response.status} ${error}`)
+  }
 }

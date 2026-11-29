@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// Chargé une fois à la collecte : sinon le premier test paie le chargement à froid de date-fns dans son délai de 5 s.
+import './brevo'
 
 const fetchMock = vi.fn()
 vi.stubGlobal('fetch', fetchMock)
@@ -215,6 +217,19 @@ describe('brevo service', () => {
       const body = JSON.parse(fetchMock.mock.calls[0][1].body)
       expect(body.templateId).toBe(21)
       expect(body.params).toEqual({ VALIDATION_LINK: 'https://example.com/verify' })
+      expect(body.to).toEqual([{ email: 'user@test.com' }])
+    })
+  })
+
+  describe('sendStudentWelcomeEmail', () => {
+    it('uses template ID 58 without params', async () => {
+      const { sendStudentWelcomeEmail } = await import('./brevo')
+
+      await sendStudentWelcomeEmail('user@test.com')
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+      expect(body.templateId).toBe(58)
+      expect(body.params).toBeUndefined()
       expect(body.to).toEqual([{ email: 'user@test.com' }])
     })
   })
