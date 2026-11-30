@@ -764,6 +764,13 @@
       "when": 1796119629432,
       "tag": "0108_login_code_failure",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796119661402,
+      "tag": "0109_better_auth_rate_limit",
+      "breakpoints": true
     }
   ]
 }
