@@ -39,7 +39,8 @@ test.describe('Date de mise à jour des disponibilités', () => {
     const residence = await createResidence({ ownerId: owner.id, updatedAt: RESIDENCE_UPDATE })
     await backdateAvailability(residence.id, AVAILABILITY_UPDATE)
 
-    await page.goto('/trouver-un-logement-etudiant/ville/clermont-ferrand')
+    // Filtre sur le bailleur du test : la ville contient aussi les résidences des autres tests.
+    await page.goto(`/trouver-un-logement-etudiant/ville/clermont-ferrand?gestionnaire=${owner.slug}`)
 
     const card = searchCard(page, residence.name)
     await expect(card.getByText('Mise à jour le 29/09/2026')).toBeVisible()
