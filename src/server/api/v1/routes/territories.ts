@@ -8,6 +8,7 @@ import {
   ZTerritoryListQuery,
   ZTerritorySearchQuery,
 } from '~/schemas/api/v1'
+import { queryCities } from '~/server/trpc/routers/territories'
 import { createApiHono, errorResponses, publicCaller, security } from '../shared'
 
 export const territoriesApp = createApiHono()
@@ -28,7 +29,8 @@ const citiesRoute = createRoute({
 
 territoriesApp.openapi(citiesRoute, async (c) => {
   const q = c.req.valid('query')
-  const cities = await publicCaller.territories.listCities({ departmentCode: q.department, popular: q.popular, search: q.search })
+  // Hors tRPC : la liste complète (sans filtre) reste offerte aux consommateurs authentifiés de l'API.
+  const cities = await queryCities({ departmentCode: q.department, popular: q.popular, search: q.search })
   return c.json(cities, 200)
 })
 
