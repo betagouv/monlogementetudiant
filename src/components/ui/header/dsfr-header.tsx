@@ -5,7 +5,7 @@ import { useIsModalOpen } from '@codegouvfr/react-dsfr/Modal/useIsModalOpen'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { cloneElement, FC, isValidElement, ReactElement, ReactNode } from 'react'
+import { FC, ReactNode } from 'react'
 
 /**
  * Header DSFR, repris de `@codegouvfr/react-dsfr/Header` (v1.32) et réduit à nos usages, pour
@@ -20,7 +20,7 @@ type DsfrHeaderProps = {
   serviceTitle?: ReactNode
   serviceTagline?: ReactNode
   navigation?: ReactNode
-  quickAccessItems?: (ReactElement<{ id?: string }> | null)[]
+  quickAccessItems?: ReactNode[]
   className?: string
   id?: string
 }
@@ -46,11 +46,7 @@ export const DsfrHeader: FC<DsfrHeaderProps> = ({
   const quickAccessNav = (usecase: 'desktop' | 'mobile') => (
     <nav aria-label={usecase === 'desktop' ? t('toolsNavigation') : t('mobileNavigation')}>
       <ul className="fr-btns-group">
-        {quickAccessItems.map((item, i) =>
-          isValidElement(item) ? (
-            <li key={i}>{cloneElement(item, { id: `${id}-quick-access-item-${i}${usecase === 'mobile' ? '-mobile' : ''}` })}</li>
-          ) : null,
-        )}
+        {quickAccessItems.map((item, i) => (item ? <li key={i}>{item}</li> : null))}
       </ul>
     </nav>
   )
