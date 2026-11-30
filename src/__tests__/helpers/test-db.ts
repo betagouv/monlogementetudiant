@@ -112,6 +112,7 @@ export async function cleanTables() {
       external_source,
       import_blocklist,
       login_attempt,
+      login_code_failure,
       reminder_email_item,
       reminder_email,
       favorite_accommodation,

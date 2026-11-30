@@ -75,6 +75,10 @@ export const auth = betterAuth({
     '/admin/unban-user',
     '/admin/update-user',
     '/verify-password',
+    // Le lien de connexion part uniquement via la server action `sendMagicLink`, qui applique le
+    // plafond d'envois par e-mail et par IP : exposée en HTTP, la route le contournerait et
+    // permettrait de réémettre un code (donc de nouveaux essais) à volonté.
+    '/sign-in/magic-link',
     // Le code de connexion n'est émis qu'avec le lien magique : seule la connexion par code reste exposée.
     '/email-otp/send-verification-otp',
     '/email-otp/check-verification-otp',
