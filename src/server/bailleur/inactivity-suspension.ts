@@ -192,6 +192,29 @@ async function applyDecision(residence: EvaluatedResidence, decision: Inactivity
   if (decision.suspend) await log('accommodation.applications_auto_suspended', { reason: decision.suspend })
 }
 
+/**
+ * Le préavis de suspension court à partir de `*WarnedAt`. Un avertissement qu'aucun destinataire n'a
+ * reçu (Brevo indisponible…) ne doit pas faire courir ce délai : on le retire, et le passage suivant
+ * du cron le renverra. Une résidence sans aucun destinataire garde son avertissement, faute de
+ * quiconque à prévenir. Seul l'horodatage posé par ce passage est retiré.
+ */
+async function withdrawUndeliveredWarnings(warnings: Notice[], delivery: TNoticeDelivery, warnedAt: Date, failures: string[]) {
+  for (const { residence, reason } of warnings) {
+    const key = noticeKey(residence.id, reason)
+    if (!delivery.addressed.has(key) || delivery.delivered.has(key)) continue
+    const column = accommodations[WARNED_AT_COLUMN[reason]]
+    try {
+      await db
+        .update(accommodations)
+        .set({ [WARNED_AT_COLUMN[reason]]: null })
+        .where(and(eq(accommodations.id, residence.id), eq(column, warnedAt)))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      failures.push(`${residence.id} : avertissement non distribué non retiré (${message})`)
+    }
+  }
+}
+
 const hasAction = (decision: InactivityDecision) =>
   decision.clearWarnings.length > 0 || decision.warn.length > 0 || decision.suspend !== null || decision.resume
 
@@ -267,6 +290,11 @@ type Notice = {
 
 type ReminderItem = TReminderRecord['items'][number]
 
+/** Couples `résidence:motif` adressés à au moins un destinataire, et ceux dont un e-mail est bien parti. */
+export type TNoticeDelivery = { addressed: Set<string>; delivered: Set<string> }
+
+const noticeKey = (residenceId: number, reason: InactivityReason) => `${residenceId}:${reason}`
+
 export async function sendGroupedEmails(
   notices: Notice[],
   members: Member[],
@@ -276,6 +304,7 @@ export async function sendGroupedEmails(
   force: boolean,
   type: EReminderType,
   url = CONTACTS_URL,
+  delivery?: TNoticeDelivery,
 ) {
   const byRecipient = new Map<string, { member: Member; ownerName: string; lines: string[]; items: Map<string, ReminderItem> }>()
   for (const { residence, reason } of notices) {
@@ -289,8 +318,9 @@ export async function sendGroupedEmails(
       const detail = describe(reason)
       const label = residenceLabel(residence.name, residence.cityName)
       entry.lines.push(detail ? `${label} : ${detail}` : label)
-      entry.items.set(`${residence.id}:${reason}`, { accommodationId: residence.id, reason })
+      entry.items.set(noticeKey(residence.id, reason), { accommodationId: residence.id, reason })
       byRecipient.set(member.id, entry)
+      delivery?.addressed.add(noticeKey(residence.id, reason))
     }
   }
 
@@ -298,6 +328,7 @@ export async function sendGroupedEmails(
     try {
       const reasons = [...new Set([...items.values()].map((item) => item.reason))]
       const messageId = await send(member.email, { firstname: member.firstname, ownerName, residences: lines, url }, { force, reasons })
+      for (const key of items.keys()) delivery?.delivered.add(key)
       if (messageId) {
         await recordReminderEmail({
           messageId,
@@ -355,6 +386,7 @@ export async function runInactivityCheck(options: InactivityCheckOptions = {}): 
 
   const members = await loadMembers([...new Set([...warnings, ...suspensions].map((n) => n.residence.ownerId))])
   const force = options.sendOutsideProduction ?? false
+  const delivery: TNoticeDelivery = { addressed: new Set(), delivered: new Set() }
   await sendGroupedEmails(
     warnings,
     members,
@@ -363,7 +395,10 @@ export async function runInactivityCheck(options: InactivityCheckOptions = {}): 
     result.failures,
     force,
     EReminderType.APPLICATIONS_INACTIVITY_WARNING,
+    CONTACTS_URL,
+    delivery,
   )
+  await withdrawUndeliveredWarnings(warnings, delivery, now, result.failures)
   await sendGroupedEmails(
     suspensions.filter((n) => n.reason === 'unprocessed_applications'),
     members,
