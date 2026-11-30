@@ -1,10 +1,14 @@
 import { and, eq, inArray, isNotNull, or, type SQL, sql } from 'drizzle-orm'
-import { EXPANDED_SEARCH_PAGE_SIZE } from '~/lib/accommodations-expanded-search'
+import { EXPANDED_SEARCH_PAGE_SIZE, EXPANDED_SEARCH_RADIUS_KM } from '~/lib/accommodations-expanded-search'
 import { db } from '~/server/db'
 import {
+  academies,
+  accommodationAddresses,
   accommodations,
   alertAvailabilitySnapshots,
   alertJobs,
+  cities,
+  departments,
   favoriteAccommodations,
   owners,
   studentAlerts,
@@ -54,6 +58,47 @@ async function matchSimilarJobRows(alert: AlertForMatching, scope: SQL | undefin
     .limit(EXPANDED_SEARCH_PAGE_SIZE)
 
   return matched.map((m) => ({ userId: alert.userId, studentAlertId: alert.id, accommodationId: m.id, source: 'similar' as const }))
+}
+
+/**
+ * Marge (en degrés) autour d'une adresse pour trouver les villes dont la zone élargie peut la contenir.
+ * 10 km valent ~0,14° de longitude à la latitude de Dunkerque : 0,2° couvre largement la métropole.
+ */
+const SIMILAR_ZONE_MARGIN_DEGREES = (EXPANDED_SEARCH_RADIUS_KM / 50).toFixed(2)
+
+/**
+ * Territoires susceptibles de contenir une des résidences déclenchées : ceux dont l'emprise (bbox,
+ * servie par les index GIST des contours) touche une de leurs adresses — élargie de la zone des
+ * suggestions pour les villes. C'est un sur-ensemble : la correspondance exacte reste décidée par
+ * `buildAlertMatchConditions` / `buildSimilarMatchConditions`. Il évite de tester une à une toutes
+ * les alertes actives du pays à chaque hausse de disponibilité.
+ */
+async function territoriesNear(triggeredIds: number[]) {
+  const addresses = db
+    .select({ geom: accommodationAddresses.geom })
+    .from(accommodationAddresses)
+    .where(and(inArray(accommodationAddresses.accommodationId, triggeredIds), isNotNull(accommodationAddresses.geom)))
+    .as('triggered_address')
+
+  const touching = (table: typeof cities | typeof departments | typeof academies, margin?: string) =>
+    db
+      .selectDistinct({ id: table.id })
+      .from(table)
+      .innerJoin(
+        addresses,
+        margin ? sql`${table.boundary} && ST_Expand(${addresses.geom}, ${sql.raw(margin)})` : sql`${table.boundary} && ${addresses.geom}`,
+      )
+
+  const [cityRows, departmentRows, academyRows] = await Promise.all([
+    touching(cities, SIMILAR_ZONE_MARGIN_DEGREES),
+    touching(departments),
+    touching(academies),
+  ])
+  return {
+    cityIds: cityRows.map((r) => r.id),
+    departmentIds: departmentRows.map((r) => r.id),
+    academyIds: academyRows.map((r) => r.id),
+  }
 }
 
 async function insertAlertJobsInBatches(
@@ -134,6 +179,7 @@ export async function detectAlertJobs(
   // Croisement avec les alertes actives (opt-in via receiveNotifications).
   const alertJobRows: { userId: string; studentAlertId: number; accommodationId: number; source: 'alert' | 'similar' }[] = []
   if (triggeredIds.length > 0) {
+    const near = await territoriesNear(triggeredIds)
     const activeAlerts = await db
       .select({
         id: studentAlerts.id,
@@ -148,12 +194,16 @@ export async function detectAlertJobs(
       })
       .from(studentAlerts)
       .innerJoin(user, eq(studentAlerts.userId, user.id))
-      // Alertes actives ET dotées d'un territoire : une alerte sans territoire matcherait
-      // tout le pays (buildTerritoryCondition renvoie null) → exclue pour éviter le spam.
+      // Alertes actives ET dont un territoire est proche d'une résidence déclenchée. Une alerte
+      // sans territoire (qui matcherait tout le pays) reste exclue pour éviter le spam.
       .where(
         and(
           eq(studentAlerts.receiveNotifications, true),
-          or(isNotNull(studentAlerts.cityId), isNotNull(studentAlerts.departmentId), isNotNull(studentAlerts.academyId)),
+          or(
+            inArray(studentAlerts.cityId, near.cityIds),
+            inArray(studentAlerts.departmentId, near.departmentIds),
+            inArray(studentAlerts.academyId, near.academyIds),
+          ),
         ),
       )
 
