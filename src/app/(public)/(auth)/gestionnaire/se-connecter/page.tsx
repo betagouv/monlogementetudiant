@@ -39,7 +39,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             priority="secondary"
             iconPosition="left"
             iconId="ri-calendar-line"
-            linkProps={{ href: calendlyUrl, target: '_blank', title: tA11y('linkNewWindow', { label: t('firstVisit.ownerCta') }) }}
+            linkProps={{
+              href: calendlyUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              'aria-label': tA11y('linkNewWindow', { label: t('firstVisit.ownerCta') }),
+            }}
           >
             {t('firstVisit.ownerCta')}
           </Button>

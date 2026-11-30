@@ -107,7 +107,8 @@ export const ResidenceCard: FC<ResidenceCardProps> = ({ accomodation, href, cont
             linkProps: {
               href: publicUri,
               target: '_blank',
-              title: tA11y('linkNewWindow', { label: tList('list.viewResidenceNamed', { name }) }),
+              rel: 'noopener noreferrer',
+              'aria-label': tA11y('linkNewWindow', { label: tList('list.viewResidenceNamed', { name }) }),
             },
           }
         : {})}

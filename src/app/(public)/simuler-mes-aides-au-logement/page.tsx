@@ -29,10 +29,11 @@ export const generateMetadata = async () => {
 }
 
 export default async function SimulateAccommodationAids() {
-  const [questionsAnswers, t, tFaq] = await Promise.all([
+  const [questionsAnswers, t, tFaq, tA11y] = await Promise.all([
     getGlobalQuestionsAnswers(),
     getTranslations('simulator.faq'),
     getTranslations('faq'),
+    getTranslations('accessibility'),
   ])
   return (
     <>
@@ -48,7 +49,13 @@ export default async function SimulateAccommodationAids() {
                   iconId="ri-question-line"
                   className="whiteButton"
                   priority="secondary"
-                  linkProps={{ href: wpUrl('/foire-aux-questions/') }}
+                  linkProps={{
+                    href: wpUrl('/foire-aux-questions/'),
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                    // RGAA 6.1 : une URL absolue est ouverte par le DSFR dans une nouvelle fenêtre, qui doit être annoncée.
+                    'aria-label': tA11y('linkNewWindow', { label: tFaq('title') }),
+                  }}
                 >
                   {tFaq('title')}
                 </Button>

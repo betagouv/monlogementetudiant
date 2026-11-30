@@ -49,6 +49,9 @@ export default async function SiteMap() {
             {
               linkProps: {
                 href: wpUrl('/'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': tA11y('linkNewWindow', { label: t('links.prepareStudentLife') }),
               },
               text: t('links.prepareStudentLife'),
             },
@@ -78,12 +81,18 @@ export default async function SiteMap() {
             {
               linkProps: {
                 href: wpUrl('/foire-aux-questions/'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': tA11y('linkNewWindow', { label: t('links.faq') }),
               },
               text: t('links.faq'),
             },
             {
               linkProps: {
                 href: wpUrl('/partenariat/'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': tA11y('linkNewWindow', { label: t('links.landing') }),
               },
               text: t('links.landing'),
             },

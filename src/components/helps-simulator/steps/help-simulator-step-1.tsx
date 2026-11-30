@@ -107,7 +107,6 @@ export const HelpSimulatorStep1: FC = () => {
 
       <fieldset
         className={styles.fieldset}
-        aria-required="true"
         aria-describedby={errors.status ? 'status-error' : undefined}
         aria-invalid={errors.status ? true : undefined}
       >
