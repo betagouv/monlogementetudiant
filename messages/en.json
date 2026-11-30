@@ -326,7 +326,7 @@
           "price": "Price",
           "other": "Other"
         },
-        "detailsLabel": "Details (optional)",
+        "detailsLabel": "Details",
         "cancel": "Cancel",
         "submit": "Send the report",
         "close": "Close",
