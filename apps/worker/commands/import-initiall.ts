@@ -3,6 +3,7 @@ import type { TypologyType } from '~/schemas/accommodations/typology'
 import { db } from '~/server/db'
 import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
 import { ensureCity, geocodeAddressVerified } from '~/server/lib/import/geocoder'
+import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, type TypologyDraft, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
@@ -248,10 +249,11 @@ const command: ImportCommand = {
 
         if (existingSource[0]) {
           const accommodationId = existingSource[0].accommodationId
-          await db.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
-          await syncTypologies(db, accommodationId, typologyDrafts, { availabilityFeed: true })
-          await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
-          await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
+          await db.transaction(async (tx) => {
+            await tx.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
+            await syncTypologies(tx, accommodationId, typologyDrafts, { availabilityFeed: true })
+            await upsertMainAddress(tx, accommodationId, addressData)
+          })
           result.updated++
           pushResidenceEntry(result.residences!, { name, slug: existingSource[0].slug, city: resolvedCity ?? null, action: 'updated' })
         } else {
