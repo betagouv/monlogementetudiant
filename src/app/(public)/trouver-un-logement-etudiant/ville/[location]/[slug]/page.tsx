@@ -28,6 +28,7 @@ import { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { EResidenceType, RESIDENCE_TYPE_MESSAGE_KEYS } from '~/enums/residence-type'
 import { getCanonicalUrl } from '~/utils/canonical'
 import { formatCityWithPreposition } from '~/utils/french-contraction'
+import { getDisplayedUpdateDate } from '~/utils/last-availability-update'
 import { buildBreadcrumbSchema, buildLodgingSchema } from '~/utils/schema'
 import { AccommodationViewTracker } from './accommodation-view-tracker'
 import { getAccommodationBreadcrumbItems, getAccommodationLodgingData } from './get-accommodation-json-ld'
@@ -194,7 +195,7 @@ export default async function AccommodationPage({ params }: { params: Promise<{ 
           <div className="fr-hidden-sm">{<AccommodationMap positions={mapPositions} />}</div>
           <div className={clsx('fr-mt-2w fr-mt-md-0 fr-px-2w fr-px-md-0', styles.stickyColumn)}>
             <OwnerDetails
-              updatedAt={updatedAt}
+              updatedAt={getDisplayedUpdateDate(accommodation.typologies, updatedAt)}
               phoneNumber={accommodation.phoneNumber}
               isCrous={accommodation.isCrous ?? false}
               acceptWaitingList={acceptWaitingList}

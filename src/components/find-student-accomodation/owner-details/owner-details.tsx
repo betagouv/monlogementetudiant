@@ -36,7 +36,7 @@ interface OwnerDetailsProps {
   accommodationSlug: string
   availableApartmentTypes: ApartmentType[]
   contactMode: EOwnerContactMode
-  updatedAt: Date
+  updatedAt: Date | null
   phoneNumber?: string | null
   isCrous: boolean
 }
@@ -117,7 +117,7 @@ export const OwnerDetails = async ({
           {t('sidebar.crousAvailability')}
         </p>
       )}
-      {nbAvailable !== null && (
+      {nbAvailable !== null && updatedAt && (
         <p className="fr-text--xs fr-mb-0 fr-mt-1w fr-text--center">
           {t('sidebar.updatedAt', { date: formatLocalizedDate(updatedAt, 'dd MMMM yyyy', locale) })}
         </p>

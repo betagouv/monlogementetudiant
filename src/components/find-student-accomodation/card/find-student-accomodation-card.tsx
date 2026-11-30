@@ -21,6 +21,7 @@ import { TAccomodationCard } from '~/schemas/accommodations/accommodations'
 import { calculateAvailability } from '~/utils/calculateAvailability'
 import { formatDay } from '~/utils/formatDate'
 import { getAccommodationPath } from '~/utils/get-accommodation-url'
+import { getDisplayedUpdateDate } from '~/utils/last-availability-update'
 import { appendWidgetCampaign } from '~/utils/widget-campaign'
 import styles from './find-student-accomodation-card.module.css'
 
@@ -49,6 +50,7 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
   const tA11y = useTranslations('accessibility')
   const { city, imagesUrls, name, nbTotalApartments, postalCode, priceMin, acceptWaitingList, updatedAt } = accomodation
   const nbAvailable = calculateAvailability(accomodation.typologies)
+  const displayedUpdate = getDisplayedUpdateDate(accomodation.typologies, updatedAt)
   const nbIndividualApartments = (accomodation.nbTotalApartments || 0) - (accomodation.nbColivingApartments || 0)
   const accommodationsTypes = [
     ...(nbIndividualApartments > 0 ? [t('individual')] : []),
@@ -131,7 +133,7 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
           {showFavorite && <SaveAccommodationFavoriteButton slug={accomodation.slug} user={user} />}
         </div>
       }
-      endDetail={updatedAt ? t('lastUpdate', { date: formatDay(new Date(updatedAt)) }) : undefined}
+      endDetail={displayedUpdate ? t('lastUpdate', { date: formatDay(displayedUpdate) }) : undefined}
       size="small"
       title={<span className="fr-text-title--blue-france fr-mb-0">{name}</span>}
       // Les cartes sont listées par défaut sous un titre de niveau 2 (résultats, logements à proximité) (RGAA 9.1).
