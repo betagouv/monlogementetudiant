@@ -26,6 +26,9 @@ export type AlertDetectorResult = {
   seeded: number
 }
 
+/** Clé du verrou consultatif qui sérialise les détections (cron, imports, éditions bailleur). */
+const ALERT_DETECTOR_LOCK = 'alert-detector'
+
 // Dispo totale courante d'une résidence (NULL = non-renseignée). Définition mutualisée.
 const currentAvailableCount = accommodationAvailableCount
 
@@ -46,12 +49,12 @@ type AlertForMatching = AlertMatchInput & { id: number; userId: string; similarE
  * plafonnées à EXPANDED_SEARCH_PAGE_SIZE par run — même limite que la section « Plus de
  * résultats » du moteur de recherche, pour ne pas noyer l'e-mail de suggestions.
  */
-async function matchSimilarJobRows(alert: AlertForMatching, scope: SQL | undefined) {
+async function matchSimilarJobRows(conn: Pick<typeof db, 'select'>, alert: AlertForMatching, scope: SQL | undefined) {
   if (!alert.similarEnabled) return []
   const conditions = buildSimilarMatchConditions(alert)
   if (!conditions) return []
 
-  const matched = await db
+  const matched = await conn
     .select({ id: accommodations.id })
     .from(accommodations)
     .where(and(scope, ...conditions))
@@ -73,15 +76,15 @@ const SIMILAR_ZONE_MARGIN_DEGREES = (EXPANDED_SEARCH_RADIUS_KM / 50).toFixed(2)
  * `buildAlertMatchConditions` / `buildSimilarMatchConditions`. Il évite de tester une à une toutes
  * les alertes actives du pays à chaque hausse de disponibilité.
  */
-async function territoriesNear(triggeredIds: number[]) {
-  const addresses = db
+async function territoriesNear(conn: Pick<typeof db, 'select' | 'selectDistinct'>, triggeredIds: number[]) {
+  const addresses = conn
     .select({ geom: accommodationAddresses.geom })
     .from(accommodationAddresses)
     .where(and(inArray(accommodationAddresses.accommodationId, triggeredIds), isNotNull(accommodationAddresses.geom)))
     .as('triggered_address')
 
   const touching = (table: typeof cities | typeof departments | typeof academies, margin?: string) =>
-    db
+    conn
       .selectDistinct({ id: table.id })
       .from(table)
       .innerJoin(
@@ -137,14 +140,27 @@ async function insertAlertJobsInBatches(
  * que celles qui viennent d'être écrites). Sans ce filtre, scan complet (cron de
  * réconciliation). Seules les résidences scannées voient leur snapshot mis à jour.
  */
-export async function detectAlertJobs(
-  options: { dryRun?: boolean; verbose?: boolean; accommodationIds?: number[] } = {},
-): Promise<AlertDetectorResult> {
+type TDetectorOptions = { dryRun?: boolean; verbose?: boolean; accommodationIds?: number[] }
+type TConn = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+export async function detectAlertJobs(options: TDetectorOptions = {}): Promise<AlertDetectorResult> {
   if (options.accommodationIds && options.accommodationIds.length === 0) {
     return { triggered: 0, jobsCreated: 0, seeded: 0 }
   }
 
-  const [{ value: snapshotCount }] = await db.select({ value: sql<number>`count(*)::int` }).from(alertAvailabilitySnapshots)
+  // Une seule détection à la fois. Sans ce verrou, le scan complet (plusieurs minutes) lisait la
+  // dispo d'une résidence, une détection ciblée la notifiait et passait son snapshot à 3 entre-temps,
+  // puis le scan réécrivait l'ancienne valeur (0) : la hausse était notifiée une seconde fois au
+  // run suivant. Le verrou tient jusqu'à la fin de la transaction ; les lectures sont faites après
+  // l'avoir obtenu, donc sur l'état laissé par la détection précédente.
+  return db.transaction(async (tx) => {
+    if (!options.dryRun) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ALERT_DETECTOR_LOCK}))`)
+    return detectWithin(tx, options)
+  })
+}
+
+async function detectWithin(conn: TConn, options: TDetectorOptions): Promise<AlertDetectorResult> {
+  const [{ value: snapshotCount }] = await conn.select({ value: sql<number>`count(*)::int` }).from(alertAvailabilitySnapshots)
   const isFirstRun = snapshotCount === 0
 
   const scopeCondition = options.accommodationIds
@@ -152,7 +168,7 @@ export async function detectAlertJobs(
     : inScopeCondition
 
   // Dispo courante de chaque résidence en périmètre + dispo précédente (snapshot).
-  const rows = await db
+  const rows = await conn
     .select({
       accommodationId: accommodations.id,
       current: currentAvailableCount,
@@ -179,8 +195,8 @@ export async function detectAlertJobs(
   // Croisement avec les alertes actives (opt-in via receiveNotifications).
   const alertJobRows: { userId: string; studentAlertId: number; accommodationId: number; source: 'alert' | 'similar' }[] = []
   if (triggeredIds.length > 0) {
-    const near = await territoriesNear(triggeredIds)
-    const activeAlerts = await db
+    const near = await territoriesNear(conn, triggeredIds)
+    const activeAlerts = await conn
       .select({
         id: studentAlerts.id,
         userId: studentAlerts.userId,
@@ -208,7 +224,7 @@ export async function detectAlertJobs(
       )
 
     for (const alert of activeAlerts) {
-      const matched = await db
+      const matched = await conn
         .select({ id: accommodations.id })
         .from(accommodations)
         .where(and(inArray(accommodations.id, triggeredIds), ...buildAlertMatchConditions(alert)))
@@ -217,7 +233,7 @@ export async function detectAlertJobs(
         alertJobRows.push({ userId: alert.userId, studentAlertId: alert.id, accommodationId: m.id, source: 'alert' })
       }
 
-      alertJobRows.push(...(await matchSimilarJobRows(alert, inArray(accommodations.id, triggeredIds))))
+      alertJobRows.push(...(await matchSimilarJobRows(conn, alert, inArray(accommodations.id, triggeredIds))))
     }
   }
 
@@ -225,7 +241,7 @@ export async function detectAlertJobs(
   const favJobRows =
     triggeredIds.length > 0
       ? (
-          await db
+          await conn
             .select({ userId: favoriteAccommodations.userId, accommodationId: favoriteAccommodations.accommodationId })
             .from(favoriteAccommodations)
             .where(inArray(favoriteAccommodations.accommodationId, triggeredIds))
@@ -242,7 +258,7 @@ export async function detectAlertJobs(
 
   let jobsCreated = allJobRows.length
   if (!options.dryRun) {
-    jobsCreated = await db.transaction(async (tx) => {
+    jobsCreated = await conn.transaction(async (tx) => {
       // Création des jobs : onConflictDoNothing s'appuie sur les deux index uniques partiels.
       let created = 0
       if (allJobRows.length > 0) {
@@ -337,7 +353,7 @@ export async function enqueueJobsForNewAlert(alertId: number): Promise<number> {
 
   const jobRows = [
     ...matched.map((m) => ({ userId: alert.userId, studentAlertId: alert.id, accommodationId: m.id, source: 'alert' as const })),
-    ...(await matchSimilarJobRows(alert, available)),
+    ...(await matchSimilarJobRows(db, alert, available)),
   ]
   if (jobRows.length === 0) return 0
 
@@ -393,7 +409,7 @@ export async function backfillAlertJobs(
       alertJobRows.push({ userId: alert.userId, studentAlertId: alert.id, accommodationId: m.id, source: 'alert' })
     }
 
-    alertJobRows.push(...(await matchSimilarJobRows(alert, available)))
+    alertJobRows.push(...(await matchSimilarJobRows(db, alert, available)))
   }
 
   // Favoris : toutes les résidences épinglées actuellement disponibles dans le périmètre.
