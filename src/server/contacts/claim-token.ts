@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { env } from '~/server/env'
 import { deriveSecret } from '~/server/utils/derived-secret'
 import { DAY_MS } from '~/utils/time'
 
@@ -22,14 +21,8 @@ const TOKEN_TTL_MS: Record<TClaimTokenPurpose, number> = {
   confirm: 7 * DAY_MS,
 }
 
-const sign = (payload: string, key: Buffer | string = deriveSecret('contact-claim-token')) =>
+const sign = (payload: string, key: Buffer = deriveSecret('contact-claim-token')) =>
   createHmac('sha256', key).update(payload).digest('base64url')
-
-/**
- * Signature sous l'ancienne clé (`AUTH_SECRET` brut), encore acceptée pour les liens envoyés avant
- * la séparation des clés. À retirer 7 jours (durée de vie des jetons) après la mise en production.
- */
-const signLegacy = (payload: string) => sign(payload, env.AUTH_SECRET)
 
 const matches = (expected: string, received: Buffer) => {
   const expectedBuffer = Buffer.from(expected)
@@ -49,7 +42,7 @@ export const verifyClaimToken = (token: string, expectedPurpose: TClaimTokenPurp
   if (!payload || !signature) return null
 
   const received = Buffer.from(signature)
-  if (!matches(sign(payload), received) && !matches(signLegacy(payload), received)) return null
+  if (!matches(sign(payload), received)) return null
 
   try {
     const { id, purpose, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as {
