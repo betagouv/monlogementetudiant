@@ -49,6 +49,7 @@ export const getCityMetrics = async (month: TMonth): Promise<TCityMonthRow[]> =>
       const totalPublie = values.get(EMonthlyMetric.CITY_PUBLISHED_TOTAL) ?? null
       const residencesOuvertes = values.get(EMonthlyMetric.CITY_OPEN_RESIDENCES) ?? null
       const residencesOuvertesSansContact = values.get(EMonthlyMetric.CITY_OPEN_RESIDENCES_WITHOUT_CONTACT) ?? null
+      const tauxDisponibilite = share(disponibles, totalRenseigne)
       return {
         cityId,
         cityName,
@@ -57,7 +58,7 @@ export const getCityMetrics = async (month: TMonth): Promise<TCityMonthRow[]> =>
         disponibles,
         totalRenseigne,
         totalPublie,
-        tension: share(disponibles, totalRenseigne),
+        tension: tauxDisponibilite === null ? null : 1 - tauxDisponibilite,
         couverture: share(totalRenseigne, totalPublie),
         residencesOuvertes,
         residencesOuvertesSansContact,
