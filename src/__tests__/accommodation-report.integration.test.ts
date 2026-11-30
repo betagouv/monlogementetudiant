@@ -47,9 +47,20 @@ describe('accommodations.report', () => {
   it('rejects an unpublished accommodation', async () => {
     await createAccommodation({ slug: 'res-cachee', published: false })
 
-    await expect(caller.accommodations.report({ slug: 'res-cachee', field: EAccommodationReportField.AVAILABILITY })).rejects.toMatchObject(
-      { code: 'NOT_FOUND' },
-    )
+    await expect(
+      caller.accommodations.report({ slug: 'res-cachee', field: EAccommodationReportField.AVAILABILITY, details: 'Complet' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(sendRawEmail).not.toHaveBeenCalled()
+  })
+
+  it('rejects a report without details', async () => {
+    await createAccommodation({ slug: 'res-vide' })
+
+    await expect(
+      caller.accommodations.report({ slug: 'res-vide', field: EAccommodationReportField.OTHER, details: '   ' }),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    })
     expect(sendRawEmail).not.toHaveBeenCalled()
   })
 
@@ -66,14 +77,20 @@ describe('accommodations.report', () => {
     const guest = guestCallerWithIp('203.0.113.7')
 
     for (let i = 0; i < 5; i++) {
-      await guest.accommodations.report({ slug: 'res-spam', field: EAccommodationReportField.AVAILABILITY })
+      await guest.accommodations.report({ slug: 'res-spam', field: EAccommodationReportField.AVAILABILITY, details: 'Complet' })
     }
 
-    await expect(guest.accommodations.report({ slug: 'res-spam', field: EAccommodationReportField.AVAILABILITY })).rejects.toMatchObject({
+    await expect(
+      guest.accommodations.report({ slug: 'res-spam', field: EAccommodationReportField.AVAILABILITY, details: 'Complet' }),
+    ).rejects.toMatchObject({
       code: 'TOO_MANY_REQUESTS',
     })
     await expect(
-      guestCallerWithIp('203.0.113.8').accommodations.report({ slug: 'res-spam', field: EAccommodationReportField.AVAILABILITY }),
+      guestCallerWithIp('203.0.113.8').accommodations.report({
+        slug: 'res-spam',
+        field: EAccommodationReportField.AVAILABILITY,
+        details: 'Complet',
+      }),
     ).resolves.toEqual({ success: true })
   })
 })
@@ -107,7 +124,7 @@ describe('supportTickets.admin.reports', () => {
 
   it('includes reports in the admin badge count', async () => {
     await createAccommodation({ slug: 'res-badge' })
-    await caller.accommodations.report({ slug: 'res-badge', field: EAccommodationReportField.PRICE })
+    await caller.accommodations.report({ slug: 'res-badge', field: EAccommodationReportField.PRICE, details: 'Prix erroné' })
 
     expect(await adminCaller.supportTickets.admin.count()).toBe(1)
   })
