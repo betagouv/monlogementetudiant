@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs'
 import { toNextJsHandler } from 'better-auth/next-js'
+import { getClientIp, hashIp } from '~/server/contacts/rate-limit'
 import { recordMagicLinkVerification } from '~/server/services/login-attempts'
 import { clearLoginCodeFailures, isLoginCodeLocked, recordLoginCodeFailure } from '~/server/services/login-code-failures'
 import { auth } from '~/services/better-auth'
@@ -38,14 +39,29 @@ async function readEmail(request: Request): Promise<string | null> {
   return null
 }
 
+/** Codes d'erreur de Better Auth qui signifient « mauvais code » (pas un corps invalide ni une limite de débit). */
+const WRONG_CODE_ERRORS = new Set(['INVALID_OTP', 'TOO_MANY_ATTEMPTS'])
+
+async function isWrongCode(response: Response): Promise<boolean> {
+  if (response.ok) return false
+  try {
+    const body: unknown = await response.clone().json()
+    return Boolean(body && typeof body === 'object' && 'code' in body && typeof body.code === 'string' && WRONG_CODE_ERRORS.has(body.code))
+  } catch {
+    return false
+  }
+}
+
 /**
  * Connexion par code : Better Auth limite les essais par code, mais chaque nouvel envoi remet ce
- * compteur à zéro. On compte donc aussi les échecs par e-mail, sur une fenêtre glissante, pour que
- * redemander un code ne permette pas d'essayer indéfiniment.
+ * compteur à zéro. On compte donc aussi les mauvais codes par e-mail et par IP, sur une fenêtre
+ * glissante, pour que redemander un code ne permette pas d'essayer indéfiniment. Le compteur par IP
+ * empêche un tiers de verrouiller un gestionnaire en saisissant de faux codes à sa place.
  */
 async function handleEmailOtpSignIn(request: Request): Promise<Response> {
   const email = await readEmail(request)
-  if (email && (await isLoginCodeLocked(email))) {
+  const ipHash = hashIp(getClientIp(request))
+  if (email && (await isLoginCodeLocked(email, ipHash))) {
     return Response.json(
       { code: 'LOGIN_CODE_LOCKED', message: 'Trop de codes erronés. Veuillez réessayer dans une heure.' },
       { status: 429 },
@@ -57,7 +73,7 @@ async function handleEmailOtpSignIn(request: Request): Promise<Response> {
   if (email) {
     try {
       if (response.ok) await clearLoginCodeFailures(email)
-      else if (response.status !== 429) await recordLoginCodeFailure(email)
+      else if (await isWrongCode(response)) await recordLoginCodeFailure(email, ipHash)
     } catch (error) {
       Sentry.captureException(error, { tags: { feature: 'login-code-failures' } })
     }
