@@ -45,9 +45,7 @@ export const DsfrHeader: FC<DsfrHeaderProps> = ({
 
   const quickAccessNav = (usecase: 'desktop' | 'mobile') => (
     <nav aria-label={usecase === 'desktop' ? t('toolsNavigation') : t('mobileNavigation')}>
-      <ul className="fr-btns-group">
-        {quickAccessItems.map((item, i) => (item ? <li key={i}>{item}</li> : null))}
-      </ul>
+      <ul className="fr-btns-group">{quickAccessItems.map((item, i) => (item ? <li key={i}>{item}</li> : null))}</ul>
     </nav>
   )
 
