@@ -96,17 +96,17 @@ describe('getOwnerModeration', () => {
       traites: 2,
       jamaisTraites: 0,
       contactes: 1,
-      delaiMoyenHeures: 48,
+      delaiMoyenJours: 2,
       alertes: 0,
     })
-    expect(byName.B).toMatchObject({ segment: 'irregulier', alertes: 1, delaiMoyenHeures: 24 })
+    expect(byName.B).toMatchObject({ segment: 'irregulier', alertes: 1, delaiMoyenJours: 1 })
     expect(byName.C).toMatchObject({
       segment: 'mauvais_eleve',
       recus: 2,
       aTraiter: 2,
       traites: 0,
       jamaisTraites: 2,
-      delaiMoyenHeures: null,
+      delaiMoyenJours: null,
     })
     expect(byName.D).toMatchObject({ segment: 'non_concerne', recus: 0, aTraiter: 0, suspensions: 0 })
   })

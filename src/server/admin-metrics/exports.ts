@@ -55,6 +55,7 @@ export const parseExportRequest = (
 
 const percent = (value: number | null) => (value === null ? '' : Math.round(value * 100))
 const cell = (value: number | null) => value ?? ''
+const days = (value: number | null) => (value === null ? '' : (Math.round(value * 10) / 10).toLocaleString('fr-FR'))
 
 type TSeriesCsvRow = { mois: string; valeur: number | string; boursiers: number | string; part_boursiers: number | string; source: string }
 
@@ -130,7 +131,7 @@ type TModerationCsvRow = {
   part_jamais_traites: number | string
   contactes: number
   part_contactes: number | string
-  delai_moyen_heures: number | string
+  delai_moyen_jours: number | string
   alertes: number
   suspensions: number
 }
@@ -146,7 +147,7 @@ const moderationColumns: TCsvColumn<TModerationCsvRow>[] = [
   { key: 'part_jamais_traites', header: 'part_jamais_traites' },
   { key: 'contactes', header: 'contactes' },
   { key: 'part_contactes', header: 'part_contactes' },
-  { key: 'delai_moyen_heures', header: 'delai_moyen_heures' },
+  { key: 'delai_moyen_jours', header: 'delai_moyen_jours' },
   { key: 'alertes', header: 'alertes' },
   { key: 'suspensions', header: 'suspensions' },
 ]
@@ -162,7 +163,7 @@ export const moderationCsvRow = (o: TOwnerModerationRow): TModerationCsvRow => (
   part_jamais_traites: percent(share(o.jamaisTraites, o.recus)),
   contactes: o.contactes,
   part_contactes: percent(share(o.contactes, o.recus)),
-  delai_moyen_heures: cell(o.delaiMoyenHeures),
+  delai_moyen_jours: days(o.delaiMoyenJours),
   alertes: o.alertes,
   suspensions: o.suspensions,
 })

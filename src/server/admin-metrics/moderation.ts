@@ -16,7 +16,7 @@ export type TOwnerModerationRow = {
   traites: number
   jamaisTraites: number
   contactes: number
-  delaiMoyenHeures: number | null
+  delaiMoyenJours: number | null
   alertes: number
   suspensions: number
   segment: TOwnerSegment
@@ -49,9 +49,9 @@ export const getOwnerModeration = async (month: TMonth): Promise<TOwnerModeratio
         traites: sql<number>`count(*) filter (where ${inMonth(applicationFacts.firstTreatedAt)})::int`,
         jamaisTraites: sql<number>`count(*) filter (where ${received} and ${applicationFacts.firstTreatedAt} is null)::int`,
         contactes: sql<number>`count(*) filter (where ${received} and ${applicationFacts.contactedAt} is not null)::int`,
-        delaiMoyenHeures: sql<
+        delaiMoyenJours: sql<
           number | null
-        >`avg(extract(epoch from (${applicationFacts.firstTreatedAt} - ${applicationFacts.createdAt})) / 3600) filter (where ${received} and ${applicationFacts.firstTreatedAt} is not null)::float`,
+        >`avg(extract(epoch from (${applicationFacts.firstTreatedAt} - ${applicationFacts.createdAt})) / 86400) filter (where ${received} and ${applicationFacts.firstTreatedAt} is not null)::float`,
       })
       .from(applicationFacts)
       .where(and(isNotNull(applicationFacts.ownerId), lt(applicationFacts.createdAt, end)))
@@ -130,7 +130,7 @@ export const getOwnerModeration = async (month: TMonth): Promise<TOwnerModeratio
           ...counts,
           jamaisTraites: f?.jamaisTraites ?? 0,
           contactes: f?.contactes ?? 0,
-          delaiMoyenHeures: f?.delaiMoyenHeures ?? null,
+          delaiMoyenJours: f?.delaiMoyenJours ?? null,
           segment: segmentOwner(counts),
         },
       ]
