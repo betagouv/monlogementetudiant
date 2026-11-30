@@ -32,6 +32,12 @@ interface TemplateEmailParams {
 
 const ZBrevoSendResponse = z.object({ messageId: z.string() })
 
+/**
+ * Sans délai, un Brevo lent garde la requête ouverte jusqu'au timeout par défaut de Node (~300 s) :
+ * c'est le cas de `contacts.create`, publique, qui envoie l'e-mail de confirmation en ligne.
+ */
+const BREVO_TIMEOUT_MS = 15_000
+
 const reminderTags = (type: EReminderType, reasons: InactivityReason[] = []) => [
   ...new Set([REMINDER_TAGS[type], ...reasons.map((reason) => REASON_TAGS[reason])]),
 ]
@@ -45,6 +51,7 @@ export async function sendTemplateEmail({
   const response = await fetch(env.BREVO_API_URL, {
     method: 'POST',
     headers: brevoHeaders,
+    signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
     body: JSON.stringify({
       to: [recipient(to)],
       templateId,
@@ -540,6 +547,7 @@ export async function sendStudentAlertEmail(
   const response = await fetch(env.BREVO_API_URL, {
     method: 'POST',
     headers: brevoHeaders,
+    signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
     body: JSON.stringify({
       to: [recipient(email)],
       templateId: env.BREVO_TEMPLATE_STUDENT_ALERT,
@@ -570,6 +578,7 @@ async function updateBrevoContactAttributes(email: string, attributes: BrevoData
   const response = await fetch(env.BREVO_CONTACTS_API_URL, {
     method: 'POST',
     headers: brevoHeaders,
+    signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
     body: JSON.stringify({
       email,
       attributes,

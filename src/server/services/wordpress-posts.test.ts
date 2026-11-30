@@ -38,7 +38,7 @@ describe('wordpress posts service', () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       'https://info.monlogementetudiant.beta.gouv.fr/wp-json/wp/v2/posts?per_page=3&_embed=1&orderby=date&order=desc',
     )
-    expect(fetchMock.mock.calls[0][1]).toEqual({ next: { revalidate: 3600 } })
+    expect(fetchMock.mock.calls[0][1]).toEqual({ next: { revalidate: 3600 }, signal: expect.any(AbortSignal) })
     expect(posts).toEqual([
       {
         id: 12,
