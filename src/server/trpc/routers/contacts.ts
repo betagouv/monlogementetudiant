@@ -157,11 +157,14 @@ export const contactsRouter = createTRPCRouter({
       })
 
       if (!request) return null
+      // L'empreinte d'IP ne quitte jamais le serveur : c'est un HMAC sous AUTH_SECRET d'une valeur
+      // que le client choisit (en-tête X-Forwarded-For), le lui renvoyer en ferait un oracle de signature.
+      const { ipHash: _ipHash, ...publicRequest } = request
 
       if (request.userId) {
         // Candidater vaut suivi : la résidence rejoint les favoris, où la candidature est restituée.
         await ensureFavorite(request.userId, accommodation.id)
-        return { ...request, claimToken: null }
+        return { ...publicRequest, claimToken: null }
       }
 
       // Visiteur : ses coordonnées ne partiront chez le gestionnaire qu'une fois l'adresse confirmée.
@@ -179,6 +182,6 @@ export const contactsRouter = createTRPCRouter({
       }
 
       // Le jeton préremplira le formulaire d'inscription depuis l'écran de succès.
-      return { ...request, claimToken: createClaimToken(request.id) }
+      return { ...publicRequest, claimToken: createClaimToken(request.id) }
     }),
 })
