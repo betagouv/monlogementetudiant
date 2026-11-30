@@ -10,6 +10,7 @@ import { mergeTypologies, syncTypologies, type TypologyPatch, typologyAggregates
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { findAvailableSlug } from '~/server/utils/slug'
+import { normalizeAccommodationName } from '~/utils/normalize-accommodation-name'
 import { parseDecimal } from '~/utils/parse-decimal'
 import type { ImportCommand, ImportOptions, ImportResult } from '../types'
 import { pushResidenceEntry } from './import-utils'
@@ -172,7 +173,7 @@ const command: ImportCommand = {
         }
 
         const existingSource = await db
-          .select({ accommodationId: externalSources.accommodationId, slug: accommodations.slug })
+          .select({ accommodationId: externalSources.accommodationId, slug: accommodations.slug, name: accommodations.name })
           .from(externalSources)
           .innerJoin(accommodations, eq(accommodations.id, externalSources.accommodationId))
           .where(and(eq(externalSources.source, IBAIL_SOURCE), eq(externalSources.sourceId, residence.key)))
@@ -242,6 +243,7 @@ const command: ImportCommand = {
           const accommodationId = existingSource[0].accommodationId
           const updateData: Partial<typeof accommodations.$inferInsert> = {
             ...omitNullish(accommodationData),
+            name: normalizeAccommodationName(existingSource[0].name),
             ...(accommodationData.description ? splitDescription(accommodationData.description) : {}),
             ...(imageUrls.length > 0 ? { imagesUrls: imageUrls } : {}),
           }
@@ -267,13 +269,14 @@ const command: ImportCommand = {
           result.updated++
           pushResidenceEntry(result.residences!, { name: residence.title, slug: existingSource[0].slug, city: cityName, action: 'updated' })
         } else {
-          const slug = await findAvailableSlug(generateSlug(residence.title), db, accommodations)
+          const name = normalizeAccommodationName(residence.title)
+          const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
           const [newAccommodation] = await db
             .insert(accommodations)
             .values({
               ...accommodationData,
               ...splitDescription(accommodationData.description),
-              name: residence.title,
+              name,
               imagesUrls: imageUrls.length > 0 ? imageUrls : null,
               slug,
               createdAt: new Date(),
@@ -289,7 +292,7 @@ const command: ImportCommand = {
             sourceId: residence.key,
           })
           result.created++
-          pushResidenceEntry(result.residences!, { name: residence.title, slug, city: cityName, action: 'created' })
+          pushResidenceEntry(result.residences!, { name, slug, city: cityName, action: 'created' })
         }
       } catch (error) {
         const msg = `${residence.title} (${residence.key}): ${error instanceof Error ? error.message : String(error)}`

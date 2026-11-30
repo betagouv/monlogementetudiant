@@ -121,7 +121,7 @@ describe('import-fac-habitat integration', () => {
     expect(result.created).toBe(1)
     expect(result.errors).toHaveLength(0)
 
-    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Résidence Soleil'))
+    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Soleil'))
     expect(created).toBeDefined()
 
     const [addr] = await db.select().from(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, created!.id))
@@ -174,7 +174,7 @@ describe('import-fac-habitat integration', () => {
     expect(sources).toHaveLength(1)
 
     const acc = await db.select().from(accommodations).where(eq(accommodations.id, sources[0].accommodationId))
-    expect(acc[0].name).toBe('Résidence Lune Rénovée')
+    expect(acc[0].name).toBe('Lune Rénovée')
     expect((await loadTypologies(acc[0].id)).t1?.nbTotal).toBe(20)
   })
 
@@ -298,7 +298,7 @@ describe('import-fac-habitat integration', () => {
     expect(result.created).toBe(1)
 
     const updated = await db.select().from(accommodations).where(eq(accommodations.id, existing.id))
-    expect(updated[0].name).toBe('Résidence Existante MAJ')
+    expect(updated[0].name).toBe('Existante Maj')
   })
 
   it('records errors without stopping the import', async () => {
