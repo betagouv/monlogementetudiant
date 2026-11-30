@@ -330,6 +330,10 @@ program
   .command('capture-availability-snapshot')
   .description('Fige le relevé mensuel du suivi des disponibilités par gestionnaire (progression dans le temps)')
   .option('--dry-run', 'Compter sans écrire en BDD')
+  .option(
+    '--date <AAAA-MM-JJ>',
+    "Enregistrer le relevé à cette date (remplace celui qui s'y trouve), avec l'état actuel des disponibilités",
+  )
   .action((opts) => captureAvailabilitySnapshotCommand(opts))
 
 program

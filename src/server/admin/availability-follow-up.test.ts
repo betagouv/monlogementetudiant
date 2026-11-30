@@ -22,8 +22,12 @@ describe('segmentOwner', () => {
     expect(segmentOwner({ recent: 7, stale: 3, missing: 0 })).toBe('irregular')
   })
 
-  it('classe en irrégulier dès qu’une résidence n’est pas renseignée, même avec un parc à jour', () => {
-    expect(segmentOwner({ recent: 9, stale: 0, missing: 1 })).toBe('irregular')
+  it('classe en bon élève malgré une résidence jamais renseignée si 80 % du parc est à jour', () => {
+    expect(segmentOwner({ recent: 9, stale: 0, missing: 1 })).toBe('good')
+  })
+
+  it('compte les résidences jamais renseignées comme pas à jour', () => {
+    expect(segmentOwner({ recent: 7, stale: 0, missing: 3 })).toBe('irregular')
   })
 
   it('classe en irrégulier un parc renseigné mais jamais à jour', () => {

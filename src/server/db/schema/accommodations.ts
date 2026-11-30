@@ -68,6 +68,8 @@ export const accommodations = pgTable(
     applicationsSuspensionReason: applicationsSuspensionReasonEnum('applications_suspension_reason'),
     unprocessedApplicationsWarnedAt: timestamp('unprocessed_applications_warned_at', { withTimezone: true }),
     staleAvailabilityWarnedAt: timestamp('stale_availability_warned_at', { withTimezone: true }),
+    // Disponibilités vidées par la remise à zéro automatique et pas ressaisies depuis.
+    availabilityResetAt: timestamp('availability_reset_at', { withTimezone: true }),
     scholarshipHoldersPriority: boolean('scholarship_holders_priority'),
     socialHousingRequired: boolean('social_housing_required'),
 
