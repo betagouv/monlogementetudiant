@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, max, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, max, or, type SQL, sql } from 'drizzle-orm'
 import { EReminderType } from '~/enums/reminder-email'
 import { db } from '~/server/db'
 import { accommodationTypologies } from '~/server/db/schema/accommodation-typologies'
@@ -8,7 +8,12 @@ import { recomputeAndPersistAggregates } from '~/server/lib/typologies'
 import { logActivity } from '~/server/services/activity-logger'
 import { sendAvailabilityResetWarningEmail } from '~/server/services/brevo'
 import { DAY_MS } from '~/utils/time'
-import { recapResidencesByIds, sendAvailabilityRecapEmails, sendAvailabilityResetDoneEmails } from './availability-recap'
+import {
+  recapResidencesByIds,
+  sendAvailabilityRecapEmails,
+  sendAvailabilityResetDoneEmails,
+  type TRecapDelivery,
+} from './availability-recap'
 import { type AvailabilityResetAction, availabilityClockStart, decideAvailabilityReset, SUSPENSION_NOTICE_DAYS } from './inactivity-rules'
 import { inInactivityScope } from './inactivity-suspension'
 
@@ -143,6 +148,10 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
     }
   }
 
+  // L'alerte est posée avant l'envoi : le lien « Rien n'a changé » ne confirme que les résidences en
+  // alerte. Si aucun destinataire ne l'a reçue, on la retire pour que le préavis ne coure pas sans
+  // personne de prévenu ; le passage suivant la renverra.
+  const delivery: TRecapDelivery = { addressed: new Set(), delivered: new Set() }
   await sendAvailabilityRecapEmails({
     type: EReminderType.AVAILABILITY_RESET_WARNING,
     residences: await recapResidencesByIds(warned.map((r) => r.id)),
@@ -152,7 +161,20 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
     deadline: new Date(now.getTime() + SUSPENSION_NOTICE_DAYS * DAY_MS),
     force: options.sendOutsideProduction ?? false,
     failures: result.failures,
+    delivery,
   })
+  const undelivered = warned.filter((r) => delivery.addressed.has(r.id) && !delivery.delivered.has(r.id)).map((r) => r.id)
+  if (undelivered.length > 0) {
+    try {
+      await db
+        .update(accommodations)
+        .set({ staleAvailabilityWarnedAt: null })
+        .where(and(inArray(accommodations.id, undelivered), eq(accommodations.staleAvailabilityWarnedAt, now)))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      result.failures.push(`alertes non distribuées non retirées (${undelivered.join(', ')}) : ${message}`)
+    }
+  }
 
   await sendAvailabilityResetDoneEmails({
     residences: resetNotices.filter((r) => resetIds.has(r.id)),

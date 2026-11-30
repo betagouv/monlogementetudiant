@@ -142,6 +142,21 @@ describe('runInactivityCheck — candidatures non traitées', () => {
     expect(staleSuspendedEmail).not.toHaveBeenCalled()
   })
 
+  it('ne fait pas courir le préavis quand aucun destinataire n’a reçu l’alerte', async () => {
+    await addPendingContact(daysAgo(14))
+    // Les deux destinataires (administrateur et gestionnaire du périmètre) échouent.
+    warningEmail.mockRejectedValueOnce(new Error('Brevo indisponible')).mockRejectedValueOnce(new Error('Brevo indisponible'))
+
+    const result = await runInactivityCheck()
+
+    expect(result.failures.length).toBeGreaterThan(0)
+    expect((await readResidence()).unprocessedApplicationsWarnedAt).toBeNull()
+
+    // Brevo revenu : l'alerte part au passage suivant, et c'est elle qui ouvre le préavis.
+    expect(await runInactivityCheck()).toMatchObject({ warned: 1, suspended: 0 })
+    expect((await readResidence()).unprocessedApplicationsWarnedAt).not.toBeNull()
+  })
+
   it('laisse tout le préavis à une résidence déjà en retard à la première alerte', async () => {
     await addPendingContact(daysAgo(22))
 

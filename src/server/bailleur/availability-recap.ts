@@ -72,17 +72,23 @@ async function groupByRecipient<R extends { ownerId: number; ownerName: string; 
   return [...byRecipient.values()]
 }
 
+/** Résidences adressées à au moins un destinataire, et celles dont un e-mail est bien parti. */
+export type TRecapDelivery = { addressed: Set<number>; delivered: Set<number> }
+
 async function sendToEach<R extends { id: number }>(
   groups: { recipient: RecapRecipient; residences: R[] }[],
   type: EReminderType,
   send: (group: { recipient: RecapRecipient; residences: R[] }) => Promise<string | null>,
   failures: string[],
+  delivery?: TRecapDelivery,
 ) {
   let sent = 0
   for (const group of groups) {
+    for (const residence of group.residences) delivery?.addressed.add(residence.id)
     try {
       const messageId = await send(group)
       sent++
+      for (const residence of group.residences) delivery?.delivered.add(residence.id)
       if (messageId) {
         await recordReminderEmail({
           messageId,
@@ -112,6 +118,7 @@ type SendRecapOptions = {
   deadline?: Date
   force: boolean
   failures: string[]
+  delivery?: TRecapDelivery
 }
 
 /** Un e-mail par destinataire, chacun avec son propre lien « Rien n'a changé ». */
@@ -124,6 +131,7 @@ export async function sendAvailabilityRecapEmails({
   deadline,
   force,
   failures,
+  delivery,
 }: SendRecapOptions) {
   return sendToEach(
     await groupByRecipient(residences),
@@ -144,6 +152,7 @@ export async function sendAvailabilityRecapEmails({
       )
     },
     failures,
+    delivery,
   )
 }
 
