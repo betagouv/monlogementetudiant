@@ -75,6 +75,7 @@ describe('contacts.create', () => {
     expect(result!.isWorkStudy).toBe(false)
     expect(result!.studyInstitution).toBe('Université de Lille')
     expect(result!.studyYear).toBe('bac_2')
+    expect(result).not.toHaveProperty('ipHash')
   })
 
   it('rejects a request without study year', async () => {
