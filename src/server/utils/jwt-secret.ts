@@ -1,5 +1,5 @@
-import { env } from '~/server/env'
+import { deriveSecret } from '~/server/utils/derived-secret'
 
 export function getJwtSecret(): Uint8Array {
-  return new TextEncoder().encode(env.AUTH_SECRET)
+  return new Uint8Array(deriveSecret('jwt'))
 }
