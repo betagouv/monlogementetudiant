@@ -5,7 +5,10 @@ export type TCommandLock = { release: () => Promise<void> }
 
 type TLockConnection = postgres.Sql
 
-const connectForLock = (): TLockConnection => postgres(env.DATABASE_URL, { max: 1, connection: { application_name: 'mle-cli:lock' } })
+// `max_lifetime` vaut par défaut 30 à 60 min dans postgres.js : la connexion serait recyclée en
+// cours de commande, et le verrou de session libéré avec elle. On la garde pour toute la commande.
+const connectForLock = (): TLockConnection =>
+  postgres(env.DATABASE_URL, { max: 1, max_lifetime: null, idle_timeout: 0, connection: { application_name: 'mle-cli:lock' } })
 
 /**
  * Verrou consultatif de session, tenu par une connexion dédiée pendant toute la commande : en
