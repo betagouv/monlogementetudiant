@@ -119,6 +119,7 @@ const brevoGet = async (endpoint: string, params: Record<string, string | number
   const response = await fetch(url.toString(), {
     headers: { 'api-key': env.BREVO_API_KEY, accept: 'application/json' },
     next: { revalidate: 300 },
+    signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) throw new Error(`Brevo ${url.pathname} failed: ${response.status}`)
   return response.json()

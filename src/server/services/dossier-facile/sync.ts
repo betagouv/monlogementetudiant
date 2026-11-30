@@ -50,6 +50,9 @@ export function buildDossierFacileAuthorizationUrl(state: string, loginHint?: st
   return `${dfConfig.DOSSIERFACILE_AUTHORIZE_URL}?${params.toString()}`
 }
 
+/** Le callback OAuth attend ces deux appels : un DossierFacile lent ne doit pas le suspendre. */
+const DOSSIERFACILE_TIMEOUT_MS = 10_000
+
 async function exchangeCodeForToken(dfConfig: TDossierFacileEnv, code: string): Promise<string> {
   let response: Response
   try {
@@ -65,6 +68,7 @@ async function exchangeCodeForToken(dfConfig: TDossierFacileEnv, code: string): 
         code,
         redirect_uri: dfConfig.DOSSIERFACILE_REDIRECT_URI,
       }),
+      signal: AbortSignal.timeout(DOSSIERFACILE_TIMEOUT_MS),
     })
   } catch {
     throw new DossierFacileError('Unable to reach DossierFacile token endpoint.', 'dossier_facile_token_endpoint_unreachable', 502)
@@ -91,6 +95,7 @@ async function getUserDossierFacile(dfConfig: TDossierFacileEnv, accessToken: st
   try {
     response = await fetch(dfConfig.DOSSIERFACILE_TENANT_PROFILE_URL, {
       headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(DOSSIERFACILE_TIMEOUT_MS),
     })
   } catch {
     throw new DossierFacileError('Unable to reach DossierFacile profile endpoint.', 'dossier_facile_profile_endpoint_unreachable', 502)

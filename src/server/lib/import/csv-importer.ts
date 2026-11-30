@@ -198,7 +198,7 @@ async function processImages(picturesRaw: string): Promise<string[]> {
       if (host === `${bucket}.s3.gra.io.cloud.ovh.net`) {
         result.push(url)
       } else {
-        const response = await fetch(url)
+        const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
         if (!response.ok) continue
         const buffer = Buffer.from(await response.arrayBuffer())
         const ext = getExtFromUrl(url)

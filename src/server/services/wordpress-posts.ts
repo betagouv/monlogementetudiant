@@ -52,6 +52,8 @@ export async function getLatestWordpressPosts({ limit = DEFAULT_POST_LIMIT }: { 
     })
     const res = await fetch(`${WP_POSTS_API_URL}?${params.toString()}`, {
       next: { revalidate: 3600 },
+      // Cache froid : la page attend WordPress, autant ne pas l'attendre plus de quelques secondes.
+      signal: AbortSignal.timeout(5_000),
     })
 
     if (!res.ok) return []
