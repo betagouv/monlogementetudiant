@@ -33,11 +33,10 @@ describe('jeton « Rien n’a changé »', () => {
     }
   })
 
-  it('n’est plus signé avec AUTH_SECRET brut, mais accepte encore les liens déjà envoyés', () => {
-    const [payload, signature] = token.split('.')
+  it('refuse un jeton signé avec AUTH_SECRET brut, que l’ancienne empreinte d’IP permettait de forger', () => {
+    const [payload] = token.split('.')
     const legacy = createHmac('sha256', process.env.AUTH_SECRET!).update(`availability-confirm:${payload}`).digest('base64url')
 
-    expect(signature).not.toBe(legacy)
-    expect(verifyAvailabilityConfirmToken(`${payload}.${legacy}`, issuedAt)).toMatchObject({ ok: true })
+    expect(verifyAvailabilityConfirmToken(`${payload}.${legacy}`, issuedAt)).toEqual({ ok: false, reason: 'invalid' })
   })
 })

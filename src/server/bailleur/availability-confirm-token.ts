@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { env } from '~/server/env'
 import { deriveSecret } from '~/server/utils/derived-secret'
 import { DAY_MS } from '~/utils/time'
 
@@ -27,14 +26,8 @@ export type TAvailabilityConfirmGrant = { userId: string; ownerId: number; onlyW
 
 export type TAvailabilityConfirmTokenResult = { ok: true; grant: TAvailabilityConfirmGrant } | { ok: false; reason: 'invalid' | 'expired' }
 
-const sign = (payload: string, key: Buffer | string = deriveSecret('availability-confirm-token')) =>
+const sign = (payload: string, key: Buffer = deriveSecret('availability-confirm-token')) =>
   createHmac('sha256', key).update(`${PURPOSE}:${payload}`).digest('base64url')
-
-/**
- * Signature sous l'ancienne clé (`AUTH_SECRET` brut), encore acceptée pour les e-mails envoyés avant
- * la séparation des clés. À retirer 35 jours (durée de vie des jetons) après la mise en production.
- */
-const signLegacy = (payload: string) => sign(payload, env.AUTH_SECRET)
 
 const matches = (expected: string, received: Buffer) => {
   const expectedBuffer = Buffer.from(expected)
@@ -57,7 +50,7 @@ export const verifyAvailabilityConfirmToken = (token: string, now = new Date()):
   if (!payload || !signature || rest.length > 0) return { ok: false, reason: 'invalid' }
 
   const received = Buffer.from(signature)
-  if (!matches(sign(payload), received) && !matches(signLegacy(payload), received)) return { ok: false, reason: 'invalid' }
+  if (!matches(sign(payload), received)) return { ok: false, reason: 'invalid' }
 
   let decoded: unknown
   try {
