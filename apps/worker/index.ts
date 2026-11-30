@@ -3,6 +3,8 @@ import * as path from 'node:path'
 import { program } from 'commander'
 import { closeDb } from '~/server/db'
 import { CRON_COMMANDS, jobNameFromArgv, notifyCronFailure } from '~/server/jobs/cron-failure'
+import { skipJobRun } from '~/server/jobs/job-run'
+import { acquireCommandLock, type TCommandLock } from './command-lock'
 import { backfillAlertJobsCommand } from './commands/backfill-alert-jobs'
 import { backfillBrevoContacts } from './commands/backfill-brevo-contacts'
 import { backfillBrevoOwners } from './commands/backfill-brevo-owners'
@@ -407,9 +409,20 @@ const positiveInt = (value: string | undefined): number | null => {
 async function main() {
   const startedAt = new Date()
   const job = jobNameFromArgv(process.argv)
+  const jobRunId = positiveInt(process.env.JOB_RUN_ID)
+  let lock: TCommandLock | null = null
   try {
+    // Une seule exécution à la fois par commande planifiée, lancée par le cron ou à la main.
+    if (CRON_COMMANDS.has(job)) {
+      lock = await acquireCommandLock(job)
+      if (!lock) {
+        console.warn(`« ${job} » tourne déjà : ce passage est ignoré.`)
+        if (jobRunId !== null) await skipJobRun(jobRunId)
+        return
+      }
+    }
     await trackJobRun({
-      jobRunId: positiveInt(process.env.JOB_RUN_ID),
+      jobRunId,
       timeoutMs: positiveInt(process.env.JOB_TIMEOUT_MS),
       job,
       startedAt,
@@ -426,6 +439,8 @@ async function main() {
     }
 
     process.exitCode = 1
+  } finally {
+    await lock?.release().catch(() => undefined)
   }
 }
 

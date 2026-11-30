@@ -69,6 +69,19 @@ export async function markStaleCliRuns(now = new Date()): Promise<number> {
   return count
 }
 
+/** Passage ignoré parce qu'une exécution précédente tourne encore : terminé, sans erreur, marqué `skipped`. */
+export async function skipJobRun(id: number): Promise<void> {
+  const conn = postgres(env.DATABASE_URL, { max: 1 })
+  try {
+    await drizzle(conn)
+      .update(jobRuns)
+      .set({ status: 'done', endedAt: new Date(), metrics: sql`${jobRuns.metrics} || '{"skipped":1}'::jsonb` })
+      .where(eq(jobRuns.id, id))
+  } finally {
+    await conn.end()
+  }
+}
+
 // Connexion dédiée : les commandes CLI ferment la connexion partagée avant de rendre la main.
 export async function finishJobRun(id: number, error?: unknown): Promise<void> {
   const conn = postgres(env.DATABASE_URL, { max: 1 })
