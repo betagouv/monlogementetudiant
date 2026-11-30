@@ -6,7 +6,7 @@ import { env } from '~/server/env'
 import { enqueueJob } from '~/server/jobs/enqueue'
 import { getAccommodationPath } from '~/utils/get-accommodation-url'
 import { maskEmail } from '~/utils/mask-email'
-import { sendStudentAlertEmail } from './brevo'
+import { BrevoRejectedError, sendStudentAlertEmail } from './brevo'
 
 export const MAX_ATTEMPTS = 3
 
@@ -52,26 +52,8 @@ function batchCondition(key: TAlertBatchKey): SQL | undefined {
     : and(eq(alertJobs.userId, key.userId), eq(alertJobs.source, 'favorite'))
 }
 
-export type TAlertBatchResult = { sent: boolean; housings: number; failed: boolean }
-
-export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: number; max: number }): Promise<TAlertBatchResult> {
-  if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
-    console.info(`[${env.NEXT_PUBLIC_APP_ENV}] lot ${alertBatchJobKey(key)} non envoyé hors production`)
-    return { sent: false, housings: 0, failed: false }
-  }
-
-  // Réservation des lignes avant l'envoi : une relance (échec de la mise à jour finale, worker
-  // redémarré) ne retrouve plus ces lignes et ne renvoie donc pas un e-mail peut-être déjà parti.
-  // L'UPDATE est atomique ligne à ligne : deux envois concurrents ne réservent jamais la même.
-  const sendId = crypto.randomUUID()
-  const claimed = await db
-    .update(alertJobs)
-    .set({ claimedAt: new Date(), sendId })
-    .where(and(eq(alertJobs.status, 'pending'), isNull(alertJobs.claimedAt), batchCondition(key)))
-    .returning({ id: alertJobs.id })
-  if (claimed.length === 0) return { sent: false, housings: 0, failed: false }
-
-  const rows = await db
+function loadClaimedRows(ids: number[]) {
+  return db
     .select({
       jobId: alertJobs.id,
       source: alertJobs.source,
@@ -91,15 +73,46 @@ export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: num
       and(eq(accommodationAddresses.accommodationId, accommodations.id), eq(accommodationAddresses.isMain, true)),
     )
     .leftJoin(cities, eq(accommodationAddresses.cityId, cities.id))
-    .where(
-      inArray(
-        alertJobs.id,
-        claimed.map((row) => row.id),
-      ),
-    )
+    .where(inArray(alertJobs.id, ids))
     .orderBy(alertJobs.id)
+}
 
-  if (rows.length === 0) return { sent: false, housings: 0, failed: false }
+export type TAlertBatchResult = { sent: boolean; housings: number; failed: boolean }
+
+export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: number; max: number }): Promise<TAlertBatchResult> {
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
+    console.info(`[${env.NEXT_PUBLIC_APP_ENV}] lot ${alertBatchJobKey(key)} non envoyé hors production`)
+    return { sent: false, housings: 0, failed: false }
+  }
+
+  // Réservation des lignes avant l'envoi : une relance (échec de la mise à jour finale, worker
+  // redémarré) ne retrouve plus ces lignes et ne renvoie donc pas un e-mail peut-être déjà parti.
+  // L'UPDATE est atomique ligne à ligne : deux envois concurrents ne réservent jamais la même.
+  const sendId = crypto.randomUUID()
+  const claimed = await db
+    .update(alertJobs)
+    .set({ claimedAt: new Date(), sendId })
+    .where(and(eq(alertJobs.status, 'pending'), isNull(alertJobs.claimedAt), batchCondition(key)))
+    .returning({ id: alertJobs.id })
+  if (claimed.length === 0) return { sent: false, housings: 0, failed: false }
+  const claimedIds = claimed.map((row) => row.id)
+
+  // Tant que rien n'est parti, une erreur rend les lignes à la relance plutôt que de les laisser
+  // réservées (elles finiraient soldées en échec sans qu'aucun e-mail ait été tenté).
+  const releaseClaim = () => db.update(alertJobs).set({ claimedAt: null }).where(inArray(alertJobs.id, claimedIds))
+
+  let rows: Awaited<ReturnType<typeof loadClaimedRows>>
+  try {
+    rows = await loadClaimedRows(claimedIds)
+  } catch (error) {
+    await releaseClaim()
+    throw error
+  }
+
+  if (rows.length === 0) {
+    await releaseClaim()
+    return { sent: false, housings: 0, failed: false }
+  }
 
   const [first] = rows
   const alertName = key.kind === 'favorite' ? 'Mes favoris' : (first.alertName ?? 'Mon alerte')
@@ -132,6 +145,19 @@ export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: num
     sendError = error
   } finally {
     await new Promise((resolve) => setTimeout(resolve, BREVO_DELAY_MS))
+  }
+
+  if (sendFailed && !(sendError instanceof BrevoRejectedError)) {
+    // Délai dépassé ou coupure réseau : Brevo a pu accepter l'e-mail sans que sa réponse nous
+    // parvienne. La réservation est conservée pour ne pas le renvoyer ; passé une heure,
+    // `settleStaleAlertClaims` solde ces lignes en échec et l'équipe en est avertie.
+    const message = sendError instanceof Error ? sendError.message : 'Erreur inconnue'
+    await db
+      .update(alertJobs)
+      .set({ error: `Issue de l'envoi inconnue : ${message}`, sendId })
+      .where(inArray(alertJobs.id, jobIds))
+    console.error(`  ? ${maskEmail(first.userEmail)} — issue inconnue, non relancé — ${message}`)
+    return { sent: false, housings: 0, failed: true }
   }
 
   if (sendFailed) {
