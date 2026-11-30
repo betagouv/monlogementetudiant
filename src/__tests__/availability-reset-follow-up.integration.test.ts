@@ -348,7 +348,7 @@ describe('rattrapage des remises à zéro passées (migration 0107)', () => {
   const resetAtOf = async (id: number) => (await readResidence(id)).availabilityResetAt
 
   const logAvailabilityAction = (values: {
-    action: 'accommodation.availability_updated' | 'accommodation.availability_confirmed'
+    action: 'accommodation.availability_updated' | 'accommodation.availability_confirmed' | 'accommodation.updated'
     at: Date
     diff?: Record<string, { old: number | null; new: number | null }>
   }) =>
@@ -440,6 +440,40 @@ describe('rattrapage des remises à zéro passées (migration 0107)', () => {
     await runBackfill()
 
     expect(await resetAtOf(res.id)).toBeNull()
+  })
+
+  it('ne date pas une résidence ressaisie puis vidée depuis l’édition complète de la fiche', async () => {
+    await empty(res.id)
+    await logReset({ ownerId, name: 'Res Cycle', slug: 'res-cycle', at: daysAgo(20) })
+    await logAvailabilityAction({
+      action: 'accommodation.updated',
+      at: daysAgo(10),
+      diff: { 'typologies.t1.nbAvailable': { old: null, new: 2 } },
+    })
+    await logAvailabilityAction({
+      action: 'accommodation.updated',
+      at: daysAgo(5),
+      diff: { 'typologies.t1.nbAvailable': { old: 2, new: null } },
+    })
+
+    await runBackfill()
+
+    expect(await resetAtOf(res.id)).toBeNull()
+  })
+
+  it('date une résidence dont la fiche a été modifiée sans toucher aux disponibilités après la remise à zéro', async () => {
+    const at = daysAgo(20)
+    await empty(res.id)
+    await logReset({ ownerId, name: 'Res Cycle', slug: 'res-cycle', at })
+    await logAvailabilityAction({
+      action: 'accommodation.updated',
+      at: daysAgo(10),
+      diff: { 'typologies.t1.priceMin': { old: 400, new: 420 } },
+    })
+
+    await runBackfill()
+
+    expect(await resetAtOf(res.id)).toEqual(at)
   })
 
   it('ne date pas une résidence confirmée après sa remise à zéro puis vidée', async () => {

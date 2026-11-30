@@ -23,7 +23,7 @@ WHERE a."id" = reset."id"
       AND (
         later."action" = 'accommodation.availability_confirmed'
         OR (
-          later."action" = 'accommodation.availability_updated'
+          later."action" IN ('accommodation.availability_updated', 'accommodation.updated')
           AND EXISTS (
             SELECT 1 FROM jsonb_each(coalesce(later."metadata"->'diff', '{}'::jsonb)) AS change
             WHERE change.key LIKE 'typologies.%.nbAvailable'
