@@ -415,7 +415,7 @@ const command: ImportCommand = {
         if (existingSource[0]) {
           const accommodationId = existingSource[0].accommodationId
           await db.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
-          await syncTypologies(db, accommodationId, typologyDrafts)
+          await syncTypologies(db, accommodationId, typologyDrafts, { availabilityFeed: true })
           await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
           await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
           result.updated++
@@ -431,7 +431,7 @@ const command: ImportCommand = {
             .insert(accommodations)
             .values({ ...accommodationData, slug, createdAt: new Date() })
             .returning({ id: accommodations.id })
-          await syncTypologies(db, newAccommodation.id, typologyDrafts)
+          await syncTypologies(db, newAccommodation.id, typologyDrafts, { availabilityFeed: true })
 
           await db.insert(accommodationAddresses).values({ accommodationId: newAccommodation.id, isMain: true, ...addressData })
 
