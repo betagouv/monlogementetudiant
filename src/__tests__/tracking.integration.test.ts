@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { trackingEvents } from '~/server/db/schema'
+import { trackingEvents, trackingRateLimits } from '~/server/db/schema'
+import { isTrackingThrottled, MAX_TRACKING_EVENTS_PER_IP_PER_HOUR } from '~/server/services/tracking-event-logger'
 import { createAccommodation } from './fixtures/factories'
 import './helpers/setup-integration'
 import { caller } from './helpers/test-caller'
@@ -23,5 +24,33 @@ describe('tracking.logAccommodationView', () => {
     const [event] = await getTestDb().select().from(trackingEvents).where(eq(trackingEvents.accommodationId, accommodation.id))
     expect(event).toBeDefined()
     expect(event!.metadata).toBeNull()
+  })
+})
+
+describe('isTrackingThrottled', () => {
+  it('laisse passer jusqu’au plafond horaire, puis ignore les événements de cette IP', async () => {
+    await getTestDb()
+      .insert(trackingRateLimits)
+      .values({
+        ipHash: 'ip-a',
+        windowStart: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000),
+        count: MAX_TRACKING_EVENTS_PER_IP_PER_HOUR - 1,
+      })
+
+    expect(await isTrackingThrottled('ip-a')).toBe(false)
+    expect(await isTrackingThrottled('ip-a')).toBe(true)
+    expect(await isTrackingThrottled('ip-b')).toBe(false)
+  })
+
+  it('repart de zéro à l’heure suivante', async () => {
+    await getTestDb()
+      .insert(trackingRateLimits)
+      .values({ ipHash: 'ip-a', windowStart: new Date(Date.now() - 2 * 3_600_000), count: MAX_TRACKING_EVENTS_PER_IP_PER_HOUR * 2 })
+
+    expect(await isTrackingThrottled('ip-a')).toBe(false)
+  })
+
+  it('ne plafonne pas les appels sans IP connue', async () => {
+    expect(await isTrackingThrottled(null)).toBe(false)
   })
 })
