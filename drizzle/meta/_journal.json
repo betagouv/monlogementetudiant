@@ -771,6 +771,13 @@
       "when": 1796119661402,
       "tag": "0109_better_auth_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796119678828,
+      "tag": "0110_statistics_indexes",
+      "breakpoints": true
     }
   ]
 }
