@@ -14,5 +14,10 @@ export const favoriteAccommodations = pgTable(
       .references(() => accommodations.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
   },
-  (t) => [unique().on(t.userId, t.accommodationId), index('favorite_accommodation_user_id_idx').on(t.userId)],
+  (t) => [
+    unique().on(t.userId, t.accommodationId),
+    index('favorite_accommodation_user_id_idx').on(t.userId),
+    // Statistiques bailleur (favoris par résidence et période), détection d'alertes, cascades.
+    index('favorite_accommodation_accommodation_id_created_at_idx').on(t.accommodationId, t.createdAt),
+  ],
 )
