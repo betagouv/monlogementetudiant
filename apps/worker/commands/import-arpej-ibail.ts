@@ -248,7 +248,9 @@ const command: ImportCommand = {
 
           await db.update(accommodations).set(updateData).where(eq(accommodations.id, accommodationId))
           // Partial merge: only the fields ARPEJ actually provides (non-nullish) overwrite the T1 row.
-          await mergeTypologies(db, accommodationId, [{ type: 't1', ...omitNullish(t1Fields) } satisfies TypologyPatch])
+          await mergeTypologies(db, accommodationId, [{ type: 't1', ...omitNullish(t1Fields) } satisfies TypologyPatch], {
+            availabilityFeed: t1Fields.nbAvailable != null,
+          })
 
           const existingAddress = await db
             .select({ id: accommodationAddresses.id })
@@ -277,7 +279,7 @@ const command: ImportCommand = {
               createdAt: new Date(),
             })
             .returning({ id: accommodations.id })
-          await syncTypologies(db, newAccommodation.id, [typologyDraft('t1', t1Fields)])
+          await syncTypologies(db, newAccommodation.id, [typologyDraft('t1', t1Fields)], { availabilityFeed: true })
 
           await db.insert(accommodationAddresses).values({ accommodationId: newAccommodation.id, isMain: true, ...addressData })
 

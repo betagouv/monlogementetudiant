@@ -146,6 +146,8 @@ export type PersistTypologiesOptions = {
   updatedBy?: string | null
   /** Le gestionnaire confirme ses disponibilités : on horodate même les valeurs inchangées. */
   confirmAvailability?: boolean
+  /** Flux automatique de disponibilités : chaque synchronisation horodate les disponibilités fournies, sans auteur. */
+  availabilityFeed?: boolean
 }
 
 /**
@@ -176,17 +178,17 @@ export async function persistTypologies(
 
   const now = new Date()
   const updatedBy = options.updatedBy ?? null
-  const restampsUnchanged = updatedBy != null && options.confirmAvailability === true ? sql`true` : sql`false`
+  const feed = options.availabilityFeed === true
+  const stamps = updatedBy != null || feed
+  const restampsUnchanged = feed || (updatedBy != null && options.confirmAvailability === true) ? sql`true` : sql`false`
 
   // Deux règles gouvernent l'horodatage, dans cet ordre :
   //
   // 1. une typologie sans disponibilité ne porte pas de date — dater une donnée absente n'aurait
   //    aucun sens ;
-  // 2. seule une action de gestionnaire en pose une. Un import ou un script n'a pas d'auteur : il
-  //    écrit la disponibilité sans toucher au suivi, et surtout sans effacer la trace laissée par
-  //    un gestionnaire — ce qu'on mesure ici, c'est que le parc est tenu à jour par quelqu'un, pas
-  //    qu'un flux automatique tourne.
-  const stampsAvailability = (nbAvailable: number | null) => nbAvailable != null && updatedBy != null
+  // 2. seuls un gestionnaire ou un flux automatique en posent une. Un import ponctuel ou un script
+  //    écrit la disponibilité sans toucher au suivi, ni effacer la trace laissée par un gestionnaire.
+  const stampsAvailability = (nbAvailable: number | null) => nbAvailable != null && stamps
 
   await tx
     .insert(accommodationTypologies)
@@ -207,13 +209,13 @@ export async function persistTypologies(
         nbTotal: sql`excluded.nb_total`,
         nbAvailable: sql`excluded.nb_available`,
         colocation: sql`excluded.colocation`,
-        availabilityUpdatedAt: updatedBy
+        availabilityUpdatedAt: stamps
           ? sql`case
               when excluded.nb_available is null then null
               when ${restampsUnchanged} or ${accommodationTypologies.nbAvailable} is distinct from excluded.nb_available then ${now.toISOString()}::timestamptz
               else ${accommodationTypologies.availabilityUpdatedAt} end`
           : sql`case when excluded.nb_available is null then null else ${accommodationTypologies.availabilityUpdatedAt} end`,
-        availabilityUpdatedBy: updatedBy
+        availabilityUpdatedBy: stamps
           ? sql`case
               when excluded.nb_available is null then null
               when ${restampsUnchanged} or ${accommodationTypologies.nbAvailable} is distinct from excluded.nb_available then ${updatedBy}::text
