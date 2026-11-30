@@ -20,6 +20,8 @@ export const envSchema = z.object({
   // pour la valeur par défaut, qui dépend du type de process : le plafond de la base est partagé
   // entre tous les containers, tous les one-off et toutes les sessions psql.
   DATABASE_POOL_MAX: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().positive().optional()),
+  // Plafond de durée d'une requête SQL côté web, en ms (défaut : 20 s). `0` le désactive.
+  DATABASE_STATEMENT_TIMEOUT_MS: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().nonnegative().optional()),
 
   // À `true` sur les apps worker : seule l'app web migre au déploiement.
   SKIP_POSTDEPLOY_MIGRATE: z
