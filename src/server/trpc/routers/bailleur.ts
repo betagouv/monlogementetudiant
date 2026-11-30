@@ -11,7 +11,7 @@ import { EOwnerContactMode, ZOwnerContactMode } from '~/enums/owner-contact-mode
 import type { EStudyYear } from '~/enums/study-year'
 import type { TAccommodationSelection } from '~/schemas/accommodations/accommodation-selection'
 import { getTypologyLabel } from '~/schemas/accommodations/typology'
-import { DESCRIPTION_SECTION_KEYS, ZUpdateResidence } from '~/schemas/accommodations/update-residence'
+import { DESCRIPTION_SECTION_KEYS, ZUpdateResidenceForm } from '~/schemas/accommodations/update-residence'
 import { ZUpdateResidenceList } from '~/schemas/accommodations/update-residence-list'
 import type { TBailleurAccommodationScope } from '~/schemas/bailleur-users/accommodation-scope'
 import {
@@ -593,7 +593,7 @@ export const bailleurRouter = createTRPCRouter({
     .mutation(({ ctx, input }) => createResidence(ctx.session.user, input)),
 
   update: bailleurProcedure('manage_residences')
-    .input(z.object({ slug: z.string() }).merge(ZUpdateResidence.omit({ imagesUrls: true })))
+    .input(z.object({ slug: z.string() }).merge(ZUpdateResidenceForm.omit({ imagesUrls: true })))
     .mutation(async ({ ctx, input }) => {
       const { slug, addresses: inputAddresses, typologies, ...fields } = input
       const { owner, accommodationId } = await verifyOwnership(slug, ctx.session.user.id)

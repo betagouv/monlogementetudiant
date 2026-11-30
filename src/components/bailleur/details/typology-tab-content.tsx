@@ -22,6 +22,7 @@ export const TypologyTabContent = (props: TypologyTabContentProps) => {
   const {
     register,
     watch,
+    setValue,
     formState: { errors },
   } = useFormContext()
 
@@ -59,6 +60,7 @@ export const TypologyTabContent = (props: TypologyTabContentProps) => {
   }
 
   const nbTotalValue = watch(getFieldName('nbTotal'))
+  const nbTotalField = register(getFieldName('nbTotal'), numberTransform)
   const isColocation = isPerPersonTypology(typologyType)
   const usedTypes = props.usedTypes ?? []
 
@@ -178,7 +180,11 @@ export const TypologyTabContent = (props: TypologyTabContentProps) => {
             nativeInputProps={{
               type: 'number',
               min: 0,
-              ...register(getFieldName('nbTotal'), numberTransform),
+              ...nbTotalField,
+              onChange: async (event) => {
+                await nbTotalField.onChange(event)
+                if (event.target.value === '') setValue(getFieldName('nbAvailable'), undefined)
+              },
             }}
           />
         </div>
@@ -187,10 +193,10 @@ export const TypologyTabContent = (props: TypologyTabContentProps) => {
             label={t('availableHousing')}
             state={getError('nbAvailable') ? 'error' : 'default'}
             stateRelatedMessage={getError('nbAvailable')?.message}
+            disabled={!nbTotalValue}
             nativeInputProps={{
               type: 'number',
               min: 0,
-              disabled: !nbTotalValue,
               ...register(getFieldName('nbAvailable'), numberTransform),
             }}
           />
