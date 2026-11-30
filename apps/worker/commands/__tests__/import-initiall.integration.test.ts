@@ -86,7 +86,7 @@ describe('import-initiall integration', () => {
 
     const [created] = await db.select().from(accommodations).where(eq(accommodations.id, sources[0].accommodationId))
     expect(created).toBeDefined()
-    expect(created!.name).toBe('Résidence Initiall Test')
+    expect(created!.name).toBe('Initiall Test')
   })
 
   it('slug must not change on re-import with same name', async () => {

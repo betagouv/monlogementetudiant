@@ -93,7 +93,7 @@ describe('import-arpej-ibail integration', () => {
 
     expect(result.created).toBe(1)
 
-    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Résidence Soleil'))
+    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Soleil'))
     expect(created).toBeDefined()
 
     const [addr] = await db.select().from(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, created!.id))
@@ -152,7 +152,7 @@ describe('import-arpej-ibail integration', () => {
 
     expect(result.created).toBe(1)
 
-    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Résidence Alexandre Manceau'))
+    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Alexandre Manceau'))
     const typos = await loadTypologies(created!.id)
     expect(typos.t1?.nbTotal).toBe(259)
     expect(typos.t1?.nbAvailable).toBe(1)
@@ -206,7 +206,7 @@ describe('import-arpej-ibail integration', () => {
 
     expect(result.created).toBe(1)
 
-    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Résidence Jacky Dodin'))
+    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Jacky Dodin'))
     const typos = await loadTypologies(created!.id)
     expect(typos.t1?.nbTotal).toBe(149)
     expect(typos.t1?.nbAvailable).toBe(4)
@@ -367,7 +367,7 @@ describe('import-arpej-ibail integration', () => {
     expect(sources).toHaveLength(1)
 
     const acc = await db.select().from(accommodations).where(eq(accommodations.id, sources[0].accommodationId))
-    expect(acc[0].name).toBe('Résidence Lune')
+    expect(acc[0].name).toBe('Lune')
   })
 
   it('slug must not change on re-import with same name', async () => {
@@ -438,8 +438,33 @@ describe('import-arpej-ibail integration', () => {
     expect(result.updated).toBe(0)
     expect(result.skipped).toBe(1)
 
-    const blocked = await db.select().from(accommodations).where(eq(accommodations.name, 'Résidence Bloquée Création'))
+    const blocked = await db.select().from(accommodations).where(eq(accommodations.name, 'Bloquée Création'))
     expect(blocked).toHaveLength(0)
+  })
+
+  it('normalizes the existing name on re-import without taking the API title', async () => {
+    const db = getTestDb()
+
+    await createOwner({ name: 'ARPEJ', slug: 'arpej-normalize-update', url: 'https://www.arpej.fr/fr/' })
+    const existing = await createAccommodation({ name: 'Résidence Rosa Parks', slug: 'residence-rosa-parks', postalCode: '75019' })
+    await createExternalSource({ accommodationId: existing.id, source: 'arpej', sourceId: 'res-normalize-update' })
+
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        residences: [
+          { key: 'res-normalize-update', title: 'Résidence Autre Titre', address: '1 Rue Test', zip_code: '75019', city: 'Paris' },
+        ],
+      }),
+      headers: new Headers({ 'X-Pagination-Total-Pages': '1' }),
+    })
+
+    const result = await command.execute({})
+
+    expect(result.updated).toBe(1)
+    const [updated] = await db.select().from(accommodations).where(eq(accommodations.id, existing.id))
+    expect(updated.name).toBe('Rosa Parks')
+    expect(updated.slug).toBe('residence-rosa-parks')
   })
 
   it('skips blocked residences before update', async () => {

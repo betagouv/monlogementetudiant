@@ -8,6 +8,7 @@ import { syncTypologies, type TypologyDraft, typologyAggregates, typologyDraft }
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { findAvailableSlug } from '~/server/utils/slug'
+import { normalizeAccommodationName } from '~/utils/normalize-accommodation-name'
 import type { ImportCommand, ImportOptions, ImportResult } from '../types'
 import { pushResidenceEntry } from './import-utils'
 
@@ -165,7 +166,7 @@ const command: ImportCommand = {
       const residence = residences[i]
       try {
         const sourceId = String(residence.id)
-        const name = residence.title.rendered
+        const name = normalizeAccommodationName(residence.title.rendered)
         if (options.verbose) console.log(`  [${i + 1}/${residences.length}] ${name} (${sourceId})`)
 
         if (options.verbose && Array.isArray(residence.acf.equipments) && residence.acf.equipments.length) {

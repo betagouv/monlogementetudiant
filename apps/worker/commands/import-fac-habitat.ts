@@ -13,6 +13,7 @@ import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/impor
 import { syncTypologies, type TypologyDraft, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { findAvailableSlug } from '~/server/utils/slug'
+import { normalizeAccommodationName } from '~/utils/normalize-accommodation-name'
 import type { ImportCommand, ImportOptions, ImportResult } from '../types'
 import { pushResidenceEntry } from './import-utils'
 
@@ -338,6 +339,7 @@ const command: ImportCommand = {
         continue
       }
       const item = parsed.data
+      const name = normalizeAccommodationName(item.name)
       try {
         const sourceId = String(item.id)
         if (options.verbose) console.log(`  [${i + 1}/${residences.length}] ${item.name} (${sourceId})`)
@@ -375,7 +377,7 @@ const command: ImportCommand = {
         }
 
         const accommodationData = {
-          name: item.name,
+          name,
           residenceType: 'residence-etudiante',
           targetAudience: 'etudiants' as const,
           published: true,
@@ -420,13 +422,13 @@ const command: ImportCommand = {
           await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
           result.updated++
           pushResidenceEntry(result.residences!, {
-            name: item.name,
+            name,
             slug: existingSource[0].slug,
             city: resolvedCity ?? null,
             action: 'updated',
           })
         } else {
-          const slug = await findAvailableSlug(generateSlug(item.name), db, accommodations)
+          const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
           const [newAccommodation] = await db
             .insert(accommodations)
             .values({ ...accommodationData, slug, createdAt: new Date() })
@@ -441,7 +443,7 @@ const command: ImportCommand = {
             sourceId,
           })
           result.created++
-          pushResidenceEntry(result.residences!, { name: item.name, slug, city: resolvedCity ?? null, action: 'created' })
+          pushResidenceEntry(result.residences!, { name, slug, city: resolvedCity ?? null, action: 'created' })
         }
       } catch (error) {
         const rowNum = i + 1
