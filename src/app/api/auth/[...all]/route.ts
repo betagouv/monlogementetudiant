@@ -1,10 +1,13 @@
+import * as Sentry from '@sentry/nextjs'
 import { toNextJsHandler } from 'better-auth/next-js'
 import { recordMagicLinkVerification } from '~/server/services/login-attempts'
+import { clearLoginCodeFailures, isLoginCodeLocked, recordLoginCodeFailure } from '~/server/services/login-code-failures'
 import { auth } from '~/services/better-auth'
 
 const handlers = toNextJsHandler(auth)
 
 const MAGIC_LINK_VERIFY_PATH = '/magic-link/verify'
+const EMAIL_OTP_SIGN_IN_PATH = '/sign-in/email-otp'
 
 /**
  * Une vérification réussie pose un cookie de session et redirige vers la `callbackURL`. En échec,
@@ -25,7 +28,47 @@ function isVerificationSuccessful(response: Response): boolean {
   }
 }
 
-export const { POST } = handlers
+async function readEmail(request: Request): Promise<string | null> {
+  try {
+    const body: unknown = await request.clone().json()
+    if (body && typeof body === 'object' && 'email' in body && typeof body.email === 'string') return body.email
+  } catch {
+    // Corps illisible : Better Auth renverra lui-même l'erreur de validation.
+  }
+  return null
+}
+
+/**
+ * Connexion par code : Better Auth limite les essais par code, mais chaque nouvel envoi remet ce
+ * compteur à zéro. On compte donc aussi les échecs par e-mail, sur une fenêtre glissante, pour que
+ * redemander un code ne permette pas d'essayer indéfiniment.
+ */
+async function handleEmailOtpSignIn(request: Request): Promise<Response> {
+  const email = await readEmail(request)
+  if (email && (await isLoginCodeLocked(email))) {
+    return Response.json(
+      { code: 'LOGIN_CODE_LOCKED', message: 'Trop de codes erronés. Veuillez réessayer dans une heure.' },
+      { status: 429 },
+    )
+  }
+
+  const response = await handlers.POST(request)
+
+  if (email) {
+    try {
+      if (response.ok) await clearLoginCodeFailures(email)
+      else if (response.status !== 429) await recordLoginCodeFailure(email)
+    } catch (error) {
+      Sentry.captureException(error, { tags: { feature: 'login-code-failures' } })
+    }
+  }
+  return response
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (new URL(request.url).pathname.endsWith(EMAIL_OTP_SIGN_IN_PATH)) return handleEmailOtpSignIn(request)
+  return handlers.POST(request)
+}
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url)
