@@ -6,7 +6,7 @@ import background from '~/images/connexion.svg'
 import authStyles from '../../auth.module.css'
 
 export const metadata = {
-  title: 'Connexion Administration - Mon Logement Etudiant',
+  title: 'Connexion Administration',
   robots: { index: false, follow: false },
 }
 
@@ -15,7 +15,7 @@ export default async function AdminLoginPage() {
   return (
     <>
       <div className={authStyles.imageContainer}>
-        <Image className={authStyles.image} src={background} alt="Se connecter" priority quality={100} />
+        <Image className={authStyles.image} src={background} alt="" priority quality={100} />
       </div>
       <div className={clsx(authStyles.container, 'fr-container')}>
         <h1>Se connecter à l'Espace Administration</h1>

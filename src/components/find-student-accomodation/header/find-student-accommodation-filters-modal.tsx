@@ -19,6 +19,8 @@ export const FindStudentAccommodationFiltersModal: FC = () => {
   return (
     <mobileFiltersModal.Component
       title={t('filtersCta')}
+      // La page porte déjà son h1 : le titre de la modale est de niveau 2 (RGAA 9.1).
+      titleAs="h2"
       buttons={[{ children: t('applyFilters'), onClick: () => mobileFiltersModal.close() }]}
     >
       <div className={styles.filters}>

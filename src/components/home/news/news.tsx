@@ -38,7 +38,7 @@ export const NewsSection = async () => {
               href: post.link,
               target: '_blank' as const,
               rel: 'noopener noreferrer',
-              title: tA11y('linkNewWindow', { label: post.title }),
+              'aria-label': tA11y('linkNewWindow', { label: post.title }),
             },
             size: 'medium' as const,
             title: post.title,
@@ -61,7 +61,10 @@ export const NewsSection = async () => {
           priority="secondary"
           linkProps={{
             href: 'https://info.monlogementetudiant.beta.gouv.fr/category/conseils-pratiques/',
-            title: tA11y('linkNewWindow', { label: tHome('news.moreButton') }),
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            // Le title n'est pas restitué quand le lien a un intitulé : l'aria-label l'est (RGAA 6.1).
+            'aria-label': tA11y('linkNewWindow', { label: tHome('news.moreButton') }),
           }}
           iconPosition="right"
           iconId="ri-arrow-right-line"

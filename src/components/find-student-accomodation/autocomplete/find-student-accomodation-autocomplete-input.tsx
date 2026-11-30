@@ -23,7 +23,13 @@ export const FindStudentAccomodationAutocompleteInput: FC<{ location?: string }>
     <div className="fr-position-relative">
       <Input
         classes={{ root: classes.input }}
-        label={t('header.whereLabel')}
+        // L'étiquette reprend l'intitulé du placeholder (RGAA 11.2), restitué sans modifier l'affichage.
+        label={
+          <>
+            {t('header.whereLabel')}
+            <span className="fr-sr-only"> {t('header.inputLabel')}</span>
+          </>
+        }
         addon={<GeolocationButton onClick={locate} isLocating={isLocating} iconOnly />}
         nativeInputProps={{ placeholder: t('header.inputLabel'), onBlur: handleInputBlur, onChange: handleInputChange, value: searchQuery }}
         state={isError ? 'error' : 'default'}

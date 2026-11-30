@@ -1,7 +1,7 @@
-import { Header } from '@codegouvfr/react-dsfr/Header'
 import { getTranslations } from 'next-intl/server'
 import { FC } from 'react'
 import { BrandTop } from '~/components/ui/brand-top'
+import { DsfrHeader } from '~/components/ui/header/dsfr-header'
 import { UserConnectedDropdown } from '~/components/ui/header/user-connected-dropdown'
 import { getServerSession } from '~/services/better-auth'
 
@@ -15,7 +15,7 @@ export const AdminHeaderComponent: FC = async () => {
 
   return (
     <div>
-      <Header
+      <DsfrHeader
         homeLinkProps={{
           href: '/administration/tableau-de-bord',
           title: 'Administration - Mon Logement Etudiant',

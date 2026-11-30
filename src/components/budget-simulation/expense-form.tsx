@@ -6,6 +6,7 @@ import { Select } from '@codegouvfr/react-dsfr/Select'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import { useRef } from 'react'
 import { NewWindowHint } from '~/components/ui/new-window'
 import { RentSearchModal } from '~/components/ui/rent-search-modal'
 import { CVEC_AMOUNT, EXPENSE_RANGES, ExpenseType, useBudgetSimulator, YEARLY_ONLY_EXPENSE_TYPES } from './budget-simulator-context'
@@ -40,9 +41,18 @@ export function ExpenseForm() {
     'apartmentEquipment',
   ] as ExpenseType[]
 
+  // RGAA 12.8 : la ligne ajoutée reçoit le focus sur son premier champ dès son montage.
+  const typeToFocus = useRef<ExpenseType | null>(null)
+  const focusIfAdded = (type: ExpenseType) => (element: HTMLSelectElement | null) => {
+    if (!element || typeToFocus.current !== type) return
+    typeToFocus.current = null
+    element.focus()
+  }
+
   const handleAddExpenseType = () => {
     const unusedType = expenseTypes.find((type) => !state.activeExpenseTypes.includes(type))
     if (unusedType) {
+      typeToFocus.current = unusedType
       addExpenseType(unusedType)
     }
   }
@@ -64,6 +74,7 @@ export function ExpenseForm() {
                 className={styles.select}
                 label={t('categoryLabel')}
                 nativeSelectProps={{
+                  ref: focusIfAdded(type),
                   value: type,
                   onChange: (e) => replaceExpenseType(type, e.target.value as ExpenseType),
                 }}
@@ -152,7 +163,7 @@ export function ExpenseForm() {
       {state.activeExpenseTypes.some((type) => EXPENSE_RANGES[type as keyof typeof EXPENSE_RANGES]) && (
         <div>
           <hr className="fr-pt-2w fr-pb-0 fr-mt-2w" />
-          <span className="fr-text--xs fr-mb-0 fr-text-mention--grey">
+          <p className="fr-text--xs fr-mb-0 fr-text-mention--grey">
             {t.rich('rangesSource', {
               link: (chunks) => (
                 <Link
@@ -165,7 +176,7 @@ export function ExpenseForm() {
                 </Link>
               ),
             })}
-          </span>
+          </p>
         </div>
       )}
     </div>

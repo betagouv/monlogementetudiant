@@ -1,0 +1,10 @@
+/* RGAA 9.3 — les collections de cartes sont des listes ul/li. L'élément de liste reste
+   transparent pour la grille : la carte occupe toute la hauteur de sa cellule. */
+.item {
+  display: flex;
+  flex-direction: column;
+}
+
+.item > * {
+  flex: 1 1 auto;
+}

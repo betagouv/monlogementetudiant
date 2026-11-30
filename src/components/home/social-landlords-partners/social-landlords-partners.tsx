@@ -45,8 +45,8 @@ export const SocialLandlordsPartnersSection = async () => {
         <p className="fr-text--lg fr-mb-0">{tHome('partners.description')}</p>
         <div className={clsx('fr-flex fr-align-items-center fr-flex-gap-4v', styles.partnersContact)}>
           <div className={styles.partnersAvatars}>
-            <Image src={avatarCecilia} alt="Cécilia" width={48} height={48} />
-            <Image src={avatarYasmine} alt="Yasmine" width={48} height={48} className={styles.avatarOverlap} />
+            <Image src={avatarCecilia} alt="" width={48} height={48} />
+            <Image src={avatarYasmine} alt="" width={48} height={48} className={styles.avatarOverlap} />
           </div>
           <div>
             <p className="fr-text--bold fr-mb-0">{t('landing.hero.contact.name')}</p>

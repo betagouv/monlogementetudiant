@@ -156,6 +156,9 @@
 .equipmentsGrid {
   display: grid;
   gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 
   @media (min-width: 768px) {
     grid-template-columns: repeat(3, 1fr);
@@ -192,4 +195,8 @@
 
 .descriptionSection > :last-child {
   margin-bottom: 0;
+}
+
+.equipmentsGrid > li {
+  padding: 0;
 }

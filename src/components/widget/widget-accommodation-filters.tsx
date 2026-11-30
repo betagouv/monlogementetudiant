@@ -5,7 +5,7 @@ import Input from '@codegouvfr/react-dsfr/Input'
 import { createModal } from '@codegouvfr/react-dsfr/Modal'
 import { useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
-import { FC, useState } from 'react'
+import { FC, useId, useState } from 'react'
 import { tss } from 'tss-react'
 import { FindStudentAccessibleAccomodationSwitch } from '~/components/find-student-accomodation/header/find-student-accessible-accomodation-switch'
 import { FindStudentAccommodationActiveFilters } from '~/components/find-student-accomodation/header/find-student-accommodation-active-filters'
@@ -46,6 +46,7 @@ export const WidgetAccommodationFilters: FC<WidgetAccommodationFiltersProps> = (
 
   const hasAdvancedFilters = visibleFilters.includes('accessible') || visibleFilters.includes('colocation')
   const [showAdvanced, setShowAdvanced] = useState(() => !!accessible || !!colocation)
+  const advancedFiltersId = useId()
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value)
@@ -103,16 +104,25 @@ export const WidgetAccommodationFilters: FC<WidgetAccommodationFiltersProps> = (
           {visibleFilters.includes('prix') && <FindStudentAccommodationPrice pageSize={6} widget />}
           {visibleFilters.includes('crous') && <FindStudentAccommodationCrousFilter />}
           {hasAdvancedFilters && (
-            <Button className={classes.toggleButton} priority="tertiary" onClick={() => setShowAdvanced((v) => !v)}>
+            <Button
+              className={classes.toggleButton}
+              priority="tertiary"
+              onClick={() => setShowAdvanced((v) => !v)}
+              nativeButtonProps={{ 'aria-expanded': showAdvanced, 'aria-controls': advancedFiltersId }}
+            >
               {showAdvanced ? tHeader('advancedFiltersHide') : tHeader('advancedFiltersShow')}
             </Button>
           )}
         </div>
 
-        {hasAdvancedFilters && showAdvanced && (
-          <div className={classes.advancedRow}>
-            {visibleFilters.includes('accessible') && <FindStudentAccessibleAccomodationSwitch widget />}
-            {visibleFilters.includes('colocation') && <FindStudentColivingAccomodationSwitch widget />}
+        {hasAdvancedFilters && (
+          <div id={advancedFiltersId} className={classes.advancedRow} hidden={!showAdvanced}>
+            {showAdvanced && (
+              <>
+                {visibleFilters.includes('accessible') && <FindStudentAccessibleAccomodationSwitch widget />}
+                {visibleFilters.includes('colocation') && <FindStudentColivingAccomodationSwitch widget />}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -165,6 +175,9 @@ const useStyles = tss.create({
     gridColumn: '1 / -1',
     alignItems: 'center',
     justifyItems: 'start',
+    '&[hidden]': {
+      display: 'none',
+    },
   },
   locationCell: {
     position: 'relative',

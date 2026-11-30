@@ -1,9 +1,9 @@
 'use client'
 
-import { Header } from '@codegouvfr/react-dsfr/Header'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { BrandTop } from '~/components/ui/brand-top'
+import { DsfrHeader } from '~/components/ui/header/dsfr-header'
 import type { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { TUser } from '~/lib/types'
 import { buildHref } from '~/utils/preserve-query-params'
@@ -49,7 +49,7 @@ export function WorkspaceHeaderClient({
 
   return (
     <div>
-      <Header
+      <DsfrHeader
         homeLinkProps={{
           href: dashboardHref,
           title: t('metadata.workspace.title'),

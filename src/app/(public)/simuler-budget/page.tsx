@@ -42,7 +42,7 @@ export default async function BudgetSimulatorPage() {
             <h1 className="fr-mb-0">
               <span className="fr-text-inverted--grey">{t('titlePart1')}</span> <span className={styles.highlight}>{t('titlePart2')}</span>
             </h1>
-            <span className="fr-text-inverted--grey fr-h5 fr-text--normal">{t('subtitle')}</span>
+            <p className="fr-text-inverted--grey fr-h5 fr-text--normal fr-mb-0">{t('subtitle')}</p>
           </div>
           <BudgetSimulatorProvider>
             <BudgetSimulatorContent />

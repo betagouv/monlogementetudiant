@@ -32,7 +32,9 @@ export const createHelpSimulatorSchemas = (translate: TTranslateError = (key) =>
       .refine((val) => val >= 16, { message: translate('ageMin') })
       .refine((val) => val <= 99, { message: translate('ageInvalid') }),
     status: z
-      .array(z.enum(['student', 'apprentice', 'employed-student', 'lyceen', 'boursier-crous']))
+      .array(z.enum(['student', 'apprentice', 'employed-student', 'lyceen', 'boursier-crous']), {
+        error: translate('statusRequired'),
+      })
       .min(1, { message: translate('statusRequired') }),
     isInternationalStudent: z.boolean().optional(),
     currentYear: z.enum(['terminale', 'licence3', 'other']).optional(),

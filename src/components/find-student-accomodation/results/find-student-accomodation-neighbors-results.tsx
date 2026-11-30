@@ -1,10 +1,12 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
 import { FC } from 'react'
 import { AccomodationCard } from '~/components/find-student-accomodation/card/find-student-accomodation-card'
+import cardListStyles from '~/components/ui/card-list.module.css'
 import { CardSkeleton } from '~/components/ui/skeleton/card-skeleton'
 import { computeExpandedPriceMax, EXPANDED_SEARCH_PAGE_SIZE, EXPANDED_SEARCH_RADIUS_KM } from '~/lib/accommodations-expanded-search'
 import { TUser } from '~/lib/types'
@@ -72,18 +74,19 @@ export const FindStudentAccomodationNeighborsResults: FC<FindStudentAccomodation
       <h2 className="fr-h4 fr-mb-1w">{t('expandedTitle', { city: formatCityWithPreposition(locale, 'de', cityName) })}</h2>
       <p className="fr-text--sm fr-mb-3w">{t('expandedDescription')}</p>
 
-      <div className={styles.grid}>
+      <ul className={clsx('fr-raw-list', styles.grid)}>
         {expandedFeatures.map((accommodation) => (
-          <AccomodationCard
-            key={accommodation.id}
-            accomodation={accommodation}
-            showFavorite={showFavorite}
-            targetBlank={targetBlank}
-            user={user}
-          />
+          <li key={accommodation.id} className={cardListStyles.item}>
+            <AccomodationCard accomodation={accommodation} showFavorite={showFavorite} targetBlank={targetBlank} user={user} />
+          </li>
         ))}
-        {showLoadingState && Array.from({ length: 6 }).map((_, index) => <CardSkeleton key={index} />)}
-      </div>
+        {showLoadingState &&
+          Array.from({ length: 6 }).map((_, index) => (
+            <li key={index} aria-hidden="true" className={cardListStyles.item}>
+              <CardSkeleton />
+            </li>
+          ))}
+      </ul>
     </section>
   )
 }

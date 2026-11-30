@@ -84,7 +84,8 @@ export const StudentSpaceNavigation = () => {
         burgerMenuButtonText={t('menuTitle')}
         items={items}
         classes={{ root: clsx('fr-p-3w', styles.menuRoot), inner: styles.menuInner }}
-        {...{ 'aria-label': t('menuTitle') }}
+        // RGAA 7.1 / 12.6 : landmark de navigation explicitement nommé.
+        {...{ role: 'navigation', 'aria-label': t('navLabel') }}
       />
     </>
   )

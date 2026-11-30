@@ -69,10 +69,11 @@ export const RentSearchModal = ({ onApply, onCancel }: RentSearchModalProps) => 
       <rentSearchModal.Component
         title={
           <>
-            <span className={clsx(classes.icon, 'ri-building-line')} />
+            <span className={clsx(classes.icon, 'ri-building-line')} aria-hidden="true" />
             <span className="fr-text--bold"> {t('title')}</span>
           </>
         }
+        titleAs="h2"
         size="large"
       >
         <div className={classes.container}>

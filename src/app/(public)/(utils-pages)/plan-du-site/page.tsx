@@ -11,7 +11,11 @@ export const generateMetadata = async (): Promise<Metadata> => {
 }
 
 export default async function SiteMap() {
-  const [t, breadcrumbT] = await Promise.all([getTranslations('siteMap'), getTranslations('breadcrumbs')])
+  const [t, breadcrumbT, tA11y] = await Promise.all([
+    getTranslations('siteMap'),
+    getTranslations('breadcrumbs'),
+    getTranslations('accessibility'),
+  ])
   return (
     <div className="fr-container">
       <Breadcrumb
@@ -66,6 +70,8 @@ export default async function SiteMap() {
                 href: 'https://info.monlogementetudiant.beta.gouv.fr/mentions-legales/',
                 target: '_blank',
                 rel: 'noopener noreferrer',
+                // RGAA 6.1 : l'ouverture dans une nouvelle fenêtre est restituée aux technologies d'assistance.
+                'aria-label': tA11y('linkNewWindow', { label: t('links.legalMentions') }),
               },
               text: t('links.legalMentions'),
             },

@@ -5,6 +5,7 @@ import { Input } from '@codegouvfr/react-dsfr/Input'
 import { Select } from '@codegouvfr/react-dsfr/Select'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
+import { useRef } from 'react'
 import { type IncomeType, useBudgetSimulator } from './budget-simulator-context'
 import styles from './forms.module.css'
 
@@ -27,9 +28,18 @@ export function IncomeForm() {
     updateMonthlyIncomes({ [type]: value })
   }
 
+  // RGAA 12.8 : la ligne ajoutée reçoit le focus sur son premier champ dès son montage.
+  const typeToFocus = useRef<IncomeType | null>(null)
+  const focusIfAdded = (type: IncomeType) => (element: HTMLSelectElement | null) => {
+    if (!element || typeToFocus.current !== type) return
+    typeToFocus.current = null
+    element.focus()
+  }
+
   const handleAddIncomeType = () => {
     const unusedType = incomeTypes.find((type) => !state.activeIncomeTypes.includes(type))
     if (unusedType) {
+      typeToFocus.current = unusedType
       addIncomeType(unusedType)
     }
   }
@@ -49,6 +59,7 @@ export function IncomeForm() {
             <Select
               label={t('sourceLabel')}
               nativeSelectProps={{
+                ref: focusIfAdded(type),
                 value: type,
                 onChange: (e) => replaceIncomeType(type, e.target.value as IncomeType),
               }}

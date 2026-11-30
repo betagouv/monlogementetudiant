@@ -7,6 +7,7 @@ import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
 import { FC, useMemo } from 'react'
 import { AccomodationCard } from '~/components/find-student-accomodation/card/find-student-accomodation-card'
 import { FindStudentAccomodationNeighborsResults } from '~/components/find-student-accomodation/results/find-student-accomodation-neighbors-results'
+import cardListStyles from '~/components/ui/card-list.module.css'
 import { NewWindowHint } from '~/components/ui/new-window'
 import { Pagination } from '~/components/ui/pagination'
 import { CardSkeleton } from '~/components/ui/skeleton/card-skeleton'
@@ -70,12 +71,20 @@ export const WidgetAccommodationGrid: FC<WidgetAccommodationGridProps> = ({ terr
       {accommodations?.count && (
         <h2 className={clsx('fr-mb-2w', styles.title)}>{tWidget('residencesCount', { count: accommodations.count })}</h2>
       )}
-      <div className={styles.grid}>
+      <ul className={clsx('fr-raw-list', styles.grid)}>
         {(accommodations?.results || []).map((accommodation) => (
-          <AccomodationCard key={accommodation.id} accomodation={accommodation} showFavorite={false} targetBlank />
+          <li key={accommodation.id} className={cardListStyles.item}>
+            <AccomodationCard accomodation={accommodation} showFavorite={false} targetBlank />
+          </li>
         ))}
-        {!accommodations?.results?.length && isLoading && Array.from({ length: 6 }).map((_, index) => <CardSkeleton key={index} />)}
-      </div>
+        {!accommodations?.results?.length &&
+          isLoading &&
+          Array.from({ length: 6 }).map((_, index) => (
+            <li key={index} aria-hidden="true" className={cardListStyles.item}>
+              <CardSkeleton />
+            </li>
+          ))}
+      </ul>
       {!isLoading && accommodations?.count === 0 && (
         <div className="fr-col-md-11">
           <h3>{t('noResult')}</h3>

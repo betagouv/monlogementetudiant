@@ -41,7 +41,7 @@
     "lastnameRequired": "Please enter your last name",
     "lettersOnly": "This field can only contain letters",
     "emailRequired": "Please enter your email",
-    "emailInvalid": "Please enter a valid email",
+    "emailInvalid": "Please enter a valid email address, e.g. name@example.com",
     "passwordRequired": "Please enter your password",
     "passwordMinLength": "Your password must contain at least 12 characters",
     "passwordMinLengthWithRules": "Your password must contain at least 12 characters, including digits, letters and special characters.",
