@@ -96,3 +96,15 @@ export const verification = pgTable('verification', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+/**
+ * Compteurs du limiteur de débit de Better Auth (`rateLimit.storage: 'database'`). En mémoire, chaque
+ * container web tenait les siens : les limites valaient 4 fois leur valeur et repartaient à zéro à
+ * chaque déploiement.
+ */
+export const rateLimit = pgTable('rate_limit', {
+  id: text().primaryKey(),
+  key: text().notNull().unique(),
+  count: integer().notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+})

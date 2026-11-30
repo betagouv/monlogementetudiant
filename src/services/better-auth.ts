@@ -90,6 +90,8 @@ export const auth = betterAuth({
     '/email-otp/change-email',
   ],
   database: drizzleAdapter(db, { provider: 'pg', schema }),
+  // Limites partagées par tous les containers web et conservées entre deux déploiements.
+  rateLimit: { storage: 'database' },
   session: {
     expiresIn: oneDay,
     updateAge: oneDay,
