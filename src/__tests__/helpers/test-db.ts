@@ -122,6 +122,7 @@ export async function cleanTables() {
       stats,
       event_stat,
       tracking_event,
+      tracking_rate_limit,
       dossier_facile_tenant,
       dossier_facile_application,
       "user",
