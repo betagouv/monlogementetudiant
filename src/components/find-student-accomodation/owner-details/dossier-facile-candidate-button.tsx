@@ -557,7 +557,7 @@ const DossierFacileApplyButton = ({
             href: tenantUrl,
             target: '_blank',
             rel: 'noopener noreferrer',
-            title: tA11y('linkNewWindow', { label: 'DossierFacile' }),
+            'aria-label': tA11y('linkNewWindow', { label: t('sidebar.buttons.dossierFacileIncomplete') }),
           }}
         >
           {t('sidebar.buttons.dossierFacileIncomplete')}
@@ -576,7 +576,7 @@ const DossierFacileApplyButton = ({
             href: tenantUrl,
             target: '_blank',
             rel: 'noopener noreferrer',
-            title: tA11y('linkNewWindow', { label: 'DossierFacile' }),
+            'aria-label': tA11y('linkNewWindow', { label: t('sidebar.buttons.dossierFacileDenied') }),
           }}
         >
           {t('sidebar.buttons.dossierFacileDenied')}

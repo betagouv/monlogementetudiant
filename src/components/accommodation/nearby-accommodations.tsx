@@ -54,7 +54,7 @@ export const NearbyAccommodations = ({
     },
     size: 'small' as const,
     title: <span id={slideTitleId}>{currentFeature?.name}</span>,
-    titleAs: 'h5' as const,
+    titleAs: 'h4' as const,
   } as CardProps & (typeof hasImage extends true ? CardProps.WithImageLink : CardProps.WithoutImage)
 
   return (

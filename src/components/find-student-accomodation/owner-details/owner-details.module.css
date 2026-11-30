@@ -59,6 +59,7 @@
 
 .footerAction {
   flex: 1 1 0;
+  min-width: 0;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -68,7 +69,8 @@
 .footerAction :global(.fr-btn) {
   padding-left: 0.5rem;
   padding-right: 0.5rem;
-  white-space: nowrap;
+  /* RGAA 10.11 : à 320 px, l'intitulé passe à la ligne au lieu de provoquer un défilement horizontal. */
+  text-align: center;
 }
 
 .footerAction + .footerAction {
