@@ -19,6 +19,7 @@
     "nbTotalAtLeastOne": "The total number must be at least 1",
     "nbAvailableNumber": "The available number must be a number",
     "nbAvailablePositive": "The available number must be positive",
+    "nbAvailableRequired": "Please enter the number of available units",
     "nbAvailableGreaterThanTotal": "The number of available units cannot be greater than the total number ({total})",
     "availabilityTotalMissing": "Please first enter the total number of {typology} units",
     "availabilityGreaterThanTotal": "The number of available {typology} units cannot be greater than the total number ({total})",

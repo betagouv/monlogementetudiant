@@ -179,10 +179,10 @@ describe('formulaire résidence — typologies NULL en base', () => {
     const defaults = await formDefaults(slug)
     expect(defaults[0]).toMatchObject({ priceMin: 400, priceMax: 600, nbTotal: 10, superficieMin: undefined, nbAvailable: undefined })
 
-    await ownerCaller.bailleur.update({ slug, typologies: defaults as never })
+    await ownerCaller.bailleur.update({ slug, typologies: [{ ...defaults[0], nbAvailable: 2 }] as never })
 
     const typos = await loadTypologies((await accommodationBySlug(slug)).id)
-    expect(typos.t2).toMatchObject({ priceMin: 400, nbTotal: 10, superficieMin: null, nbAvailable: null })
+    expect(typos.t2).toMatchObject({ priceMin: 400, nbTotal: 10, superficieMin: null, nbAvailable: 2 })
   })
 
   it('n’écrase pas les autres typologies quand l’une d’elles est vide', async () => {
@@ -285,5 +285,88 @@ describe('formulaire résidence — superficies décimales', () => {
 
     const [defaults] = await formDefaults(slug)
     expect(defaults).toMatchObject({ superficieMin: 29.7, superficieMax: 30.25 })
+  })
+})
+
+describe('formulaire résidence — disponibilité obligatoire quand le total est renseigné', () => {
+  const REQUIRED_MESSAGE = /Veuillez renseigner le nombre de logements disponibles/
+
+  beforeEach(async () => {
+    await createUser({ id: 'test-owner-id', name: 'Test Owner', email: 'owner@test.com', role: 'owner' })
+  })
+
+  it('refuse d’effacer la disponibilité d’une typologie qui a un total, sans rien modifier', async () => {
+    const slug = await createResidence([{ type: 't1', ...FULL }])
+
+    await expect(
+      ownerCaller.bailleur.update({ slug, typologies: [{ type: 't1', ...FULL, nbAvailable: undefined }] as never }),
+    ).rejects.toThrow(REQUIRED_MESSAGE)
+
+    const typos = await loadTypologies((await accommodationBySlug(slug)).id)
+    expect(typos.t1?.nbAvailable).toBe(5)
+  })
+
+  it('refuse d’enregistrer la fiche d’une résidence vidée tant que la disponibilité n’est pas ressaisie', async () => {
+    const slug = await createResidence([{ type: 't1', ...FULL }])
+    await forceTypologyColumns(slug, 't1', { nbAvailable: null })
+
+    await expect(ownerCaller.bailleur.update({ slug, typologies: (await formDefaults(slug)) as never })).rejects.toThrow(REQUIRED_MESSAGE)
+
+    const defaults = await formDefaults(slug)
+    await ownerCaller.bailleur.update({ slug, typologies: [{ ...defaults[0], nbAvailable: 0 }] as never })
+    expect((await loadTypologies((await accommodationBySlug(slug)).id)).t1?.nbAvailable).toBe(0)
+  })
+
+  it('signale chaque typologie concernée, et seulement elles', async () => {
+    const slug = await createResidence([
+      { type: 't1', ...FULL },
+      { type: 't2', ...FULL },
+      { type: 't4', colocation: false },
+    ])
+
+    const error = await ownerCaller.bailleur
+      .update({
+        slug,
+        typologies: [
+          { type: 't1', ...FULL, nbAvailable: undefined },
+          { type: 't2', ...FULL },
+          { type: 't4', colocation: false },
+        ] as never,
+      })
+      .catch((e: unknown) => e)
+
+    expect(String(error)).toMatch(REQUIRED_MESSAGE)
+    expect(String(error)).toContain('"typologies"')
+    expect(String(error).match(/Veuillez renseigner le nombre de logements disponibles/g)).toHaveLength(1)
+  })
+
+  it('accepte une typologie sans total ni disponibilité', async () => {
+    const slug = await createResidence([{ type: 't1', ...FULL }])
+
+    await ownerCaller.bailleur.update({
+      slug,
+      typologies: [
+        { type: 't1', ...FULL },
+        { type: 't3', priceMin: 500, colocation: false },
+      ] as never,
+    })
+
+    const typos = await loadTypologies((await accommodationBySlug(slug)).id)
+    expect(typos.t3).toMatchObject({ priceMin: 500, nbTotal: null, nbAvailable: null })
+  })
+
+  it('laisse modifier le reste de la fiche sans renvoyer les typologies', async () => {
+    const slug = await createResidence([{ type: 't1', ...FULL }])
+    await forceTypologyColumns(slug, 't1', { nbAvailable: null })
+
+    await ownerCaller.bailleur.update({ slug, name: 'Nouveau Nom' })
+
+    expect((await accommodationBySlug(slug)).name).toBe('Nouveau Nom')
+  })
+
+  it('laisse la création de résidence accepter une typologie sans disponibilité', async () => {
+    const slug = await createResidence([{ type: 't1', ...FULL, nbAvailable: undefined }])
+
+    expect((await loadTypologies((await accommodationBySlug(slug)).id)).t1).toMatchObject({ nbTotal: 10, nbAvailable: null })
   })
 })
