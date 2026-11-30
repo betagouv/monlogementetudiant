@@ -39,7 +39,7 @@ export const SocialLandlordsPartnersSection = async () => {
         ))}
       </div>
       <div className={styles.partnersContent}>
-        <h2 className={clsx('fr-h1', styles.partnersTitle)}>
+        <h2 className={clsx('fr-h1 fr-text-inverted--grey', styles.partnersTitle)}>
           {tHome('partners.title')} <span className={styles.partnersHighlight}>{tHome('partners.titleHighlight')}</span>
         </h2>
         <p className="fr-text--lg fr-mb-0">{tHome('partners.description')}</p>
