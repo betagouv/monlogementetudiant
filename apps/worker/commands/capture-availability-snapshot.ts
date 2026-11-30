@@ -1,14 +1,28 @@
 import { eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { captureAvailabilitySnapshot, loadAvailabilityByOwner } from '~/server/admin/availability-follow-up'
 import { closeDb, db } from '~/server/db'
 import { importJobs } from '~/server/db/schema'
 
 interface CaptureAvailabilitySnapshotOptions {
   dryRun?: boolean
+  date?: string
 }
 
+export const ZSnapshotDate = z.iso
+  .date({ message: 'La date du relevé doit être au format AAAA-MM-JJ' })
+  .refine((date) => date <= new Date().toISOString().slice(0, 10), { message: 'La date du relevé ne peut pas être dans le futur' })
+
 export async function captureAvailabilitySnapshotCommand(options: CaptureAvailabilitySnapshotOptions): Promise<void> {
-  console.log('⏳ Relevé du suivi des disponibilités...')
+  const parsedDate = options.date === undefined ? undefined : ZSnapshotDate.safeParse(options.date)
+  if (parsedDate && !parsedDate.success) throw new Error(parsedDate.error.issues[0]?.message ?? 'Date du relevé invalide')
+  const capturedOnOverride = parsedDate?.data
+
+  console.log(
+    capturedOnOverride
+      ? `⏳ Relevé du suivi des disponibilités, enregistré au ${capturedOnOverride} (remplace un relevé existant à cette date)...`
+      : '⏳ Relevé du suivi des disponibilités...',
+  )
 
   if (options.dryRun) {
     try {
@@ -32,7 +46,7 @@ export async function captureAvailabilitySnapshotCommand(options: CaptureAvailab
     .returning({ id: importJobs.id })
 
   try {
-    const { capturedOn, owners } = await captureAvailabilitySnapshot()
+    const { capturedOn, owners } = await captureAvailabilitySnapshot(new Date(), capturedOnOverride)
     console.log(`\n  Relevé du ${capturedOn} : ${owners} gestionnaire(s)`)
 
     await db

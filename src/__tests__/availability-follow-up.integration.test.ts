@@ -119,6 +119,37 @@ describe('loadAvailabilityByOwner', () => {
     expect(row?.stale).toEqual({ residences: 1, residencesApi: 0, apartments: 15, apartmentsApi: 0 })
   })
 
+  it('classe en màj irrégulière une disponibilité vidée par la remise à zéro automatique', async () => {
+    const owner = await createOwner({ name: 'Bailleur Remis à Zéro', slug: 'bailleur-remis-a-zero' })
+    const recent = await createAccommodation({ ownerId: owner.id, nbTotalApartments: 40 }, [
+      typologyDraft('t1', { nbTotal: 40, nbAvailable: 3 }),
+    ])
+    await setAvailabilityUpdatedAt(recent.id, daysAgo(2))
+    await createAccommodation({ ownerId: owner.id, nbTotalApartments: 30, availabilityResetAt: daysAgo(10) }, [
+      typologyDraft('t1', { nbTotal: 30, nbAvailable: null }),
+    ])
+    await createAccommodation({ ownerId: owner.id, nbTotalApartments: 20 }, [typologyDraft('t1', { nbTotal: 20, nbAvailable: null })])
+
+    const rows = await loadAvailabilityByOwner()
+    const row = rows.find((r) => r.ownerName === 'Bailleur Remis à Zéro')
+    expect(row?.stale).toEqual({ residences: 1, residencesApi: 0, apartments: 30, apartmentsApi: 0 })
+    expect(row?.missing).toEqual({ residences: 1, residencesApi: 0, apartments: 20, apartmentsApi: 0 })
+  })
+
+  it('classe en bon élève un parc à jour à 80 % malgré une résidence jamais renseignée', async () => {
+    const owner = await createOwner({ name: 'Bailleur Presque Complet', slug: 'bailleur-presque-complet' })
+    for (let i = 0; i < 4; i++) {
+      const accommodation = await createAccommodation({ ownerId: owner.id, nbTotalApartments: 10 }, [
+        typologyDraft('t1', { nbTotal: 10, nbAvailable: 1 }),
+      ])
+      await setAvailabilityUpdatedAt(accommodation.id, daysAgo(3))
+    }
+    await createAccommodation({ ownerId: owner.id, nbTotalApartments: 10 })
+
+    const rows = await loadAvailabilityByOwner()
+    expect(rows.find((r) => r.ownerName === 'Bailleur Presque Complet')?.segment).toBe('good')
+  })
+
   it('compte 31 jours en dates, heure de Paris', async () => {
     // Relevé du 1er novembre 2026 (heure de Paris) : 31 jours avant = 1er octobre, quelle que soit l'heure.
     const now = new Date('2026-11-01T01:30:00Z')

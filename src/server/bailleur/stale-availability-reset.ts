@@ -76,6 +76,7 @@ async function applyAction(residence: Candidate, action: Exclude<AvailabilityRes
         .set({ nbAvailable: null, availabilityUpdatedAt: null, availabilityUpdatedBy: null })
         .where(eq(accommodationTypologies.accommodationId, residence.id))
       await recomputeAndPersistAggregates(tx, residence.id)
+      await tx.update(accommodations).set({ availabilityResetAt: now }).where(eq(accommodations.id, residence.id))
       // Hors suivi des candidatures, plus rien à alerter ; sinon l'alerte porte la suspension en cours.
       if (!inInactivityScope(residence)) {
         await tx.update(accommodations).set({ staleAvailabilityWarnedAt: null }).where(eq(accommodations.id, residence.id))

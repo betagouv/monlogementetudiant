@@ -750,6 +750,13 @@
       "when": 1795603862750,
       "tag": "0106_student_last_active_at",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796061097711,
+      "tag": "0107_availability_reset_at",
+      "breakpoints": true
     }
   ]
 }

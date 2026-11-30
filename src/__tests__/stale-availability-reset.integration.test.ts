@@ -146,6 +146,7 @@ describe('runStaleAvailabilityReset — bailleurs sans parcours', () => {
     expect(row.nbAvailableApartments).toBeNull()
     expect(row.nbTotalApartments).toBe(15)
     expect(row.staleAvailabilityWarnedAt).toBeNull()
+    expect(row.availabilityResetAt).toBeInstanceOf(Date)
     expect(await readActions()).toEqual(['accommodation.availability_auto_reset', 'accommodation.availability_reset_warned'])
   })
 

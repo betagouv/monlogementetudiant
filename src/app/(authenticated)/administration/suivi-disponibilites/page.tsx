@@ -419,8 +419,8 @@ export default function SuiviDisponibilitesPage() {
             ))}
           </ul>
           <p className="fr-text--xs fr-text-mention--grey fr-mb-0">
-            Bon élève : tout le parc renseigné et au moins 80 % à jour · Mauvais élève : aucune disponibilité jamais renseignée · Irrégulier
-            : le reste. Chiffres en logements, résidences entre parenthèses.
+            Bon élève : au moins 80 % des résidences à jour · Mauvais élève : aucune disponibilité jamais renseignée · Irrégulier : le
+            reste. Chiffres en logements, résidences entre parenthèses.
           </p>
           {isLoading ? (
             <p className="fr-text--sm fr-text-mention--grey fr-py-3w fr-mb-0">Chargement...</p>

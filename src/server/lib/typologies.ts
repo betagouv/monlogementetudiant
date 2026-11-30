@@ -1,4 +1,4 @@
-import { and, eq, notInArray, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, notInArray, sql } from 'drizzle-orm'
 import type { TypologyType } from '~/schemas/accommodations/typology'
 import { db } from '~/server/db'
 import { accommodationTypologies } from '~/server/db/schema/accommodation-typologies'
@@ -223,6 +223,13 @@ export async function persistTypologies(
           : sql`case when excluded.nb_available is null then null else ${accommodationTypologies.availabilityUpdatedBy} end`,
       },
     })
+
+  if (typologies.some((t) => t.nbAvailable != null)) {
+    await tx
+      .update(accommodations)
+      .set({ availabilityResetAt: null })
+      .where(and(eq(accommodations.id, accommodationId), isNotNull(accommodations.availabilityResetAt)))
+  }
 }
 
 /** Replace all typologies of an accommodation with `drafts` (empty drafts skipped), then refresh aggregates. */
