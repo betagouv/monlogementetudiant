@@ -12,6 +12,7 @@ import { splitDescription } from '~/server/lib/description-sections'
 import type { CsvRow } from '~/server/lib/import/csv-parser'
 import { generateSourceId, normalizeEnum, parseCsvContent, toBool, toDecimal, toDigit, toUrl } from '~/server/lib/import/csv-parser'
 import { ensureCity, geocodeAddressVerified, geocodeImportRow, reverseGeocode } from '~/server/lib/import/geocoder'
+import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { resolveImportOwner, restartAvailabilityTracking } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
@@ -393,15 +394,16 @@ const command: ImportCommand = {
 
         if (existingSource[0]) {
           const accommodationId = existingSource[0].accommodationId
-          await db.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
-          await syncTypologies(db, accommodationId, typologyDrafts)
-          // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
-          await db
-            .update(accommodations)
-            .set({ nbTotalApartments: accommodationData.nbTotalApartments })
-            .where(eq(accommodations.id, accommodationId))
-          await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
-          await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
+          await db.transaction(async (tx) => {
+            await tx.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
+            await syncTypologies(tx, accommodationId, typologyDrafts)
+            // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
+            await tx
+              .update(accommodations)
+              .set({ nbTotalApartments: accommodationData.nbTotalApartments })
+              .where(eq(accommodations.id, accommodationId))
+            await upsertMainAddress(tx, accommodationId, addressData)
+          })
           result.updated++
         } else {
           const slug = await findAvailableSlug(generateSlug(name), db, accommodations)

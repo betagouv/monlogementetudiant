@@ -7,7 +7,7 @@ import { isPerPersonTypology } from '~/utils/is-per-person-typology'
 
 type Database = typeof db
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-type DbOrTx = Database | Transaction
+export type DbOrTx = Database | Transaction
 
 type TypologyRow = typeof accommodationTypologies.$inferSelect
 

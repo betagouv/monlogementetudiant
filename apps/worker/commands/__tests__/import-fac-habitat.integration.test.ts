@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAccommodation, createExternalSource, createOwner } from '~/__tests__/fixtures/factories'
 import { getTestDb } from '~/__tests__/helpers/test-db'
@@ -176,6 +176,29 @@ describe('import-fac-habitat integration', () => {
     const acc = await db.select().from(accommodations).where(eq(accommodations.id, sources[0].accommodationId))
     expect(acc[0].name).toBe('Lune Rénovée')
     expect((await loadTypologies(acc[0].id)).t1?.nbTotal).toBe(20)
+  })
+
+  it('keeps the known coordinates when geocoding fails on re-import', async () => {
+    const db = getTestDb()
+
+    await createOwner({ name: 'Fac-Habitat', slug: 'fac-habitat-geo' })
+
+    mockGeocoder({ coordinates: [2.3522, 48.8566] })
+    await command.execute({ file: writeTmpJson([makeResidence({ id: 77, name: 'Résidence Étoile' })]) })
+
+    // Géocodeur indisponible pendant tout le second passage.
+    mockFetch.mockRejectedValue(new Error('geocoder down'))
+    await command.execute({ file: writeTmpJson([makeResidence({ id: 77, name: 'Résidence Étoile', nb_t1: 12 })]) })
+
+    const [source] = await db.select().from(externalSources).where(eq(externalSources.sourceId, '77'))
+    const addresses = await db
+      .select({ isMain: accommodationAddresses.isMain, lng: sql<number | null>`ST_X(${accommodationAddresses.geom})` })
+      .from(accommodationAddresses)
+      .where(eq(accommodationAddresses.accommodationId, source!.accommodationId))
+
+    expect(addresses).toHaveLength(1)
+    expect(addresses[0]!.isMain).toBe(true)
+    expect(addresses[0]!.lng).toBeCloseTo(2.3522)
   })
 
   it('creates owner if it does not exist', async () => {

@@ -5,6 +5,7 @@ import { accommodationAddresses, accommodations, externalSources, importBlocklis
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import { ensureCity, geocodeAddressVerified } from '~/server/lib/import/geocoder'
+import { omitNullish, upsertMainAddress } from '~/server/lib/import/main-address'
 import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/import/resolve-owner'
 import { mergeTypologies, syncTypologies, type TypologyPatch, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
@@ -63,10 +64,6 @@ function normalizeResidence(residence: IbailResidence) {
     imageSources: residence.images ?? residence.pictures ?? [],
     externalUrl: residence.url ?? availability?.url ?? OWNER_URL,
   }
-}
-
-function omitNullish<T extends Record<string, unknown>>(data: T): Partial<T> {
-  return Object.fromEntries(Object.entries(data).filter(([, value]) => value != null)) as Partial<T>
 }
 
 async function fetchResidences(options: ImportOptions): Promise<IbailResidence[]> {
@@ -248,24 +245,14 @@ const command: ImportCommand = {
             ...(imageUrls.length > 0 ? { imagesUrls: imageUrls } : {}),
           }
 
-          await db.update(accommodations).set(updateData).where(eq(accommodations.id, accommodationId))
-          // Partial merge: only the fields ARPEJ actually provides (non-nullish) overwrite the T1 row.
-          await mergeTypologies(db, accommodationId, [{ type: 't1', ...omitNullish(t1Fields) } satisfies TypologyPatch], {
-            availabilityFeed: t1Fields.nbAvailable != null,
+          await db.transaction(async (tx) => {
+            await tx.update(accommodations).set(updateData).where(eq(accommodations.id, accommodationId))
+            // Partial merge: only the fields ARPEJ actually provides (non-nullish) overwrite the T1 row.
+            await mergeTypologies(tx, accommodationId, [{ type: 't1', ...omitNullish(t1Fields) } satisfies TypologyPatch], {
+              availabilityFeed: t1Fields.nbAvailable != null,
+            })
+            await upsertMainAddress(tx, accommodationId, addressData)
           })
-
-          const existingAddress = await db
-            .select({ id: accommodationAddresses.id })
-            .from(accommodationAddresses)
-            .where(and(eq(accommodationAddresses.accommodationId, accommodationId), eq(accommodationAddresses.isMain, true)))
-            .limit(1)
-          const addressUpdateData = omitNullish(addressData)
-
-          if (existingAddress[0]) {
-            await db.update(accommodationAddresses).set(addressUpdateData).where(eq(accommodationAddresses.id, existingAddress[0].id))
-          } else {
-            await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
-          }
           result.updated++
           pushResidenceEntry(result.residences!, { name: residence.title, slug: existingSource[0].slug, city: cityName, action: 'updated' })
         } else {

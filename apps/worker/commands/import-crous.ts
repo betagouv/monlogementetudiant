@@ -4,6 +4,7 @@ import { accommodationAddresses, accommodations, externalSources } from '~/serve
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import { ensureCity, reverseGeocode } from '~/server/lib/import/geocoder'
+import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, type TypologyDraft, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
@@ -335,15 +336,15 @@ const command: ImportCommand = {
         }
         if (existing) {
           // UPDATE — keep existing slug, images, etc.
-          const [updated] = await db.update(accommodations).set(baseFields).where(eq(accommodations.id, existing.id)).returning({
-            slug: accommodations.slug,
-            name: accommodations.name,
+          const updated = await db.transaction(async (tx) => {
+            const [row] = await tx.update(accommodations).set(baseFields).where(eq(accommodations.id, existing.id)).returning({
+              slug: accommodations.slug,
+              name: accommodations.name,
+            })
+            await syncTypologies(tx, existing.id, typologyDrafts)
+            await upsertMainAddress(tx, existing.id, addressData)
+            return row
           })
-          await syncTypologies(db, existing.id, typologyDrafts)
-
-          // Upsert address
-          await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, existing.id))
-          await db.insert(accommodationAddresses).values({ accommodationId: existing.id, isMain: true, ...addressData })
 
           if (options.verbose) {
             console.log(`    Mise à jour id=${existing.id}, name =${updated.name} slug=${updated.slug}`)
