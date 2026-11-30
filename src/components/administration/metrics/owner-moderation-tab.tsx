@@ -32,10 +32,7 @@ const formatPercent = (value: number | null) => (value === null ? '—' : `${Mat
 
 const ratio = (part: number, total: number) => (total === 0 ? null : part / total)
 
-const formatDelay = (hours: number | null) => {
-  if (hours === null) return '—'
-  return hours < 48 ? `${Math.round(hours)} h` : `${Math.round(hours / 24)} j`
-}
+const formatDelay = (days: number | null) => (days === null ? '—' : `${(Math.round(days * 10) / 10).toLocaleString('fr-FR')} j`)
 
 const columns: ColumnDef<TOwnerModerationRow, unknown>[] = [
   { accessorKey: 'ownerName', header: 'Gestionnaire', size: 220 },
@@ -53,10 +50,10 @@ const columns: ColumnDef<TOwnerModerationRow, unknown>[] = [
   { accessorKey: 'aTraiter', header: 'À traiter', size: 90 },
   { accessorKey: 'traites', header: 'Traités', size: 90 },
   {
-    id: 'delaiMoyenHeures',
-    accessorFn: (row) => row.delaiMoyenHeures,
+    id: 'delaiMoyenJours',
+    accessorFn: (row) => row.delaiMoyenJours,
     header: 'Délai moyen de première réponse',
-    cell: ({ row }) => formatDelay(row.original.delaiMoyenHeures),
+    cell: ({ row }) => formatDelay(row.original.delaiMoyenJours),
     size: 140,
   },
   {

@@ -87,7 +87,7 @@ describe('GET /api/admin/metriques/export', () => {
   it.each([
     [
       'moderation',
-      'gestionnaire;segment;recus;boursiers;a_traiter;traites;jamais_traites;part_jamais_traites;contactes;part_contactes;delai_moyen_heures;alertes;suspensions',
+      'gestionnaire;segment;recus;boursiers;a_traiter;traites;jamais_traites;part_jamais_traites;contactes;part_contactes;delai_moyen_jours;alertes;suspensions',
     ],
     ['tension-marche', 'ville;disponibles;total_renseigne;total_publie;tension;couverture'],
     ['zones-detendues', 'ville;recherches;residences_ouvertes;sans_contact;part_sans_contact'],
@@ -121,13 +121,32 @@ describe('moderationCsvRow', () => {
       traites: 2,
       jamaisTraites: 3,
       contactes: 1,
-      delaiMoyenHeures: null,
+      delaiMoyenJours: null,
       alertes: 0,
       suspensions: 0,
       segment: 'irregulier',
     })
     expect(row.part_jamais_traites).toBe(30)
     expect(row.part_contactes).toBe(10)
-    expect(row.delai_moyen_heures).toBe('')
+    expect(row.delai_moyen_jours).toBe('')
+  })
+
+  it('exprime le délai moyen en jours, arrondi au dixième', () => {
+    const row = moderationCsvRow({
+      ownerId: 1,
+      ownerName: 'Bailleur',
+      month: '2026-02',
+      recus: 1,
+      recusBoursiers: 0,
+      aTraiter: 1,
+      traites: 1,
+      jamaisTraites: 0,
+      contactes: 0,
+      delaiMoyenJours: 1.54,
+      alertes: 0,
+      suspensions: 0,
+      segment: 'bon_eleve',
+    })
+    expect(row.delai_moyen_jours).toBe('1,5')
   })
 })
