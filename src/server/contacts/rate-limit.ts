@@ -18,10 +18,15 @@ export const hashIp = (ip: string | null): string | null => {
   return createHmac('sha256', deriveSecret('ip-hash')).update(ip).digest('base64url')
 }
 
-/** Extrait l'IP cliente des en-têtes posés par le routeur Scalingo (premier maillon de la chaîne). */
+/**
+ * IP cliente vue par le routeur Scalingo, seul proxy devant l'application : c'est la **dernière**
+ * valeur de `X-Forwarded-For`, celle qu'il ajoute. Les valeurs précédentes viennent du client
+ * lui-même, qui peut y écrire n'importe quoi : les lire permettait de changer d'« IP » à chaque
+ * requête et de contourner tous les plafonds par IP.
+ */
 export const getClientIp = (req: { headers?: Headers | null } | undefined): string | null => {
   const forwarded = req?.headers?.get('x-forwarded-for')
-  if (forwarded) return forwarded.split(',')[0]!.trim() || null
+  if (forwarded) return forwarded.split(',').at(-1)!.trim() || null
   return req?.headers?.get('x-real-ip')?.trim() || null
 }
 
