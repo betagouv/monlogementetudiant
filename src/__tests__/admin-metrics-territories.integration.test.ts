@@ -61,7 +61,7 @@ describe('métriques par ville', () => {
         disponibles: 2,
         totalRenseigne: 10,
         totalPublie: 40,
-        tension: 0.2,
+        tension: 0.8,
         couverture: 0.25,
         residencesOuvertes: 1,
         residencesOuvertesSansContact: 1,

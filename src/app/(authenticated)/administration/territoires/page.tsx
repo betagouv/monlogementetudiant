@@ -103,8 +103,9 @@ export default function TerritoiresPage() {
           </Button>
         </div>
         <p className="fr-text--sm fr-text-mention--grey fr-px-2w fr-mb-1w">
-          Tension du marché : logements disponibles / total des logements, calculé uniquement sur les résidences publiées qui renseignent
-          leurs disponibilités. Le taux de couverture est la part des logements publiés dont la disponibilité est renseignée.
+          Tension du marché : part des logements non disponibles (1 − logements disponibles / total des logements), calculée uniquement sur
+          les résidences publiées qui renseignent leurs disponibilités. Le taux de couverture est la part des logements publiés dont la
+          disponibilité est renseignée.
         </p>
         <div className="fr-px-2w">
           <AdminDataTable
