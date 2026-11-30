@@ -1,4 +1,4 @@
-import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { EXPANDED_SEARCH_PAGE_SIZE } from '~/lib/accommodations-expanded-search'
 import { db } from '~/server/db'
 import { accommodationAddresses, accommodations, alertJobs, cities, studentAlerts, user } from '~/server/db/schema'
@@ -60,6 +60,17 @@ export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: num
     return { sent: false, housings: 0, failed: false }
   }
 
+  // Réservation des lignes avant l'envoi : une relance (échec de la mise à jour finale, worker
+  // redémarré) ne retrouve plus ces lignes et ne renvoie donc pas un e-mail peut-être déjà parti.
+  // L'UPDATE est atomique ligne à ligne : deux envois concurrents ne réservent jamais la même.
+  const sendId = crypto.randomUUID()
+  const claimed = await db
+    .update(alertJobs)
+    .set({ claimedAt: new Date(), sendId })
+    .where(and(eq(alertJobs.status, 'pending'), isNull(alertJobs.claimedAt), batchCondition(key)))
+    .returning({ id: alertJobs.id })
+  if (claimed.length === 0) return { sent: false, housings: 0, failed: false }
+
   const rows = await db
     .select({
       jobId: alertJobs.id,
@@ -80,7 +91,12 @@ export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: num
       and(eq(accommodationAddresses.accommodationId, accommodations.id), eq(accommodationAddresses.isMain, true)),
     )
     .leftJoin(cities, eq(accommodationAddresses.cityId, cities.id))
-    .where(and(eq(alertJobs.status, 'pending'), batchCondition(key)))
+    .where(
+      inArray(
+        alertJobs.id,
+        claimed.map((row) => row.id),
+      ),
+    )
     .orderBy(alertJobs.id)
 
   if (rows.length === 0) return { sent: false, housings: 0, failed: false }
@@ -101,7 +117,6 @@ export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: num
   }
 
   const jobIds = rows.map((row) => row.jobId)
-  const sendId = crypto.randomUUID()
 
   let sendFailed = false
   let sendError: unknown
@@ -130,6 +145,8 @@ export async function sendAlertBatch(key: TAlertBatchKey, attempt: { number: num
           attempts: sql`${alertJobs.attempts} + 1`,
           error: message,
           sendId,
+          // Brevo a refusé l'envoi : rien n'est parti, la ligne redevient disponible pour la relance.
+          claimedAt: null,
           status: sql`case when ${alertJobs.attempts} + 1 >= ${MAX_ATTEMPTS} then 'failed' else 'pending' end::alert_job_status`,
         })
         .where(inArray(alertJobs.id, jobIds))
