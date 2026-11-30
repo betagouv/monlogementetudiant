@@ -6,6 +6,7 @@ import { requeuePendingAlerts, settleStaleAlertClaims } from '~/server/jobs/task
 import { sendAlertBatchTask } from '~/server/jobs/tasks/send-alert-batch'
 import { backfillAlertJobs, detectAlertJobs, enqueueJobsForNewAlert } from '~/server/services/alert-detector'
 import { sendAlertBatch } from '~/server/services/alert-sender'
+import { BrevoRejectedError } from '~/server/services/brevo'
 import {
   createAcademy,
   createAccommodation,
@@ -222,13 +223,27 @@ describe('sendAlertBatch', () => {
 
   it('libère la réservation quand Brevo refuse, pour la relance', async () => {
     const { alert } = await createAlertWithJobs(['alert'])
-    mocks.sendStudentAlertEmail.mockRejectedValue(new Error('Brevo HS'))
+    mocks.sendStudentAlertEmail.mockRejectedValue(new BrevoRejectedError('Brevo HS'))
 
     await sendAlertBatch({ kind: 'alert', studentAlertId: alert.id }, { number: 1, max: 3 })
 
     const [job] = await jobsOf(alert.id)
     expect(job.status).toBe('pending')
     expect(job.claimedAt).toBeNull()
+  })
+
+  it('garde la réservation quand Brevo ne répond pas à temps : l’e-mail a pu partir', async () => {
+    const { alert } = await createAlertWithJobs(['alert'])
+    mocks.sendStudentAlertEmail.mockRejectedValue(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+    await clearGraphileJobs()
+
+    const result = await sendAlertBatch({ kind: 'alert', studentAlertId: alert.id }, { number: 1, max: 3 })
+
+    expect(result).toEqual({ sent: false, housings: 0, failed: true })
+    const [job] = await jobsOf(alert.id)
+    expect(job.status).toBe('pending')
+    expect(job.claimedAt).not.toBeNull()
+    expect(await listGraphileJobs()).toHaveLength(0)
   })
 
   it('plafonne les suggestions et solde quand même toutes les lignes du lot', async () => {
@@ -290,7 +305,7 @@ describe('sendAlertBatch', () => {
   it('échec Brevo : pending et relance dans 30 min tant que des tentatives restent, failed à la dernière', async () => {
     const { alert } = await createAlertWithJobs(['alert', 'similar'])
     const key = { kind: 'alert', studentAlertId: alert.id } as const
-    mocks.sendStudentAlertEmail.mockRejectedValue(new Error('Brevo HS'))
+    mocks.sendStudentAlertEmail.mockRejectedValue(new BrevoRejectedError('Brevo HS'))
 
     const before = Date.now()
     expect(await sendAlertBatch(key, { number: 1, max: 3 })).toEqual({ sent: false, housings: 0, failed: true })
@@ -315,7 +330,7 @@ describe('sendAlertBatch', () => {
   it('une ligne arrivée en cours de route garde ses propres tentatives', async () => {
     const { alert, city } = await createAlertWithJobs(['alert'])
     const key = { kind: 'alert', studentAlertId: alert.id } as const
-    mocks.sendStudentAlertEmail.mockRejectedValue(new Error('Brevo HS'))
+    mocks.sendStudentAlertEmail.mockRejectedValue(new BrevoRejectedError('Brevo HS'))
     await sendAlertBatch(key, { number: 1, max: 3 })
     await sendAlertBatch(key, { number: 1, max: 3 })
     const late = await createAccommodation({ cityId: city.id, geom: POINT_INSIDE, published: true, name: 'Tardive' })
@@ -373,7 +388,7 @@ describe('tâche send-alert-batch', () => {
 
   it('échec Brevo : la tâche se termine sans lever et compte l’échec', async () => {
     const { alert } = await createAlertWithJobs(['alert'])
-    mocks.sendStudentAlertEmail.mockRejectedValue(new Error('Brevo HS'))
+    mocks.sendStudentAlertEmail.mockRejectedValue(new BrevoRejectedError('Brevo HS'))
     const helpers = { job: { attempts: 1, max_attempts: 3 } } as Parameters<typeof sendAlertBatchTask>[1]
 
     await expect(sendAlertBatchTask({ kind: 'alert', studentAlertId: alert.id }, helpers)).resolves.toBeUndefined()

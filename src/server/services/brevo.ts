@@ -38,6 +38,12 @@ const ZBrevoSendResponse = z.object({ messageId: z.string() })
  */
 const BREVO_TIMEOUT_MS = 15_000
 
+/**
+ * Brevo a répondu et refusé l'envoi : rien n'est parti. À distinguer d'un délai dépassé ou d'une
+ * coupure réseau, après lesquels l'e-mail a pu partir sans que la réponse nous parvienne.
+ */
+export class BrevoRejectedError extends Error {}
+
 const reminderTags = (type: EReminderType, reasons: InactivityReason[] = []) => [
   ...new Set([REMINDER_TAGS[type], ...reasons.map((reason) => REASON_TAGS[reason])]),
 ]
@@ -558,7 +564,7 @@ export async function sendStudentAlertEmail(
 
   if (!response.ok) {
     const error = await response.text()
-    throw new Error(`Brevo student alert email failed: ${response.status} ${error}`)
+    throw new BrevoRejectedError(`Brevo student alert email failed: ${response.status} ${error}`)
   }
 }
 
