@@ -14,6 +14,7 @@ import { accommodations, contactRequests, owners, user } from '~/server/db/schem
 import { env } from '~/server/env'
 import { ensureFavorite } from '~/server/favorites/ensure-favorite'
 import { sendContactRequestConfirmationEmail } from '~/server/services/brevo'
+import { tryConsumeEmailSend } from '~/server/services/email-send-limit'
 import { isOverMaxApplicantAge, MAX_APPLICANT_AGE } from '~/utils/applicant-age'
 import { baseProcedure, createTRPCRouter, userProcedure } from '../init'
 
@@ -124,7 +125,7 @@ export const contactsRouter = createTRPCRouter({
         ? eq(contactRequests.userId, userId)
         : and(isNull(contactRequests.userId), sql`lower(${contactRequests.email}) = ${verifiedEmail}`)
 
-      const request = await db.transaction(async (tx) => {
+      const { request, resent } = await db.transaction(async (tx) => {
         // Une demande sortie de la fenêtre de rétention n'existe plus pour personne (le gestionnaire
         // ne la voit plus, le bouton de l'étudiant est réactivé), mais sa ligne anonymisée occupait
         // encore l'index unique : la nouvelle candidature était ignorée sans un mot. Le fait déjà
@@ -152,6 +153,7 @@ export const contactsRouter = createTRPCRouter({
           ipHash,
         }
 
+        let resent = false
         let [inserted] = await tx
           .insert(contactRequests)
           .values({
@@ -173,6 +175,7 @@ export const contactsRouter = createTRPCRouter({
             .set({ ...fields, createdAt: new Date(), updatedAt: new Date() })
             .where(and(eq(contactRequests.accommodationId, accommodation.id), sameApplicant, isNull(contactRequests.confirmedAt)))
             .returning()
+          resent = Boolean(inserted)
         }
 
         if (inserted && userId) {
@@ -185,7 +188,7 @@ export const contactsRouter = createTRPCRouter({
             })
             .where(eq(user.id, userId))
         }
-        return inserted
+        return { request: inserted, resent }
       })
 
       if (!request) return null
@@ -200,15 +203,20 @@ export const contactsRouter = createTRPCRouter({
       }
 
       // Visiteur : ses coordonnées ne partiront chez le gestionnaire qu'une fois l'adresse confirmée.
+      // Un renvoi est plafonné par adresse et par IP : le formulaire ne doit pas servir à bombarder une boîte.
+      const shouldSend = !resent || (await tryConsumeEmailSend('contact-confirmation-resend', request.email!, ipHash))
+      if (!shouldSend) return { ...publicRequest, claimToken: createClaimToken(request.id) }
+
       try {
         await sendContactRequestConfirmationEmail(request.email!, {
           url: buildConfirmationUrl(request.id),
           accommodationName: accommodation.name,
         })
       } catch (error) {
-        // Sans e-mail, la demande resterait invisible pour toujours et l'index unique
-        // (accommodation, email) empêcherait toute nouvelle tentative : on annule l'insertion.
-        await db.delete(contactRequests).where(eq(contactRequests.id, request.id))
+        // Sans e-mail, une nouvelle demande resterait invisible pour toujours et l'index unique
+        // (accommodation, email) empêcherait toute nouvelle tentative : on annule l'insertion. Un renvoi
+        // en échec garde la demande, dont le premier lien reste valable.
+        if (!resent) await db.delete(contactRequests).where(eq(contactRequests.id, request.id))
         Sentry.captureException(error, { tags: { step: 'sendContactRequestConfirmationEmail' } })
         throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: "L'e-mail de confirmation n'a pas pu être envoyé" })
       }

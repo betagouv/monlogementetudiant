@@ -740,6 +740,32 @@ describe('contacts.create — nouvelle candidature après la fenêtre de rétent
     expect(sendConfirmationEmail).toHaveBeenCalledOnce()
   })
 
+  it('plafonne les renvois du lien de confirmation à 3 par heure pour une même adresse', async () => {
+    const owner = await createOwner({ name: 'Owner Resend Cap', slug: 'owner-resend-cap', contactMode: EOwnerContactMode.CONTACTS })
+    await createAccommodation({ slug: 'res-resend-cap', ownerId: owner!.id }, [typologyDraft('t1', { nbAvailable: 1 })])
+    await caller.contacts.create({ accommodationSlug: 'res-resend-cap', ...contactInput })
+    sendConfirmationEmail.mockClear()
+
+    for (let i = 0; i < 4; i++) {
+      const resent = await caller.contacts.create({ accommodationSlug: 'res-resend-cap', ...contactInput })
+      expect(resent!.claimToken).toBeTruthy()
+    }
+
+    expect(sendConfirmationEmail).toHaveBeenCalledTimes(3)
+  })
+
+  it('garde la demande visiteur quand le renvoi du lien échoue', async () => {
+    const owner = await createOwner({ name: 'Owner Resend Fail', slug: 'owner-resend-fail', contactMode: EOwnerContactMode.CONTACTS })
+    await createAccommodation({ slug: 'res-resend-fail', ownerId: owner!.id }, [typologyDraft('t1', { nbAvailable: 1 })])
+    const first = await caller.contacts.create({ accommodationSlug: 'res-resend-fail', ...contactInput })
+    sendConfirmationEmail.mockRejectedValueOnce(new Error('Brevo down'))
+
+    await expect(caller.contacts.create({ accommodationSlug: 'res-resend-fail', ...contactInput })).rejects.toThrow()
+
+    const rows = await getTestDb().select().from(contactRequests).where(eq(contactRequests.id, first!.id))
+    expect(rows).toHaveLength(1)
+  })
+
   it('à la liaison, la demande visiteur récente l’emporte sur une demande du compte sortie de la fenêtre', async () => {
     const old = await authenticatedCallerRequest('res-relink')
     await ageRequest(old!.id, 31)

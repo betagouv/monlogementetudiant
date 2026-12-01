@@ -2,11 +2,12 @@ import { and, count, eq, gte, lt } from 'drizzle-orm'
 import { db } from '~/server/db'
 import { emailSendEvents } from '~/server/db/schema/email-send-events'
 
-export type TEmailSendKind = 'verification-resend'
+export type TEmailSendKind = 'verification-resend' | 'contact-confirmation-resend'
 
 const WINDOW_MS = 60 * 60 * 1000
 const LIMITS: Record<TEmailSendKind, { perEmail: number; perIp: number }> = {
   'verification-resend': { perEmail: 3, perIp: 10 },
+  'contact-confirmation-resend': { perEmail: 3, perIp: 10 },
 }
 
 /**
