@@ -47,12 +47,15 @@ async function fetchResidences(options: ImportOptions): Promise<InitiallResidenc
   while (true) {
     if (options.verbose) console.log(`  Fetching page ${page}...`)
 
-    const res = await fetch(`${API_BASE}?per_page=100&page=${page}`)
-    if (!res.ok) break
+    const res = await fetch(`${API_BASE}?per_page=100&page=${page}`, { signal: AbortSignal.timeout(30_000) })
+    // Une page en erreur interrompait la pagination sans bruit : l'import se déclarait réussi avec
+    // 0 résidence (page 1) ou une partie seulement. Il échoue désormais, et le cron le signale.
+    if (!res.ok) throw new Error(`API Initiall : page ${page} en erreur (${res.status})`)
 
-    const data: InitiallResidence[] = await res.json()
+    const data: unknown = await res.json()
+    if (!Array.isArray(data)) throw new Error(`API Initiall : réponse inattendue pour la page ${page}`)
     if (data.length === 0) break
-    all.push(...data)
+    all.push(...(data as InitiallResidence[]))
 
     if (options.limit && all.length >= options.limit) {
       return all.slice(0, options.limit)
@@ -68,7 +71,7 @@ async function fetchResidences(options: ImportOptions): Promise<InitiallResidenc
 
 async function downloadImage(imageUrl: string): Promise<{ buffer: Buffer; contentType: string; ext: string } | null> {
   try {
-    const res = await fetch(imageUrl, { redirect: 'follow' })
+    const res = await fetch(imageUrl, { redirect: 'follow', signal: AbortSignal.timeout(30_000) })
     if (!res.ok) return null
     const contentType = res.headers.get('content-type') ?? 'image/jpeg'
     const ext = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg'
@@ -175,7 +178,7 @@ const command: ImportCommand = {
         }
 
         const existingSource = await db
-          .select({ accommodationId: externalSources.accommodationId, slug: accommodations.slug })
+          .select({ accommodationId: externalSources.accommodationId, slug: accommodations.slug, imagesUrls: accommodations.imagesUrls })
           .from(externalSources)
           .innerJoin(accommodations, eq(accommodations.id, externalSources.accommodationId))
           .where(and(eq(externalSources.source, SOURCE), eq(externalSources.sourceId, sourceId)))
@@ -203,8 +206,12 @@ const command: ImportCommand = {
           resolvedCityId = cityResult.id || null
         }
 
+        // La galerie n'est importée qu'une fois, tant que la résidence n'a pas d'images. La réimporter
+        // chaque jour la réuploadait sous de nouvelles clés (objets orphelins dans S3), écrasait l'ordre
+        // ou les retraits faits par le gestionnaire, et la vidait au moindre échec de téléchargement.
+        const hasImages = (existingSource[0]?.imagesUrls?.length ?? 0) > 0
         let imageUrls: string[] = []
-        if (residence.acf.gallery?.length && !options.dryRun) {
+        if (residence.acf.gallery?.length && !hasImages && !options.dryRun) {
           imageUrls = await uploadImages(residence.acf.gallery, options.verbose ?? false)
         }
 
@@ -230,7 +237,7 @@ const command: ImportCommand = {
           nbTotalApartments: derived.nbTotalApartments,
           nbAccessibleApartments: residence.acf.residence_is_accessible ? 1 : null,
           ...equipment,
-          imagesUrls: imageUrls.length > 0 ? imageUrls : null,
+          ...(imageUrls.length > 0 ? { imagesUrls: imageUrls } : {}),
           externalUrl: residence.link,
           ownerId,
           updatedAt: new Date(),
