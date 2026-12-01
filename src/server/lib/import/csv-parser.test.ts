@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toDecimal } from './csv-parser'
+import { toDecimal, toUrl } from './csv-parser'
 
 describe('toDecimal', () => {
   it.each([
@@ -13,5 +13,19 @@ describe('toDecimal', () => {
 
   it.each([[undefined], [''], ['0'], ['abc']])('ignore %j', (input) => {
     expect(toDecimal(input)).toBeNull()
+  })
+})
+
+describe('toUrl', () => {
+  it('complète une adresse sans schéma et garde http(s)', () => {
+    expect(toUrl('www.residence.fr')).toBe('https://www.residence.fr')
+    expect(toUrl('residence.fr:8080/page')).toBe('https://residence.fr:8080/page')
+    expect(toUrl('http://residence.fr')).toBe('http://residence.fr')
+  })
+
+  it('refuse les autres schémas', () => {
+    expect(toUrl('javascript://%0aalert(1)')).toBeNull()
+    expect(toUrl('javascript:alert(1)')).toBeNull()
+    expect(toUrl('data:text/html,x')).toBeNull()
   })
 })

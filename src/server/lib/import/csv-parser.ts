@@ -31,10 +31,12 @@ export function normalizeEnum(value: string | undefined): string | null {
   return trimmed === '' ? null : trimmed
 }
 
+/** URL http(s) uniquement : un autre schéma (`javascript://…`) serait servi tel quel aux partenaires par l'API. */
 export function toUrl(value: string | undefined): string | null {
   const trimmed = value?.trim()
   if (!trimmed) return null
-  return /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  if (/^[a-z][a-z\d+.-]*:(?!\d)/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) return null
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
 }
 
 function detectSeparator(headerLine: string): string {

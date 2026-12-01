@@ -39,7 +39,10 @@ export const createZUpdateResidence = (t: TSchemaTranslator = frSchemaTranslator
     practicalInfo: z.string().optional(),
     otherInformation: z.string().optional(),
     rentalChargesDetails: z.string().optional(),
-    externalUrl: z.url(t('errors.urlInvalid')).optional().or(z.literal('')),
+    externalUrl: z
+      .url({ protocol: /^https?$/, error: t('errors.urlInvalid') })
+      .optional()
+      .or(z.literal('')),
     virtualTourUrl: z.string().max(2000).refine(isValidVirtualTourInput, t('errors.virtualTourNotAllowed')).optional(),
     phoneNumber: z
       .string()
