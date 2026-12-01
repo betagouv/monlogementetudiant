@@ -57,3 +57,18 @@ export const verifyClaimToken = (token: string, expectedPurpose: TClaimTokenPurp
     return null
   }
 }
+
+/**
+ * Demande désignée par un jeton, **sans en vérifier la signature ni l'expiration**. Ne sert qu'à
+ * renvoyer un lien neuf à l'adresse enregistrée de la demande : rien n'est confirmé sur sa foi.
+ */
+export const readClaimTokenRequestId = (token: string, expectedPurpose: TClaimTokenPurpose): string | null => {
+  const [payload] = token.split('.')
+  if (!payload) return null
+  try {
+    const { id, purpose } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { id?: unknown; purpose?: unknown }
+    return typeof id === 'string' && purpose === expectedPurpose ? id : null
+  } catch {
+    return null
+  }
+}

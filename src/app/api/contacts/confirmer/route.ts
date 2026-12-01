@@ -1,10 +1,12 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
-import { createClaimToken, verifyClaimToken } from '~/server/contacts/claim-token'
+import { createClaimToken, readClaimTokenRequestId, verifyClaimToken } from '~/server/contacts/claim-token'
 import { db } from '~/server/db'
 import { contactRequests } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { ensureFavorite } from '~/server/favorites/ensure-favorite'
+
+const CONTACT_LINK_INVALID_PATH = '/demande-de-contact/lien-invalide'
 
 /**
  * Double opt-in : le visiteur clique le lien reçu par e-mail, ce qui rend ses coordonnées visibles
@@ -21,7 +23,11 @@ export async function GET(request: Request) {
   if (!token) return invalid
 
   const id = verifyClaimToken(token, 'confirm')
-  if (!id) return invalid
+  if (!id) {
+    // Lien expiré ou devenu invalide : page qui propose d'en recevoir un neuf, plutôt que l'accueil sans un mot.
+    if (!readClaimTokenRequestId(token, 'confirm')) return invalid
+    return NextResponse.redirect(`${env.BASE_URL}${CONTACT_LINK_INVALID_PATH}?jeton=${encodeURIComponent(token)}`)
+  }
 
   const contact = await db.query.contactRequests.findFirst({
     where: eq(contactRequests.id, id),

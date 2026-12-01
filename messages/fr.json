@@ -2716,7 +2716,10 @@
       "invalidTitle": "Ce lien n’est plus valide",
       "loginDescription": "Connectez-vous à votre espace gestionnaire pour confirmer ou mettre à jour vos disponibilités.",
       "login": "Me connecter pour confirmer",
-      "error": "La confirmation a échoué, veuillez réessayer."
+      "error": "La confirmation a échoué, veuillez réessayer.",
+      "resend": "Recevoir un nouveau lien",
+      "resendSent": "Si ce lien vous était destiné, un nouveau lien vient de vous être envoyé à l’adresse de votre compte gestionnaire.",
+      "resendError": "L’envoi du nouveau lien a échoué, veuillez réessayer."
     }
   },
   "map": {
@@ -2820,5 +2823,16 @@
       }
     },
     "reportError": "Vous avez constaté une erreur sur la disponibilité d’une résidence ? Utilisez le bouton « Signaler une erreur » sur sa fiche."
+  },
+  "contactConfirmationLink": {
+    "pageTitle": "Confirmer ma demande de contact",
+    "invalidTitle": "Ce lien de confirmation n’est plus valide",
+    "invalidDescription": "Votre demande n’a pas encore été transmise au gestionnaire. Recevez un nouveau lien par e-mail pour la confirmer.",
+    "resend": "Recevoir un nouveau lien de confirmation",
+    "sent": "Un nouveau lien de confirmation vient d’être envoyé à l’adresse indiquée dans votre demande.",
+    "confirmed": "Votre demande est déjà confirmée : elle a bien été transmise au gestionnaire.",
+    "gone": "Cette demande n’existe plus. Vous pouvez en faire une nouvelle depuis la fiche de la résidence.",
+    "error": "L’envoi du nouveau lien a échoué, veuillez réessayer.",
+    "search": "Rechercher un logement"
   }
 }

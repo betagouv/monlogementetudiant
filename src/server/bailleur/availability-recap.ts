@@ -8,6 +8,7 @@ import { owners } from '~/server/db/schema/owners'
 import { env } from '~/server/env'
 import { recordReminderEmail } from '~/server/reminders/record-reminder-email'
 import { type SendAvailabilityRecapEmail, sendAvailabilityMonthlyRecapEmail, sendAvailabilityResetDoneEmail } from '~/server/services/brevo'
+import { tryConsumeEmailSend } from '~/server/services/email-send-limit'
 import { maskEmail } from '~/utils/mask-email'
 import { createAvailabilityConfirmToken } from './availability-confirm-token'
 import { loadAvailabilitySummaries, mainAddressJoin, withAvailabilityCondition } from './availability-confirmation'
@@ -136,24 +137,54 @@ export async function sendAvailabilityRecapEmails({
   return sendToEach(
     await groupByRecipient(residences),
     type,
-    async ({ recipient, residences: recipientResidences }) => {
-      const token = createAvailabilityConfirmToken({ userId: recipient.userId, ownerId: recipient.ownerId, onlyWarned }, issuedAt)
-      return send(
-        recipient.email,
-        {
-          firstname: recipient.firstname,
-          ownerName: recipient.ownerName,
-          residences: recipientResidences,
-          confirmUrl: `${AVAILABILITY_CONFIRM_URL}?jeton=${encodeURIComponent(token)}`,
-          updateUrl: RESIDENCES_URL,
-          deadline,
-        },
-        { force },
-      )
-    },
+    recapSender({ send, onlyWarned, issuedAt, deadline, force }),
     failures,
     delivery,
   )
+}
+
+const recapSender =
+  ({ send, onlyWarned, issuedAt, deadline, force }: Pick<SendRecapOptions, 'send' | 'onlyWarned' | 'issuedAt' | 'deadline' | 'force'>) =>
+  ({ recipient, residences }: { recipient: RecapRecipient; residences: RecapResidence[] }) => {
+    const token = createAvailabilityConfirmToken({ userId: recipient.userId, ownerId: recipient.ownerId, onlyWarned }, issuedAt)
+    return send(
+      recipient.email,
+      {
+        firstname: recipient.firstname,
+        ownerName: recipient.ownerName,
+        residences,
+        confirmUrl: `${AVAILABILITY_CONFIRM_URL}?jeton=${encodeURIComponent(token)}`,
+        updateUrl: RESIDENCES_URL,
+        deadline,
+      },
+      { force },
+    )
+  }
+
+/**
+ * Renvoie un récap, avec un lien « Rien n'a changé » neuf, au gestionnaire désigné par un lien expiré
+ * ou devenu invalide. Il part à l'adresse de son compte, et seulement s'il reçoit encore les récaps de
+ * ce bailleur. Plafonné par adresse et par IP.
+ */
+export async function resendAvailabilityRecap(
+  { userId, ownerId }: { userId: string; ownerId: number },
+  ipHash: string | null,
+): Promise<boolean> {
+  const residences = await loadRecapResidences(eq(owners.id, ownerId))
+  const group = (await groupByRecipient(residences)).find(({ recipient }) => recipient.userId === userId)
+  if (!group) return false
+  if (!(await tryConsumeEmailSend('availability-link-resend', group.recipient.email, ipHash))) return false
+
+  const failures: string[] = []
+  const sent = await sendToEach(
+    [group],
+    EReminderType.AVAILABILITY_MONTHLY_RECAP,
+    // Demandé par le destinataire lui-même : parti aussi hors production (adresse alors redirigée).
+    recapSender({ send: sendAvailabilityMonthlyRecapEmail, onlyWarned: false, issuedAt: new Date(), force: true }),
+    failures,
+  )
+  if (failures.length > 0) console.error(`Renvoi du récap de disponibilités échoué : ${failures.join(' ; ')}`)
+  return sent > 0
 }
 
 /** Disponibilités repassées en « non communiquée » : un e-mail par destinataire avec ses résidences. */
