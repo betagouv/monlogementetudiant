@@ -91,7 +91,12 @@ export const auth = betterAuth({
   ],
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   // Limites partagées par tous les containers web et conservées entre deux déploiements.
-  rateLimit: { storage: 'database' },
+  rateLimit: {
+    storage: 'database',
+    // Lue à chaque page par `useSession` : la limiter coûterait deux requêtes SQL par appel pour un
+    // endpoint en lecture seule, sans rien protéger.
+    customRules: { '/get-session': false },
+  },
   session: {
     expiresIn: oneDay,
     updateAge: oneDay,
