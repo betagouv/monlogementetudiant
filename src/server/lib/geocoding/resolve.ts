@@ -154,7 +154,9 @@ export async function fetchCommunesForPostalCode(postalCode: string): Promise<TC
   const raw = await throttledJson(`${GEO_API_URL}/communes?codePostal=${postalCode}&fields=nom,code,codeDepartement,centre,population`)
   const parsed = ZCommunes.safeParse(raw)
   const communes = parsed.success ? parsed.data : []
-  communesCache.set(postalCode, communes)
+  // Un appel en échec (réseau, 5xx) ne dit rien du code postal : le mettre en cache le ferait passer
+  // pour un CEDEX jusqu'au redémarrage du container.
+  if (raw !== null) communesCache.set(postalCode, communes)
   return communes
 }
 

@@ -407,6 +407,67 @@ async function logContactModeration(
 const isPermutation = (current: string[], next: string[]) =>
   current.length === next.length && new Set(next).size === next.length && next.every((url) => current.includes(url))
 
+type TResidenceAddressInput = { address: string; city: string; postalCode: string }
+
+const sameAddressText = (a: { address: string | null; postalCode: string }, b: TResidenceAddressInput) =>
+  (a.address ?? '').trim().toLowerCase() === b.address.trim().toLowerCase() && a.postalCode.trim() === b.postalCode.trim()
+
+/**
+ * Prépare les adresses d'une résidence avant de les réécrire. Le formulaire renvoie toujours toutes
+ * les adresses, même quand seul un autre champ change : les regéocoder à chaque enregistrement
+ * exposait la position à chaque indisponibilité du géocodeur (résidence sortie de la carte, de la
+ * recherche et des alertes). Une adresse inchangée garde donc ses coordonnées sans appel réseau ;
+ * une adresse modifiée dont le géocodage échoue garde celles de l'adresse qu'elle remplace si elle
+ * reste dans le même code postal.
+ */
+async function resolveResidenceAddresses(
+  accommodationId: number,
+  inputAddresses: TResidenceAddressInput[],
+): Promise<(typeof accommodationAddresses.$inferInsert)[]> {
+  const existing = await db
+    .select({
+      address: accommodationAddresses.address,
+      postalCode: accommodationAddresses.postalCode,
+      cityId: accommodationAddresses.cityId,
+      geomEwkt: sql<string | null>`ST_AsEWKT(${accommodationAddresses.geom})`,
+    })
+    .from(accommodationAddresses)
+    .where(eq(accommodationAddresses.accommodationId, accommodationId))
+    .orderBy(desc(accommodationAddresses.isMain), asc(accommodationAddresses.id))
+
+  const geomFrom = (ewkt: string) => sql`ST_GeomFromEWKT(${ewkt})`
+
+  return Promise.all(
+    inputAddresses.map(async (addr, i) => {
+      const values: typeof accommodationAddresses.$inferInsert = {
+        accommodationId,
+        isMain: i === 0,
+        address: addr.address,
+        postalCode: addr.postalCode,
+      }
+      const unchanged = existing.find((row) => sameAddressText(row, addr))
+      if (unchanged?.geomEwkt) {
+        values.cityId = unchanged.cityId ?? (await resolveCityId(addr.postalCode, addr.city))
+        ;(values as Record<string, unknown>).geom = geomFrom(unchanged.geomEwkt)
+        return values
+      }
+
+      const [coords, cityId] = await Promise.all([
+        geocodeAddress(addr.address, addr.city, addr.postalCode),
+        resolveCityId(addr.postalCode, addr.city),
+      ])
+      values.cityId = cityId
+      const replaced = existing[i]
+      if (coords) {
+        ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
+      } else if (replaced?.geomEwkt && replaced.postalCode.trim() === addr.postalCode.trim()) {
+        ;(values as Record<string, unknown>).geom = geomFrom(replaced.geomEwkt)
+      }
+      return values
+    }),
+  )
+}
+
 async function verifyOwnership(slug: string, userId: string) {
   const usr = await db.query.user.findFirst({
     where: eq(user.id, userId),
@@ -631,36 +692,17 @@ export const bailleurRouter = createTRPCRouter({
         parentSet.nbAvailableApartments = aggregates.nbAvailableApartments
       }
 
-      if (inputAddresses !== undefined) {
-        // Geocode in parallel, then delete old + batch insert
-        const resolved = await Promise.all(
-          inputAddresses.map(async (addr, i) => {
-            const [coords, cityId] = await Promise.all([
-              geocodeAddress(addr.address, addr.city, addr.postalCode),
-              resolveCityId(addr.postalCode, addr.city),
-            ])
-            const values: typeof accommodationAddresses.$inferInsert = {
-              accommodationId,
-              isMain: i === 0,
-              address: addr.address,
-              postalCode: addr.postalCode,
-              cityId,
-            }
-            if (coords) {
-              ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
-            }
-            return values
-          }),
-        )
-        await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
-        await db.insert(accommodationAddresses).values(resolved)
-      }
+      const resolvedAddresses = inputAddresses === undefined ? undefined : await resolveResidenceAddresses(accommodationId, inputAddresses)
 
       if (snapshot) Object.assign(parentSet, applicationsPatchOnPublishChange(snapshot.published, fields.published))
 
       parentSet.updatedAt = new Date()
 
       const updated = await db.transaction(async (tx) => {
+        if (resolvedAddresses) {
+          await tx.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
+          await tx.insert(accommodationAddresses).values(resolvedAddresses)
+        }
         if (typologies)
           await persistTypologies(
             tx,
