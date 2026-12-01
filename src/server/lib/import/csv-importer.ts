@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ETargetAudience } from '~/enums/target-audience'
@@ -9,6 +8,7 @@ import { db } from '~/server/db'
 import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
+import { fetchRemoteImage } from '~/server/lib/import/fetch-remote-image'
 import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { resolveImportOwner, restartAvailabilityTracking } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
@@ -160,28 +160,6 @@ function buildValidationPayload(row: CsvRow) {
   }
 }
 
-function getExtFromUrl(url: string): string {
-  try {
-    const pathname = new URL(url).pathname
-    const ext = path.extname(pathname).replace('.', '').toLowerCase()
-    return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext) ? ext : 'jpg'
-  } catch {
-    return 'jpg'
-  }
-}
-
-function getMimeType(ext: string): string {
-  const map: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    avif: 'image/avif',
-  }
-  return map[ext] ?? 'image/jpeg'
-}
-
 async function processImages(picturesRaw: string): Promise<string[]> {
   if (!picturesRaw || picturesRaw.trim() === '') return []
 
@@ -199,12 +177,9 @@ async function processImages(picturesRaw: string): Promise<string[]> {
       if (host === `${bucket}.s3.gra.io.cloud.ovh.net`) {
         result.push(url)
       } else {
-        const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
-        if (!response.ok) continue
-        const buffer = Buffer.from(await response.arrayBuffer())
-        const ext = getExtFromUrl(url)
-        const key = generateAccommodationKey(ext)
-        const s3Url = await uploadFile({ key, body: buffer, contentType: getMimeType(ext) })
+        const image = await fetchRemoteImage(url)
+        if (!image) continue
+        const s3Url = await uploadFile({ key: generateAccommodationKey(image.ext), body: image.body, contentType: image.contentType })
         result.push(s3Url)
       }
     } catch {

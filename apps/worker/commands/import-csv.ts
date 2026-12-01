@@ -1,5 +1,4 @@
 import * as fs from 'node:fs'
-import * as path from 'node:path'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ETargetAudience } from '~/enums/target-audience'
@@ -11,6 +10,7 @@ import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import type { CsvRow } from '~/server/lib/import/csv-parser'
 import { generateSourceId, normalizeEnum, parseCsvContent, toBool, toDecimal, toDigit, toUrl } from '~/server/lib/import/csv-parser'
+import { fetchRemoteImage } from '~/server/lib/import/fetch-remote-image'
 import { ensureCity, geocodeAddressVerified, geocodeImportRow, reverseGeocode } from '~/server/lib/import/geocoder'
 import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { resolveImportOwner, restartAvailabilityTracking } from '~/server/lib/import/resolve-owner'
@@ -23,28 +23,6 @@ import type { ImportCommand, ImportOptions, ImportResult } from '../types'
 function parseCsv(filePath: string, limit?: number): CsvRow[] {
   const content = fs.readFileSync(filePath, 'utf-8')
   return parseCsvContent(content, limit)
-}
-
-function getExtFromUrl(url: string): string {
-  try {
-    const pathname = new URL(url).pathname
-    const ext = path.extname(pathname).replace('.', '').toLowerCase()
-    return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext) ? ext : 'jpg'
-  } catch {
-    return 'jpg'
-  }
-}
-
-function getMimeType(ext: string): string {
-  const map: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    avif: 'image/avif',
-  }
-  return map[ext] ?? 'image/jpeg'
 }
 
 async function processImages(picturesRaw: string, verbose?: boolean): Promise<string[]> {
@@ -65,15 +43,14 @@ async function processImages(picturesRaw: string, verbose?: boolean): Promise<st
         result.push(url)
       } else {
         if (verbose) console.log(`    Téléchargement image : ${url}`)
-        const response = await fetch(url)
-        if (!response.ok) {
-          if (verbose) console.log(`    ⚠ Image non accessible : ${url} (${response.status})`)
+        // Mêmes garde-fous que l'import depuis l'administration : hôte public, pas de redirection,
+        // taille plafonnée, image reconnue à ses octets.
+        const image = await fetchRemoteImage(url)
+        if (!image) {
+          if (verbose) console.log(`    ⚠ Image refusée ou non accessible : ${url}`)
           continue
         }
-        const buffer = Buffer.from(await response.arrayBuffer())
-        const ext = getExtFromUrl(url)
-        const key = generateAccommodationKey(ext)
-        const s3Url = await uploadFile({ key, body: buffer, contentType: getMimeType(ext) })
+        const s3Url = await uploadFile({ key: generateAccommodationKey(image.ext), body: image.body, contentType: image.contentType })
         result.push(s3Url)
       }
     } catch (error) {
