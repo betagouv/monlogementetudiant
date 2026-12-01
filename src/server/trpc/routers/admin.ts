@@ -256,18 +256,18 @@ const usersRouter = createTRPCRouter({
 
       // Plafond d'administrateurs : uniquement sur une promotion, et seulement si le compte est deja
       // rattache a un bailleur (sinon le rattachement passera par `linkToOwner`, qui controle aussi).
-      if (
-        nextRole === 'owner' &&
-        updateData.bailleurRole === 'administrator' &&
-        current.bailleurRole !== 'administrator' &&
-        current.ownerId != null
-      ) {
-        await assertAdministratorSlotAvailable(current.ownerId, current.id)
-      }
+      const promotesIn =
+        nextRole === 'owner' && updateData.bailleurRole === 'administrator' && current.bailleurRole !== 'administrator'
+          ? current.ownerId
+          : null
 
       updateData.updatedAt = new Date()
 
-      const [updated] = await db.update(user).set(updateData).where(eq(user.id, id)).returning()
+      const updated = await db.transaction(async (tx) => {
+        if (promotesIn != null) await assertAdministratorSlotAvailable(tx, promotesIn, current.id)
+        const [row] = await tx.update(user).set(updateData).where(eq(user.id, id)).returning()
+        return row
+      })
 
       return updated
     }),
@@ -291,15 +291,17 @@ const usersRouter = createTRPCRouter({
 
     // Point de passage oblige : `users.create` ne rattache aucun bailleur, c'est ici que le plafond
     // d'administrateurs peut etre verifie avant qu'un compte n'entre dans un bailleur.
-    if (target.role === 'owner' && target.bailleurRole === 'administrator') {
-      await assertAdministratorSlotAvailable(input.ownerId, input.userId)
-    }
-
-    const [updated] = await db
-      .update(user)
-      .set({ ownerId: input.ownerId, updatedAt: new Date() })
-      .where(eq(user.id, input.userId))
-      .returning()
+    const updated = await db.transaction(async (tx) => {
+      if (target.role === 'owner' && target.bailleurRole === 'administrator') {
+        await assertAdministratorSlotAvailable(tx, input.ownerId, input.userId)
+      }
+      const [row] = await tx
+        .update(user)
+        .set({ ownerId: input.ownerId, updatedAt: new Date() })
+        .where(eq(user.id, input.userId))
+        .returning()
+      return row
+    })
 
     return updated
   }),

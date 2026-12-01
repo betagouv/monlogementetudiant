@@ -1896,10 +1896,6 @@ export const bailleurRouter = createTRPCRouter({
           throw new TRPCError({ code: 'CONFLICT', message: 'Un utilisateur existe deja avec cet email' })
         }
 
-        if (input.bailleurRole === 'administrator') {
-          await assertAdministratorSlotAvailable(owner.id)
-        }
-
         const id = crypto.randomUUID()
         const createdPermissions =
           input.bailleurRole === 'administrator' ? [] : sanitizeGestionnairePermissions(input.bailleurPermissions, owner.contactMode)
@@ -1907,6 +1903,9 @@ export const bailleurRouter = createTRPCRouter({
         const eligibleBefore = scopeOpensResidences ? await readEligibleResidences(owner.id, ALL_ACCOMMODATIONS) : []
         let openedCount = 0
         const created = await db.transaction(async (tx) => {
+          if (input.bailleurRole === 'administrator') {
+            await assertAdministratorSlotAvailable(tx, owner.id)
+          }
           const [row] = await tx
             .insert(user)
             .values({
@@ -2010,15 +2009,9 @@ export const bailleurRouter = createTRPCRouter({
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Vous ne pouvez pas retirer votre propre role administrateur' })
         }
 
-        // Promotion seulement : editer le nom d'un administrateur en place ne doit pas buter sur le plafond.
-        if (input.bailleurRole === 'administrator' && target.bailleurRole !== 'administrator') {
-          await assertAdministratorSlotAvailable(owner.id, target.id)
-        }
-
-        // Pendant de la garde de `delete` : une retrogradation ne doit pas laisser le bailleur sans administrateur.
-        if (input.bailleurRole !== undefined && input.bailleurRole !== 'administrator' && target.bailleurRole === 'administrator') {
-          await assertNotLastAdministrator(owner.id, target.id, LAST_ADMINISTRATOR_MESSAGE)
-        }
+        const promotes = input.bailleurRole === 'administrator' && target.bailleurRole !== 'administrator'
+        const demotes =
+          input.bailleurRole !== undefined && input.bailleurRole !== 'administrator' && target.bailleurRole === 'administrator'
 
         const nextRole = (input.bailleurRole ?? target.bailleurRole ?? 'gestionnaire') as BailleurRole
         if (nextRole === 'administrator' && input.applicationScope?.mode === 'restricted') {
@@ -2036,6 +2029,10 @@ export const bailleurRouter = createTRPCRouter({
         let openedCount = 0
 
         const updated = await db.transaction(async (tx) => {
+          // Promotion seulement : editer le nom d'un administrateur en place ne doit pas buter sur le plafond.
+          if (promotes) await assertAdministratorSlotAvailable(tx, owner.id, target.id)
+          // Pendant de la garde de `delete` : une retrogradation ne doit pas laisser le bailleur sans administrateur.
+          if (demotes) await assertNotLastAdministrator(tx, owner.id, target.id, LAST_ADMINISTRATOR_MESSAGE)
           const [row] = await tx.update(user).set(updateData).where(eq(user.id, input.id)).returning()
           if (scopeToWrite) {
             await writeApplicationScope(tx, { userId: target.id, ownerId: owner.id, bailleurRole: nextRole, scope: scopeToWrite })
@@ -2087,11 +2084,12 @@ export const bailleurRouter = createTRPCRouter({
         })
         if (!target) throw new TRPCError({ code: 'NOT_FOUND', message: 'Utilisateur non trouve' })
 
-        if (target.bailleurRole === 'administrator') {
-          await assertNotLastAdministrator(owner.id, target.id, 'Impossible de supprimer le dernier administrateur du bailleur')
-        }
-
-        await db.delete(user).where(eq(user.id, input.id))
+        await db.transaction(async (tx) => {
+          if (target.bailleurRole === 'administrator') {
+            await assertNotLastAdministrator(tx, owner.id, target.id, 'Impossible de supprimer le dernier administrateur du bailleur')
+          }
+          await tx.delete(user).where(eq(user.id, input.id))
+        })
         return { id: input.id }
       }),
   }),
