@@ -24,6 +24,7 @@ export const user = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
+    inactivityWarningSentAt: timestamp('inactivity_warning_sent_at', { withTimezone: true }),
     // Custom fields
     firstname: text().notNull().default(''),
     lastname: text().notNull().default(''),

@@ -73,7 +73,7 @@ const JOB_DEFS: Record<string, TJobDef> = {
   },
   'purge-inactive-accounts': {
     label: 'Purge RGPD comptes inactifs',
-    description: 'Comptes étudiants sans connexion depuis 24 mois supprimés (données en cascade, contact Brevo retiré)',
+    description: 'Préavis par e-mail à 23 mois sans connexion, puis suppression 30 jours après (données en cascade, contact Brevo retiré)',
   },
   'purge-logs': { label: 'Purge des logs', description: 'Tables append-only au-delà de leur rétention, archivées dans S3' },
   'backup-db': {

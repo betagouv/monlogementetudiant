@@ -110,7 +110,12 @@ async function seedStudents(db: Db, ref: DemoReferential, random: Random, clock:
       studyInstitution: profileComplete ? random.pick(institutions) : null,
       createdAt: clock.daysAgo(age + random.next()),
       updatedAt: clock.daysAgo(Math.max(0, age - random.int(0, 20))),
-      lastActiveAt: random.chance(0.05) ? clock.daysAgo(750 + random.int(0, 200)) : clock.daysAgo(Math.max(0, age - random.int(0, 30))),
+      ...(random.chance(0.05)
+        ? {
+            lastActiveAt: clock.daysAgo(710 + random.int(0, 240)),
+            inactivityWarningSentAt: random.chance(0.5) ? clock.daysAgo(random.int(1, 45)) : null,
+          }
+        : { lastActiveAt: clock.daysAgo(Math.max(0, age - random.int(0, 30))), inactivityWarningSentAt: null }),
     })
   }
   await db.insert(user).values(rows)
