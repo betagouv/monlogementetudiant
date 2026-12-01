@@ -183,12 +183,36 @@ describe('import-fac-habitat integration', () => {
 
     await createOwner({ name: 'Fac-Habitat', slug: 'fac-habitat-geo' })
 
-    mockGeocoder({ coordinates: [2.3522, 48.8566] })
-    await command.execute({ file: writeTmpJson([makeResidence({ id: 77, name: 'Résidence Étoile' })]) })
+    // Code postal propre à ce test : les communes d'un code postal sont mises en cache au niveau du module.
+    const residence = { id: 77, name: 'Résidence Étoile', address: '10 Rue de Marseille', postal_code: '69007', city: 'Lyon' }
+    const commune = {
+      nom: 'Lyon',
+      code: '69387',
+      codeDepartement: '69',
+      codesPostaux: ['69007'],
+      population: 1,
+      centre: { coordinates: [4.84, 45.75] },
+    }
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        url.includes('/communes?codePostal=')
+          ? [commune]
+          : {
+              features: [
+                {
+                  geometry: { type: 'Point', coordinates: [2.3522, 48.8566] },
+                  properties: { name: '10 Rue de Marseille', city: 'Lyon', citycode: '69387', postcode: '69007' },
+                },
+              ],
+            },
+    }))
+    await command.execute({ file: writeTmpJson([makeResidence(residence)]) })
 
     // Géocodeur indisponible pendant tout le second passage.
     mockFetch.mockRejectedValue(new Error('geocoder down'))
-    await command.execute({ file: writeTmpJson([makeResidence({ id: 77, name: 'Résidence Étoile', nb_t1: 12 })]) })
+    await command.execute({ file: writeTmpJson([makeResidence({ ...residence, nb_t1: 12 })]) })
 
     const [source] = await db.select().from(externalSources).where(eq(externalSources.sourceId, '77'))
     const addresses = await db

@@ -53,6 +53,7 @@ export type TGeocodeReason =
   | 'current-point-in-postcode'
   | 'cedex-current-in-dept'
   | 'no-candidate'
+  | 'geocoder-unavailable'
   | 'cedex-no-dept-match'
   // Attribué par le backfill, pas par cette fonction : la commune que la BAN
   // désigne ne contient pas le point retenu d'après nos propres contours.
@@ -160,8 +161,10 @@ export async function fetchCommunesForPostalCode(postalCode: string): Promise<TC
   return communes
 }
 
-async function fetchCandidates(query: string): Promise<TBanFeature[]> {
+/** `null` quand la BAN n'a pas répondu : à distinguer d'une adresse qu'elle ne connaît pas. */
+async function fetchCandidates(query: string): Promise<TBanFeature[] | null> {
   const raw = await throttledJson(`${env.GEOCODING_API_URL}?q=${encodeURIComponent(query)}&limit=${CANDIDATE_LIMIT}`)
+  if (raw === null) return null
   const parsed = ZBanResponse.safeParse(raw)
   if (!parsed.success) return []
 
@@ -220,6 +223,7 @@ export async function resolveAddressLocation(input: {
 
   const query = postalCodeIsReal ? `${street} ${postalCode} ${cityName ?? ''}`.trim() : street
   const candidates = await fetchCandidates(query)
+  if (candidates === null) return { action: 'flag', reason: 'geocoder-unavailable' }
 
   if (postalCodeIsReal) {
     // Validation par ordre de force décroissante.
