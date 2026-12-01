@@ -18,7 +18,7 @@ type TTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
  * plafond. À appeler dans la transaction qui fait l'écriture.
  */
 async function lockOwner(tx: TTransaction, ownerId: number): Promise<void> {
-  await tx.select({ id: owners.id }).from(owners).where(eq(owners.id, ownerId)).for('update')
+  await tx.select({ id: owners.id }).from(owners).where(eq(owners.id, ownerId)).for('no key update')
 }
 
 /**
