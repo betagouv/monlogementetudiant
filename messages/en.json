@@ -1777,7 +1777,28 @@
       "description": "Find the aid you are eligible for based on your latest simulation",
       "emptyState": "You have not saved a housing aid simulation yet.",
       "emptyCta": "Simulate my aid",
-      "restartCta": "Restart the aid simulation"
+      "restartCta": "Restart the aid simulation",
+      "simulatedAt": "Simulation carried out on {date}",
+      "recap": {
+        "title": "Your answers",
+        "city": "City",
+        "age": "Age",
+        "ageValue": "{age} years old",
+        "status": "Status",
+        "scholarship": "Grant",
+        "scholarships": {
+          "bourseLycee": "High school grant",
+          "bourseCrous": "Crous grant",
+          "allocationSpeciale": "Annual specific allowance",
+          "none": "No grant"
+        },
+        "monthlyIncome": "Monthly income",
+        "monthlyRent": "Monthly rent (excluding charges)",
+        "rentUnknown": "Housing not found yet",
+        "guarantor": "Guarantor",
+        "changingRegion": "Changing region next year",
+        "internationalStudent": "Non-EU international student"
+      }
     },
     "budget": {
       "title": "My budget",

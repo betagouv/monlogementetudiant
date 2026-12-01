@@ -5,9 +5,9 @@ import { housingAidSimulations } from '~/server/db/schema'
 import { createTRPCRouter, userProcedure } from '../init'
 
 export const housingAidSimulationRouter = createTRPCRouter({
-  get: userProcedure.query(async ({ ctx }): Promise<HelpSimulatorFormData | null> => {
+  get: userProcedure.query(async ({ ctx }): Promise<{ inputs: HelpSimulatorFormData; simulatedAt: Date | null } | null> => {
     const [row] = await db
-      .select({ inputs: housingAidSimulations.inputs })
+      .select({ inputs: housingAidSimulations.inputs, simulatedAt: housingAidSimulations.updatedAt })
       .from(housingAidSimulations)
       .where(eq(housingAidSimulations.userId, ctx.session.user.id))
       .orderBy(desc(housingAidSimulations.updatedAt))
@@ -18,7 +18,7 @@ export const housingAidSimulationRouter = createTRPCRouter({
     const parsed = helpSimulatorSchema.safeParse(row.inputs)
     if (!parsed.success) return null
 
-    return parsed.data
+    return { inputs: parsed.data, simulatedAt: row.simulatedAt }
   }),
 
   // Pas de mise à jour : chaque enregistrement (acte volontaire) ouvre une nouvelle version.
