@@ -67,15 +67,30 @@ async function findCandidates(ownerSlug?: string) {
     .where(and(...conditions))
 }
 
-async function applyAction(residence: Candidate, action: Exclude<AvailabilityResetAction, null>, now: Date) {
+/** Renvoie `false` quand l'action n'a plus lieu d'être (disponibilités mises à jour entre-temps). */
+async function applyAction(residence: Candidate, action: Exclude<AvailabilityResetAction, null>, now: Date): Promise<boolean> {
   if (action === 'warn' || action === 'clear') {
     await db
       .update(accommodations)
       .set({ staleAvailabilityWarnedAt: action === 'warn' ? now : null })
       .where(eq(accommodations.id, residence.id))
-    if (action === 'clear') return
+    if (action === 'clear') return true
   } else {
-    await db.transaction(async (tx) => {
+    const reset = await db.transaction(async (tx) => {
+      // Le plan vient d'une lecture faite au début du passage. Si le gestionnaire a saisi ses
+      // disponibilités depuis (le matin même de l'échéance, typiquement), on ne les efface pas.
+      // Les lignes sont verrouillées : une saisie concurrente attend la fin de cette transaction.
+      const typologies = await tx
+        .select({ availabilityUpdatedAt: accommodationTypologies.availabilityUpdatedAt })
+        .from(accommodationTypologies)
+        .where(eq(accommodationTypologies.accommodationId, residence.id))
+        .for('update')
+      const readAt = residence.lastAvailabilityAt?.getTime() ?? null
+      const updatedSince = typologies.some(
+        (t) => t.availabilityUpdatedAt !== null && (readAt === null || t.availabilityUpdatedAt.getTime() > readAt),
+      )
+      if (updatedSince) return false
+
       await tx
         .update(accommodationTypologies)
         .set({ nbAvailable: null, availabilityUpdatedAt: null, availabilityUpdatedBy: null })
@@ -86,7 +101,9 @@ async function applyAction(residence: Candidate, action: Exclude<AvailabilityRes
       if (!inInactivityScope(residence)) {
         await tx.update(accommodations).set({ staleAvailabilityWarnedAt: null }).where(eq(accommodations.id, residence.id))
       }
+      return true
     })
+    if (!reset) return false
   }
 
   await logActivity({
@@ -97,6 +114,7 @@ async function applyAction(residence: Candidate, action: Exclude<AvailabilityRes
     ownerName: residence.ownerName,
     metadata: { slug: residence.slug, lastAvailabilityAt: residence.lastAvailabilityAt },
   })
+  return true
 }
 
 export async function runStaleAvailabilityReset(options: StaleAvailabilityResetOptions = {}): Promise<StaleAvailabilityResetResult> {
@@ -139,7 +157,7 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
   const resetIds = new Set<number>()
   for (const { residence, action } of plans) {
     try {
-      await applyAction(residence, action, now)
+      if (!(await applyAction(residence, action, now))) continue
       if (action === 'warn') warned.push(residence)
       if (action === 'reset') resetIds.add(residence.id)
     } catch (error) {
