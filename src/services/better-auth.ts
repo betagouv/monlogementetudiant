@@ -1,6 +1,6 @@
 import { apiKey } from '@better-auth/api-key'
 import * as Sentry from '@sentry/nextjs'
-import { betterAuth } from 'better-auth'
+import { type BetterAuthOptions, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { createAuthMiddleware } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
@@ -49,6 +49,14 @@ const sendStudentWelcomeEmailSafely = async (userId: string, email: string) => {
   }
 }
 
+/** Actif en production seulement (défaut de Better Auth) ; exporté pour être testé contre la base. */
+export const AUTH_RATE_LIMIT = {
+  storage: 'database',
+  // Lue à chaque page par `useSession` : la limiter coûterait deux requêtes SQL par appel pour un
+  // endpoint en lecture seule, sans rien protéger.
+  customRules: { '/get-session': false },
+} satisfies BetterAuthOptions['rateLimit']
+
 export const auth = betterAuth({
   secret: env.AUTH_SECRET,
   baseURL: env.BASE_URL,
@@ -91,12 +99,7 @@ export const auth = betterAuth({
   ],
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   // Limites partagées par tous les containers web et conservées entre deux déploiements.
-  rateLimit: {
-    storage: 'database',
-    // Lue à chaque page par `useSession` : la limiter coûterait deux requêtes SQL par appel pour un
-    // endpoint en lecture seule, sans rien protéger.
-    customRules: { '/get-session': false },
-  },
+  rateLimit: AUTH_RATE_LIMIT,
   session: {
     expiresIn: oneDay,
     updateAge: oneDay,
