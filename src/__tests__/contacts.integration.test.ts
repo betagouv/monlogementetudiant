@@ -708,6 +708,51 @@ describe('linkGuestContactRequests', () => {
   })
 })
 
+describe('contacts.create — nouvelle candidature après la fenêtre de rétention', () => {
+  const ageRequest = (id: string, days: number) =>
+    getTestDb()
+      .update(contactRequests)
+      .set({ createdAt: new Date(Date.now() - days * 24 * 3600 * 1000) })
+      .where(eq(contactRequests.id, id))
+
+  it('enregistre la nouvelle candidature d’un étudiant dont la précédente est sortie de la fenêtre', async () => {
+    const first = await authenticatedCallerRequest('res-reapply')
+    await ageRequest(first!.id, 31)
+
+    const second = await authenticatedCaller.contacts.create({ accommodationSlug: 'res-reapply', ...contactInput })
+
+    expect(second).not.toBeNull()
+    expect(second!.id).not.toBe(first!.id)
+    const rows = await getTestDb().select().from(contactRequests).where(eq(contactRequests.userId, 'test-user-id'))
+    expect(rows).toHaveLength(1)
+  })
+
+  it('remplace la demande visiteur non confirmée et renvoie le lien', async () => {
+    const owner = await createOwner({ name: 'Owner Resend', slug: 'owner-resend', contactMode: EOwnerContactMode.CONTACTS })
+    await createAccommodation({ slug: 'res-resend', ownerId: owner!.id }, [typologyDraft('t1', { nbAvailable: 1 })])
+    const first = await caller.contacts.create({ accommodationSlug: 'res-resend', ...contactInput })
+    sendConfirmationEmail.mockClear()
+
+    const second = await caller.contacts.create({ accommodationSlug: 'res-resend', ...contactInput, phone: '0611111111' })
+
+    expect(second!.id).toBe(first!.id)
+    expect(second!.phone).toBe('0611111111')
+    expect(sendConfirmationEmail).toHaveBeenCalledOnce()
+  })
+
+  it('à la liaison, la demande visiteur récente l’emporte sur une demande du compte sortie de la fenêtre', async () => {
+    const old = await authenticatedCallerRequest('res-relink')
+    await ageRequest(old!.id, 31)
+    const guest = await caller.contacts.create({ accommodationSlug: 'res-relink', ...contactInput })
+    await confirmContactRequest(guest!.id)
+
+    expect(await linkGuestContactRequests('test-user-id', contactInput.email)).toBe(1)
+
+    const owned = await getTestDb().select().from(contactRequests).where(eq(contactRequests.userId, 'test-user-id'))
+    expect(owned.map((row) => row.id)).toEqual([guest!.id])
+  })
+})
+
 describe('contacts.create — disponibilités et liste d’attente', () => {
   const FULL_MESSAGE = "Cette résidence est complète et n'accepte pas de liste d'attente"
 

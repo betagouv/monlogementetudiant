@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/nextjs'
 import { TRPCError } from '@trpc/server'
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, gte, isNull, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { APARTMENT_TYPES } from '~/enums/apartment-type'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
@@ -120,28 +120,60 @@ export const contactsRouter = createTRPCRouter({
       // Connecté : seule l'adresse du compte fait foi, celle du formulaire est ignorée.
       const verifiedEmail = userId ? ctx.session!.user.email.trim().toLowerCase() : input.email
 
+      const sameApplicant = userId
+        ? eq(contactRequests.userId, userId)
+        : and(isNull(contactRequests.userId), sql`lower(${contactRequests.email}) = ${verifiedEmail}`)
+
       const request = await db.transaction(async (tx) => {
-        const [inserted] = await tx
+        // Une demande sortie de la fenêtre de rétention n'existe plus pour personne (le gestionnaire
+        // ne la voit plus, le bouton de l'étudiant est réactivé), mais sa ligne anonymisée occupait
+        // encore l'index unique : la nouvelle candidature était ignorée sans un mot. Le fait déjà
+        // consolidé dans `application_fact` garde l'historique.
+        await tx
+          .delete(contactRequests)
+          .where(
+            and(
+              eq(contactRequests.accommodationId, accommodation.id),
+              sameApplicant,
+              lt(contactRequests.createdAt, contactRetentionCutoff()),
+            ),
+          )
+
+        const fields = {
+          firstname: input.firstname,
+          lastname: input.lastname,
+          phone: input.phone || null,
+          birthdate: input.birthdate,
+          scholarshipStatus: input.scholarshipStatus,
+          isWorkStudy: input.isWorkStudy,
+          studyInstitution: input.studyInstitution,
+          studyYear: input.studyYear,
+          apartmentType: input.apartmentType ?? null,
+          ipHash,
+        }
+
+        let [inserted] = await tx
           .insert(contactRequests)
           .values({
+            ...fields,
             userId,
             accommodationId: accommodation.id,
-            firstname: input.firstname,
-            lastname: input.lastname,
             email: verifiedEmail,
-            phone: input.phone || null,
-            birthdate: input.birthdate,
-            scholarshipStatus: input.scholarshipStatus,
-            isWorkStudy: input.isWorkStudy,
-            studyInstitution: input.studyInstitution,
-            studyYear: input.studyYear,
-            apartmentType: input.apartmentType ?? null,
-            ipHash,
             // Étudiant connecté : Better Auth a déjà prouvé l'adresse, pas de double opt-in à demander.
             confirmedAt: userId ? new Date() : null,
           })
           .onConflictDoNothing()
           .returning()
+
+        if (!inserted && !userId) {
+          // Visiteur qui n'a pas encore confirmé sa première demande : elle n'a été transmise à
+          // personne, on la remplace par la nouvelle saisie et on renvoie le lien de confirmation.
+          ;[inserted] = await tx
+            .update(contactRequests)
+            .set({ ...fields, createdAt: new Date(), updatedAt: new Date() })
+            .where(and(eq(contactRequests.accommodationId, accommodation.id), sameApplicant, isNull(contactRequests.confirmedAt)))
+            .returning()
+        }
 
         if (inserted && userId) {
           await tx
