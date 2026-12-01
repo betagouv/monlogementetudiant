@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '~/server/db'
 import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
 import { env } from '~/server/env'
@@ -172,14 +172,20 @@ async function findExistingAccommodation({
     .limit(1)
   if (byRef[0]) return byRef[0]
 
+  // 3. Rattrapage des résidences historiques, jamais liées à une source CROUS : par nom, puis par slug.
+  // Une résidence déjà liée à un autre code CROUS est exclue — sinon une homonyme d'une autre ville
+  // (« Résidence Universitaire … ») l'écrasait, et les deux s'échangeaient la ligne à chaque import.
   const normalizedName = normalizeText(name)
   const byName = await db
     .select({ id: accommodations.id, slug: accommodations.slug, name: accommodations.name })
     .from(accommodations)
-    .where(eq(accommodations.ownerId, ownerId))
+    .leftJoin(externalSources, and(eq(externalSources.accommodationId, accommodations.id), eq(externalSources.source, SOURCE)))
+    .where(and(eq(accommodations.ownerId, ownerId), isNull(externalSources.id)))
 
   const nameMatches = byName.filter((acc) => normalizeText(acc.name) === normalizedName)
   if (nameMatches.length === 1) return { id: nameMatches[0].id, slug: nameMatches[0].slug }
+  // Nom ambigu : le slug ne départagerait pas mieux, mieux vaut créer que fusionner au hasard.
+  if (nameMatches.length > 1) return null
 
   const expectedSlug = generateSlug(name)
   const bySlug = byName.find((acc) => acc.slug === expectedSlug)
