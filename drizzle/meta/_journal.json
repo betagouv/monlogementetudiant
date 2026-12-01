@@ -799,6 +799,13 @@
       "when": 1796119709624,
       "tag": "0113_login_code_failure_ip",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796119738250,
+      "tag": "0114_email_send_event",
+      "breakpoints": true
     }
   ]
 }
