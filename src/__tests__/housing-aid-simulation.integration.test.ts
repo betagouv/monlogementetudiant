@@ -40,7 +40,8 @@ describe('housingAidSimulation.save', () => {
     await authenticatedCaller.housingAidSimulation.save(baseInputs)
 
     const result = await authenticatedCaller.housingAidSimulation.get()
-    expect(result).toMatchObject({ age: 20, city: 'Paris', monthlyRent: 500, hasGuarantor: 'no' })
+    expect(result?.inputs).toMatchObject({ age: 20, city: 'Paris', monthlyRent: 500, hasGuarantor: 'no' })
+    expect(result?.simulatedAt).toBeInstanceOf(Date)
   })
 
   it('chaque enregistrement ouvre une nouvelle version, get renvoie la plus récente', async () => {
@@ -50,8 +51,8 @@ describe('housingAidSimulation.save', () => {
     await authenticatedCaller.housingAidSimulation.save({ ...baseInputs, city: 'Lyon', monthlyRent: 420 })
 
     const result = await authenticatedCaller.housingAidSimulation.get()
-    expect(result?.city).toBe('Lyon')
-    expect(result?.monthlyRent).toBe(420)
+    expect(result?.inputs.city).toBe('Lyon')
+    expect(result?.inputs.monthlyRent).toBe(420)
 
     const versions = await getTestDb().select().from(housingAidSimulations).where(eq(housingAidSimulations.userId, 'test-user-id'))
     expect(versions).toHaveLength(2)
@@ -64,8 +65,8 @@ describe('housingAidSimulation.save', () => {
     await authenticatedCaller.housingAidSimulation.save({ ...baseInputs, monthlyRent: Number.NaN, rentUnknown: true })
 
     const result = await authenticatedCaller.housingAidSimulation.get()
-    expect(result?.monthlyRent).toBeUndefined()
-    expect(result?.rentUnknown).toBe(true)
+    expect(result?.inputs.monthlyRent).toBeUndefined()
+    expect(result?.inputs.rentUnknown).toBe(true)
   })
 
   it('isolates simulations per user', async () => {
@@ -77,7 +78,7 @@ describe('housingAidSimulation.save', () => {
 
     const first = await authenticatedCaller.housingAidSimulation.get()
     const second = await authenticatedCaller2.housingAidSimulation.get()
-    expect(first?.city).toBe('Paris')
-    expect(second?.city).toBe('Bordeaux')
+    expect(first?.inputs.city).toBe('Paris')
+    expect(second?.inputs.city).toBe('Bordeaux')
   })
 })

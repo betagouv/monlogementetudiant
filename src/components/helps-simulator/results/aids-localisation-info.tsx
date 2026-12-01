@@ -9,9 +9,10 @@ import styles from './help-simulator-header-results.module.css'
 
 interface AidsLocalisationInfoProps {
   results: CalculationResult
+  city?: string
 }
 
-export const AidsLocalisationInfo: FC<AidsLocalisationInfoProps> = ({ results }) => {
+export const AidsLocalisationInfo: FC<AidsLocalisationInfoProps> = ({ results, city }) => {
   const t = useTranslations('simulator.results.localisation')
   const tResults = useTranslations('simulator.results')
 
@@ -21,7 +22,7 @@ export const AidsLocalisationInfo: FC<AidsLocalisationInfoProps> = ({ results })
         <div className="fr-flex fr-flex-gap-2v">
           <span className="fr-text--bold fr-text--sm fr-mb-0">{t('label')}</span>
           <span className={clsx('fr-text--sm fr-mb-0', styles.localisationContainer)}>
-            {tResults(`zones.${ZONE_LABEL_KEYS[results.zone]}`)}
+            {city || tResults(`zones.${ZONE_LABEL_KEYS[results.zone]}`)}
           </span>
         </div>
       </div>
