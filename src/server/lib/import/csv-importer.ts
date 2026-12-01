@@ -396,7 +396,8 @@ export async function executeCsvImport(
         acceptWaitingList: toBool(row.accept_waiting_list),
         scholarshipHoldersPriority: toBool(row.scholarship_holders_priority),
         socialHousingRequired: toBool(row.social_housing_required),
-        imagesUrls: imagesUrls.length > 0 ? imagesUrls : null,
+        // Images fournies mais toutes refusées ou injoignables : la galerie existante est gardée.
+        ...(imagesUrls.length === 0 && row.pictures?.trim() ? {} : { imagesUrls: imagesUrls.length > 0 ? imagesUrls : null }),
         externalUrl: toUrl(row.owner_url),
         externalReference: sourceId,
         ownerId,
