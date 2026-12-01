@@ -9,6 +9,7 @@ import { accommodationTypologies } from '../src/server/db/schema/accommodation-t
 import { cities } from '../src/server/db/schema/cities'
 import { externalSources } from '../src/server/db/schema/external-sources'
 import { scholarshipSurveyOwners } from '../src/server/db/schema/scholarship-survey'
+import { redirectEmail } from '../src/utils/redirect-email'
 
 /**
  * Données propres à chaque test (tests parallèles) : chaque compte ou résidence créé ici porte un
@@ -133,6 +134,30 @@ export async function signIn(page: Page, email: string) {
     headers: { origin: process.env.BASE_URL as string },
   })
   expect(response.ok(), `Connexion e2e refusée pour ${email} (${response.status()})`).toBeTruthy()
+}
+
+type TSentEmail = { to: string; templateId: number; params: Record<string, string>; receivedAt: number }
+
+/**
+ * Dernier e-mail reçu par le faux Brevo (`e2e/mail-sink.mjs`) pour ce destinataire, attendu jusqu'à 15 s.
+ * Hors production, l'adresse est réécrite vers `BREVO_REDIRECT_DOMAIN` : on cherche donc cette forme.
+ */
+export async function waitForEmail(to: string, since = 0): Promise<TSentEmail> {
+  const sinkOrigin = new URL(process.env.BREVO_API_URL as string).origin
+  const delivered = redirectEmail(to, process.env.BREVO_REDIRECT_DOMAIN as string)
+  let latest: TSentEmail | undefined
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(`${sinkOrigin}/emails?to=${encodeURIComponent(delivered)}`)
+        const emails = (await response.json()) as TSentEmail[]
+        latest = emails.filter((email) => email.receivedAt >= since).at(-1)
+        return Boolean(latest)
+      },
+      { message: `Aucun e-mail reçu pour ${to}`, timeout: 15_000 },
+    )
+    .toBe(true)
+  return latest!
 }
 
 /** Les boutons qui ouvrent une modale DSFR ne réagissent qu'une fois la page hydratée. */
