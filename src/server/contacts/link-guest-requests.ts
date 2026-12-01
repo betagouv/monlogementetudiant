@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nextjs'
-import { and, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, eq, exists, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { contactRetentionCutoff } from '~/server/candidatures/visibility'
 import { db } from '~/server/db'
 import { contactRequests, favoriteAccommodations } from '~/server/db/schema'
 
@@ -18,6 +19,29 @@ export const linkGuestContactRequests = async (userId: string, email: string): P
   const isGuestWithSameEmail = and(isNull(contactRequests.userId), sql`lower(${contactRequests.email}) = ${normalized}`)
 
   return db.transaction(async (tx) => {
+    // Une demande du compte sortie de la fenêtre de rétention ne doit pas l'emporter sur une demande
+    // visiteur récente et confirmée pour la même résidence : c'est elle qui disparaît.
+    const guest = alias(contactRequests, 'guest')
+    await tx.delete(contactRequests).where(
+      and(
+        eq(contactRequests.userId, userId),
+        lt(contactRequests.createdAt, contactRetentionCutoff()),
+        exists(
+          tx
+            .select({ n: sql`1` })
+            .from(guest)
+            .where(
+              and(
+                isNull(guest.userId),
+                sql`lower(${guest.email}) = ${normalized}`,
+                isNotNull(guest.confirmedAt),
+                eq(guest.accommodationId, contactRequests.accommodationId),
+              ),
+            ),
+        ),
+      ),
+    )
+
     const owned = alias(contactRequests, 'owned')
     await tx.delete(contactRequests).where(
       and(
