@@ -58,10 +58,20 @@ async function isWrongCode(response: Response): Promise<boolean> {
  * glissante, pour que redemander un code ne permette pas d'essayer indéfiniment. Le compteur par IP
  * empêche un tiers de verrouiller un gestionnaire en saisissant de faux codes à sa place.
  */
+/** Une base indisponible ne doit pas bloquer la connexion : Better Auth plafonne déjà les essais par code. */
+async function isCodeLoginLocked(email: string, ipHash: string | null): Promise<boolean> {
+  try {
+    return await isLoginCodeLocked(email, ipHash)
+  } catch (error) {
+    Sentry.captureException(error, { tags: { feature: 'login-code-failures' } })
+    return false
+  }
+}
+
 async function handleEmailOtpSignIn(request: Request): Promise<Response> {
   const email = await readEmail(request)
   const ipHash = hashIp(getClientIp(request))
-  if (email && (await isLoginCodeLocked(email, ipHash))) {
+  if (email && (await isCodeLoginLocked(email, ipHash))) {
     return Response.json(
       { code: 'LOGIN_CODE_LOCKED', message: 'Trop de codes erronés. Veuillez réessayer dans une heure.' },
       { status: 429 },

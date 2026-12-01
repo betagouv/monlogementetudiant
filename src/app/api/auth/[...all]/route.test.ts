@@ -43,6 +43,14 @@ describe('POST /api/auth/sign-in/email-otp', () => {
     expect(betterAuthPost).not.toHaveBeenCalled()
   })
 
+  it('laisse passer la connexion quand le compteur d’échecs est illisible', async () => {
+    isLocked.mockRejectedValue(new Error('connection refused'))
+    betterAuthPost.mockResolvedValue(Response.json({ ok: true }, { status: 200 }))
+    const response = await POST(otpRequest({ email: 'gestion@bailleur.fr', otp: '123456' }))
+    expect(response.status).toBe(200)
+    expect(betterAuthPost).toHaveBeenCalledOnce()
+  })
+
   it('compte un échec, pour cette IP, quand le code est refusé', async () => {
     betterAuthPost.mockResolvedValue(Response.json({ code: 'INVALID_OTP' }, { status: 400 }))
     await POST(otpRequest({ email: 'gestion@bailleur.fr', otp: '000000' }))
