@@ -1,4 +1,5 @@
 import { TRPCError } from '@trpc/server'
+import { formatInTimeZone } from 'date-fns-tz'
 import { and, between, eq, inArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getOwnerForUser } from '~/server/bailleur/get-owner-for-user'
@@ -65,6 +66,8 @@ async function resolveOwnerOrThrow(userId: string, ownerId: number | undefined) 
 
 /** Requêtes simultanées au plus par écran de statistiques : laisse le reste du pool aux autres pages. */
 const STATISTICS_QUERY_CONCURRENCY = 2
+
+const HALF_DAY_MS = DAY_MS / 2
 
 async function withQueryLogging<T>(label: string, fn: () => Promise<T>): Promise<T> {
   try {
@@ -213,10 +216,10 @@ export const ownerStatisticsRouter = createTRPCRouter({
 
   trendByDay: ownerProcedure.input(periodInput).query(async ({ ctx, input }) => {
     const owner = await resolveOwnerOrThrow(ctx.session.user.id, input.ownerId)
-    const { from, to, days } = getDateRange(input.period)
+    const { from, to } = getDateRange(input.period)
     const { cityIds, departmentIds } = await getOwnerTerritories(owner.id)
 
-    const dayKey = sql<string>`to_char(date_trunc('day', created_at), 'YYYY-MM-DD')`
+    const dayKey = sql<string>`to_char(created_at AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')`
 
     const [searchByDay, alertsByDay, favoritesByDay, viewsByDay, consultByDay] = await allLimited(
       [
@@ -245,7 +248,7 @@ export const ownerStatisticsRouter = createTRPCRouter({
             ? Promise.resolve<{ date: string; count: number }[]>([])
             : db
                 .select({
-                  date: sql<string>`to_char(date_trunc('day', created_at), 'YYYY-MM-DD')`.as('date'),
+                  date: sql<string>`to_char(created_at AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')`.as('date'),
                   count: sql<number>`count(*)::int`,
                 })
                 .from(studentAlerts)
@@ -258,17 +261,17 @@ export const ownerStatisticsRouter = createTRPCRouter({
                     between(studentAlerts.createdAt, from, to),
                   ),
                 )
-                .groupBy(sql`to_char(date_trunc('day', created_at), 'YYYY-MM-DD')`),
+                .groupBy(sql`to_char(created_at AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')`),
         () =>
           db
             .select({
-              date: sql<string>`to_char(date_trunc('day', ${favoriteAccommodations.createdAt}), 'YYYY-MM-DD')`.as('date'),
+              date: sql<string>`to_char(${favoriteAccommodations.createdAt} AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')`.as('date'),
               count: sql<number>`count(*)::int`,
             })
             .from(favoriteAccommodations)
             .innerJoin(accommodations, eq(favoriteAccommodations.accommodationId, accommodations.id))
             .where(and(eq(accommodations.ownerId, owner.id), between(favoriteAccommodations.createdAt, from, to)))
-            .groupBy(sql`to_char(date_trunc('day', ${favoriteAccommodations.createdAt}), 'YYYY-MM-DD')`),
+            .groupBy(sql`to_char(${favoriteAccommodations.createdAt} AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')`),
         () =>
           db
             .select({ date: dayKey.as('date'), count: sql<number>`count(*)::int` })
@@ -298,10 +301,11 @@ export const ownerStatisticsRouter = createTRPCRouter({
       { date: string; nbSearches: number; nbAlerts: number; nbFavorites: number; nbViews: number; nbConsultOffer: number }
     >()
 
-    for (let i = 0; i <= days; i += 1) {
-      const d = new Date(from.getTime() + i * DAY_MS)
-      const key = d.toISOString().slice(0, 10)
-      series.set(key, { date: key, nbSearches: 0, nbAlerts: 0, nbFavorites: 0, nbViews: 0, nbConsultOffer: 0 })
+    // Jours civils de Paris, comme le regroupement SQL : en UTC, l'activité entre minuit et 2 h
+    // tombait sur la veille. Pas de 12 h pour ne sauter aucun jour, y compris aux changements d'heure.
+    for (let t = from.getTime(); t <= to.getTime() + HALF_DAY_MS; t += HALF_DAY_MS) {
+      const key = formatInTimeZone(new Date(Math.min(t, to.getTime())), 'Europe/Paris', 'yyyy-MM-dd')
+      if (!series.has(key)) series.set(key, { date: key, nbSearches: 0, nbAlerts: 0, nbFavorites: 0, nbViews: 0, nbConsultOffer: 0 })
     }
 
     const merge = (
