@@ -66,20 +66,26 @@ export type TGeocodeReason =
  * `keep`  : le point déjà en base est plausible, ne rien réécrire.
  * `flag`  : impossible de trancher automatiquement, revue manuelle.
  */
+export type TGeocodeApplyDecision = {
+  action: 'apply'
+  lat: number
+  lng: number
+  address: string
+  city: string
+  postalCode: string
+  inseeCode: string | null
+  confidence: TGeocodeConfidence
+  reason: TGeocodeReason
+}
+
 export type TGeocodeDecision =
-  | {
-      action: 'apply'
-      lat: number
-      lng: number
-      address: string
-      city: string
-      postalCode: string
-      inseeCode: string | null
-      confidence: TGeocodeConfidence
-      reason: TGeocodeReason
-    }
+  | TGeocodeApplyDecision
   | { action: 'keep'; reason: TGeocodeReason }
-  | { action: 'flag'; reason: TGeocodeReason }
+  /**
+   * `fallback` (BAN indisponible) : centre de la commune, à n'utiliser que faute de mieux — pour une
+   * adresse qui n'a encore aucune coordonnée, jamais pour remplacer un point déjà connu.
+   */
+  | { action: 'flag'; reason: TGeocodeReason; fallback?: TGeocodeApplyDecision }
 
 // --- Utilitaires exportés (réutilisés par l'import et le backfill) ------------
 
@@ -178,6 +184,31 @@ async function fetchCandidates(query: string): Promise<TBanFeature[] | null> {
 
 // --- Résolution ---------------------------------------------------------------
 
+function communeCentre(
+  communes: TCommune[],
+  cityName: string | null | undefined,
+  street: string,
+  postalCode: string,
+  reason: TGeocodeReason,
+): TGeocodeApplyDecision | null {
+  const commune =
+    communes.find((c) => cityName && normalizeName(c.nom) === normalizeName(cityName)) ??
+    [...communes].sort((a, b) => (b.population ?? 0) - (a.population ?? 0))[0]
+  if (!commune?.centre) return null
+  const [lng, lat] = commune.centre.coordinates
+  return {
+    action: 'apply',
+    lat,
+    lng,
+    address: street,
+    city: commune.nom,
+    postalCode,
+    inseeCode: commune.code,
+    confidence: 'commune',
+    reason,
+  }
+}
+
 function fromFeature(feature: TBanFeature, postalCode: string, confidence: TGeocodeConfidence, reason: TGeocodeReason): TGeocodeDecision {
   const [lng, lat] = feature.geometry.coordinates
   return {
@@ -223,7 +254,10 @@ export async function resolveAddressLocation(input: {
 
   const query = postalCodeIsReal ? `${street} ${postalCode} ${cityName ?? ''}`.trim() : street
   const candidates = await fetchCandidates(query)
-  if (candidates === null) return { action: 'flag', reason: 'geocoder-unavailable' }
+  if (candidates === null) {
+    const fallback = postalCodeIsReal ? communeCentre(communes, cityName, street, postalCode, 'geocoder-unavailable') : null
+    return { action: 'flag', reason: 'geocoder-unavailable', ...(fallback ? { fallback } : {}) }
+  }
 
   if (postalCodeIsReal) {
     // Validation par ordre de force décroissante.
@@ -249,24 +283,7 @@ export async function resolveAddressLocation(input: {
 
     // Adresse absente de la BAN et point actuel aberrant : le centre de la
     // commune est le mieux qu'on puisse produire sans coordonnées manuelles.
-    const commune =
-      communes.find((c) => cityName && normalizeName(c.nom) === normalizeName(cityName)) ??
-      [...communes].sort((a, b) => (b.population ?? 0) - (a.population ?? 0))[0]
-    if (commune?.centre) {
-      const [lng, lat] = commune.centre.coordinates
-      return {
-        action: 'apply',
-        lat,
-        lng,
-        address: street,
-        city: commune.nom,
-        postalCode,
-        inseeCode: commune.code,
-        confidence: 'commune',
-        reason: 'street-absent-from-ban',
-      }
-    }
-    return { action: 'flag', reason: 'no-candidate' }
+    return communeCentre(communes, cityName, street, postalCode, 'street-absent-from-ban') ?? { action: 'flag', reason: 'no-candidate' }
   }
 
   // Code postal CEDEX : absent de geo.api, mais le département reste lisible.

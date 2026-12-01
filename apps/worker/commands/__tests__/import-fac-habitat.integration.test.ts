@@ -178,6 +178,37 @@ describe('import-fac-habitat integration', () => {
     expect((await loadTypologies(acc[0].id)).t1?.nbTotal).toBe(20)
   })
 
+  it('places a new residence at its commune centre when the BAN is unreachable', async () => {
+    const db = getTestDb()
+
+    await createOwner({ name: 'Fac-Habitat', slug: 'fac-habitat-ban-down' })
+
+    const commune = {
+      nom: 'Lille',
+      code: '59350',
+      codeDepartement: '59',
+      codesPostaux: ['59800'],
+      population: 1,
+      centre: { coordinates: [3.06, 50.63] },
+    }
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.includes('/communes?codePostal=')) return { ok: true, status: 200, json: async () => [commune] }
+      throw new Error('BAN down')
+    })
+    await command.execute({
+      file: writeTmpJson([
+        makeResidence({ id: 88, name: 'Résidence Beffroi', address: '1 rue Faidherbe', postal_code: '59800', city: 'Lille' }),
+      ]),
+    })
+
+    const [source] = await db.select().from(externalSources).where(eq(externalSources.sourceId, '88'))
+    const [address] = await db
+      .select({ lng: sql<number | null>`ST_X(${accommodationAddresses.geom})` })
+      .from(accommodationAddresses)
+      .where(eq(accommodationAddresses.accommodationId, source!.accommodationId))
+    expect(address!.lng).toBeCloseTo(3.06)
+  })
+
   it('keeps the known coordinates when geocoding fails on re-import', async () => {
     const db = getTestDb()
 
