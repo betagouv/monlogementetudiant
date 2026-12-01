@@ -365,22 +365,27 @@ const command: ImportCommand = {
           result.updated++
         } else {
           const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
-          const [created] = await db
-            .insert(accommodations)
-            .values({
-              ...baseFields,
-              slug,
-              createdAt: new Date(),
+          // Tout ou rien : une résidence publiée sans adresse ni source externe serait recréée en doublon
+          // au passage suivant (ou bloquerait ses mises à jour).
+          const created = await db.transaction(async (tx) => {
+            const [row] = await tx
+              .insert(accommodations)
+              .values({
+                ...baseFields,
+                slug,
+                createdAt: new Date(),
+              })
+              .returning({ id: accommodations.id, slug: accommodations.slug })
+            await syncTypologies(tx, row.id, typologyDrafts)
+
+            await tx.insert(accommodationAddresses).values({ accommodationId: row.id, isMain: true, ...addressData })
+
+            await tx.insert(externalSources).values({
+              accommodationId: row.id,
+              source: SOURCE,
+              sourceId,
             })
-            .returning({ id: accommodations.id, slug: accommodations.slug })
-          await syncTypologies(db, created.id, typologyDrafts)
-
-          await db.insert(accommodationAddresses).values({ accommodationId: created.id, isMain: true, ...addressData })
-
-          await db.insert(externalSources).values({
-            accommodationId: created.id,
-            source: SOURCE,
-            sourceId,
+            return row
           })
 
           if (resolvedCity) {

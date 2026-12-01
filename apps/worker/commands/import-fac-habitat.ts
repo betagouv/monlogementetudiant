@@ -431,18 +431,22 @@ const command: ImportCommand = {
           })
         } else {
           const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
-          const [newAccommodation] = await db
-            .insert(accommodations)
-            .values({ ...accommodationData, slug, createdAt: new Date() })
-            .returning({ id: accommodations.id })
-          await syncTypologies(db, newAccommodation.id, typologyDrafts, { availabilityFeed: true })
+          // Tout ou rien : une résidence publiée sans adresse ni source externe serait recréée en doublon
+          // au passage suivant (ou bloquerait ses mises à jour).
+          await db.transaction(async (tx) => {
+            const [row] = await tx
+              .insert(accommodations)
+              .values({ ...accommodationData, slug, createdAt: new Date() })
+              .returning({ id: accommodations.id })
+            await syncTypologies(tx, row.id, typologyDrafts, { availabilityFeed: true })
 
-          await db.insert(accommodationAddresses).values({ accommodationId: newAccommodation.id, isMain: true, ...addressData })
+            await tx.insert(accommodationAddresses).values({ accommodationId: row.id, isMain: true, ...addressData })
 
-          await db.insert(externalSources).values({
-            accommodationId: newAccommodation.id,
-            source: SOURCE,
-            sourceId,
+            await tx.insert(externalSources).values({
+              accommodationId: row.id,
+              source: SOURCE,
+              sourceId,
+            })
           })
           result.created++
           pushResidenceEntry(result.residences!, { name, slug, city: resolvedCity ?? null, action: 'created' })
