@@ -1,4 +1,4 @@
-import { and, count, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, isNull, lt, notExists, notInArray, sql } from 'drizzle-orm'
 import { UNCONFIRMED_CONTACT_RETENTION_DAYS } from '~/enums/contact-status'
 import { contactRetentionCutoff, dossierFacileRetentionCutoff } from '~/server/candidatures/visibility'
 import { db } from '~/server/db'
@@ -113,11 +113,28 @@ export const purgeContactRequests = async ({ dryRun = false } = {}): Promise<Pur
     .returning({ id: contactRequests.id })
 
   // La cascade de `dossier_facile_tenant` emporte documents et candidatures.
+  // La liste a été calculée plus haut : un étudiant a pu candidater entre-temps. La condition est
+  // revérifiée au moment de supprimer, sinon sa nouvelle candidature partirait avec le locataire.
   const purgedTenants =
     staleTenantIds.length > 0
       ? await db
           .delete(dossierFacileTenants)
-          .where(inArray(dossierFacileTenants.id, staleTenantIds))
+          .where(
+            and(
+              inArray(dossierFacileTenants.id, staleTenantIds),
+              notExists(
+                db
+                  .select({ n: sql`1` })
+                  .from(dossierFacileApplications)
+                  .where(
+                    and(
+                      eq(dossierFacileApplications.tenantId, dossierFacileTenants.id),
+                      gte(dossierFacileApplications.createdAt, dossierFacileRetentionCutoff()),
+                    ),
+                  ),
+              ),
+            ),
+          )
           .returning({ id: dossierFacileTenants.id })
       : []
 
