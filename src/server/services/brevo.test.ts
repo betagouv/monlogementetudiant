@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Chargé une fois à la collecte : sinon le premier test paie le chargement à froid de date-fns dans son délai de 5 s.
-import './brevo'
+import { isNotSentError } from './brevo'
 
 const fetchMock = vi.fn()
 vi.stubGlobal('fetch', fetchMock)
@@ -512,5 +512,19 @@ describe('availabilityRecapParams', () => {
         deadline: new Date('2026-11-13T05:30:00Z'),
       }).DEADLINE,
     ).toBe('13 novembre 2026')
+  })
+})
+
+describe('isNotSentError', () => {
+  const fetchFailed = (code: string) => new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) })
+
+  it('reconnaît un échec avant envoi (connexion refusée, DNS)', () => {
+    expect(isNotSentError(fetchFailed('ECONNREFUSED'))).toBe(true)
+    expect(isNotSentError(fetchFailed('ENOTFOUND'))).toBe(true)
+  })
+
+  it("laisse inconnue l'issue d'une coupure en cours d'échange ou d'un délai dépassé", () => {
+    expect(isNotSentError(fetchFailed('ECONNRESET'))).toBe(false)
+    expect(isNotSentError(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))).toBe(false)
   })
 })

@@ -44,6 +44,15 @@ const BREVO_TIMEOUT_MS = 15_000
  */
 export class BrevoRejectedError extends Error {}
 
+/** Échecs survenus avant que la requête n'atteigne Brevo : rien n'est parti, on peut relancer. */
+const NOT_SENT_ERROR_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'])
+
+export const isNotSentError = (error: unknown): boolean => {
+  const cause = error instanceof Error ? error.cause : undefined
+  const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined
+  return typeof code === 'string' && NOT_SENT_ERROR_CODES.has(code)
+}
+
 const reminderTags = (type: EReminderType, reasons: InactivityReason[] = []) => [
   ...new Set([REMINDER_TAGS[type], ...reasons.map((reason) => REASON_TAGS[reason])]),
 ]
@@ -550,17 +559,24 @@ export async function sendStudentAlertEmail(
   const { suggestions, ...rest } = params
   const templateParams = suggestions && suggestions.length > 0 ? { ...rest, suggestions } : rest
 
-  const response = await fetch(env.BREVO_API_URL, {
-    method: 'POST',
-    headers: brevoHeaders,
-    signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
-    body: JSON.stringify({
-      to: [recipient(email)],
-      templateId: env.BREVO_TEMPLATE_STUDENT_ALERT,
-      replyTo: { email: SENDER_EMAIL },
-      params: templateParams,
-    }),
-  })
+  let response: Response
+  try {
+    response = await fetch(env.BREVO_API_URL, {
+      method: 'POST',
+      headers: brevoHeaders,
+      signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
+      body: JSON.stringify({
+        to: [recipient(email)],
+        templateId: env.BREVO_TEMPLATE_STUDENT_ALERT,
+        replyTo: { email: SENDER_EMAIL },
+        params: templateParams,
+      }),
+    })
+  } catch (error) {
+    if (isNotSentError(error))
+      throw new BrevoRejectedError(`Brevo student alert email not sent: ${(error as Error).message}`, { cause: error })
+    throw error
+  }
 
   if (!response.ok) {
     const error = await response.text()
