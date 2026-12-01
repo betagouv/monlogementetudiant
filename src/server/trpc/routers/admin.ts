@@ -1253,8 +1253,8 @@ const ownerUsageRouter = createTRPCRouter({
   activityLog: adminProcedure
     .input(
       z.object({
-        page: z.number().default(1),
-        pageSize: z.number().default(PAGE_SIZE),
+        page: z.number().int().min(1).default(1),
+        pageSize: z.number().int().min(1).max(100).default(PAGE_SIZE),
         action: z.string().optional(),
         ownerId: z.number().optional(),
         from: z.string().optional(),
