@@ -101,6 +101,9 @@ export const auth = betterAuth({
   verification: { storeIdentifier: 'hashed' },
   advanced: {
     cookiePrefix: 'monlogementetudiant',
+    // Avec les proxys déclarés, l'IP cliente est lue de droite à gauche dans X-Forwarded-For jusqu'au
+    // premier maillon non fiable : plus de file commune pour les requêtes à en-tête multiple.
+    ...(env.AUTH_TRUSTED_PROXIES ? { ipAddress: { trustedProxies: env.AUTH_TRUSTED_PROXIES } } : {}),
   },
   emailAndPassword: {
     enabled: true,
