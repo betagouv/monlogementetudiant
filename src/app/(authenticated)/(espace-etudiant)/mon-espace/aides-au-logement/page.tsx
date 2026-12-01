@@ -11,7 +11,7 @@ export const generateMetadata = async () => {
 
 export default async function HousingAidPage() {
   const t = await getTranslations('student.housingAid')
-  const inputs = await getHousingAidSimulation()
+  const simulation = await getHousingAidSimulation()
 
   return (
     <>
@@ -20,7 +20,7 @@ export default async function HousingAidPage() {
         <span className="fr-text--xl fr-text-mention--grey">{t('description')}</span>
       </div>
       <div className={clsx(styles.summaryContainer, 'fr-px-2w fr-px-md-6w fr-py-5w')}>
-        <SavedSimulationResults inputs={inputs} />
+        <SavedSimulationResults simulation={simulation} />
       </div>
     </>
   )
