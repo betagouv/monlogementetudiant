@@ -141,6 +141,22 @@ describe('studentGoals.update', () => {
     expect(Math.abs(row.dueAt.getTime() - (Date.now() + 30 * DAY_MS))).toBeLessThan(60_000)
   })
 
+  it('réarme le rappel quand l’échéance change', async () => {
+    const { id } = await authenticatedCaller.studentGoals.create(validInput)
+    const [list] = await authenticatedCaller.studentGoals.list()
+    const goal = list.goals[0]
+    await getTestDb().update(studentGoals).set({ reminderSentAt: new Date() }).where(eq(studentGoals.id, goal.id))
+
+    await authenticatedCaller.studentGoals.update({
+      listId: id,
+      emailRemindersEnabled: true,
+      goals: [{ id: goal.id, title: goal.title, dueDelay: EStudentGoalDueDelay.ONE_MONTH }],
+    })
+
+    const [row] = await getTestDb().select().from(studentGoals).where(eq(studentGoals.id, goal.id))
+    expect(row.reminderSentAt).toBeNull()
+  })
+
   it('rejette la mise à jour de la liste d’un autre utilisateur', async () => {
     const { id } = await authenticatedCaller.studentGoals.create(validInput)
 
