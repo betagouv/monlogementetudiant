@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { db } from '~/server/db'
 import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
 import { env } from '~/server/env'
@@ -139,14 +139,17 @@ async function loadXlsx(filePath: string): Promise<{ residences: CrousResidence[
   return { residences: rawResidences, typologiesByResidence }
 }
 
-async function findExistingAccommodation({
+export async function findExistingAccommodation({
   sourceId,
   name,
   ownerId,
+  claimedSourceIds,
 }: {
   sourceId: string
   name: string
   ownerId: number
+  /** Codes CROUS présents dans le fichier importé. */
+  claimedSourceIds: ReadonlySet<string>
 }): Promise<{ id: number; slug: string } | null> {
   // 1. Match by external_sources table
   const bySource = await db
@@ -172,15 +175,17 @@ async function findExistingAccommodation({
     .limit(1)
   if (byRef[0]) return byRef[0]
 
-  // 3. Rattrapage des résidences historiques, jamais liées à une source CROUS : par nom, puis par slug.
-  // Une résidence déjà liée à un autre code CROUS est exclue — sinon une homonyme d'une autre ville
-  // (« Résidence Universitaire … ») l'écrasait, et les deux s'échangeaient la ligne à chaque import.
+  // 3. Rattrapage par nom, puis par slug, des résidences jamais liées à une source CROUS ou liées à un
+  // code absent du fichier (code changé). Une résidence liée à un autre code encore présent dans le
+  // fichier est exclue — sinon une homonyme d'une autre ville (« Résidence Universitaire … »)
+  // l'écrasait, et les deux s'échangeaient la ligne à chaque import.
   const normalizedName = normalizeText(name)
-  const byName = await db
-    .select({ id: accommodations.id, slug: accommodations.slug, name: accommodations.name })
+  const candidates = await db
+    .select({ id: accommodations.id, slug: accommodations.slug, name: accommodations.name, linkedSourceId: externalSources.sourceId })
     .from(accommodations)
     .leftJoin(externalSources, and(eq(externalSources.accommodationId, accommodations.id), eq(externalSources.source, SOURCE)))
-    .where(and(eq(accommodations.ownerId, ownerId), isNull(externalSources.id)))
+    .where(eq(accommodations.ownerId, ownerId))
+  const byName = candidates.filter((acc) => acc.linkedSourceId === null || !claimedSourceIds.has(acc.linkedSourceId))
 
   const nameMatches = byName.filter((acc) => normalizeText(acc.name) === normalizedName)
   if (nameMatches.length === 1) return { id: nameMatches[0].id, slug: nameMatches[0].slug }
@@ -238,6 +243,7 @@ const command: ImportCommand = {
 
     const { residences, typologiesByResidence } = await loadXlsx(options.file)
     const duplicatedUairnes = getDuplicatedUairnes(residences)
+    const claimedSourceIds = new Set(residences.map((residence) => buildMatchSourceId(residence, duplicatedUairnes)))
     const items = options.limit ? residences.slice(0, options.limit) : residences
     console.log(`  ${items.length} résidences chargées (${typologiesByResidence.size} résidences avec typologies)`)
 
@@ -301,7 +307,7 @@ const command: ImportCommand = {
 
         // Check if residence already exists. Dry-run still resolves the match so the
         // preview reports whether the command would create or update.
-        const existing = await findExistingAccommodation({ sourceId, name, ownerId })
+        const existing = await findExistingAccommodation({ sourceId, name, ownerId, claimedSourceIds })
 
         if (options.dryRun) {
           if (existing) {
