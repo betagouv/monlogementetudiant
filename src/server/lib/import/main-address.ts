@@ -4,7 +4,8 @@ import type { DbOrTx } from '~/server/lib/typologies'
 
 export type TMainAddressData = {
   address?: string | null
-  postalCode: string
+  /** Facultatif pour une mise à jour (le code connu est gardé), obligatoire pour créer l'adresse. */
+  postalCode?: string
   cityId?: number | null
   /** Absent quand le géocodage n'a rien donné de sûr. */
   geom?: SQL
@@ -28,7 +29,9 @@ export async function upsertMainAddress(tx: DbOrTx, accommodationId: number, dat
     .limit(1)
 
   if (!existing) {
-    await tx.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...data })
+    const { postalCode } = data
+    if (!postalCode) throw new Error(`Adresse principale sans code postal pour la résidence ${accommodationId}`)
+    await tx.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...data, postalCode })
     return
   }
 

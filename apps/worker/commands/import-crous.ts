@@ -348,7 +348,8 @@ const command: ImportCommand = {
               name: accommodations.name,
             })
             await syncTypologies(tx, existing.id, typologyDrafts)
-            await upsertMainAddress(tx, existing.id, addressData)
+            // Le code postal fictif ne sert qu'à créer : il n'écrase jamais un code connu.
+            await upsertMainAddress(tx, existing.id, resolvedPostalCode ? addressData : { ...addressData, postalCode: undefined })
             return row
           })
 
