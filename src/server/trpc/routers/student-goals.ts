@@ -103,7 +103,9 @@ export const studentGoalsRouter = createTRPCRouter({
             .set({
               title: goal.title,
               position,
-              ...(dueDelayChanged ? { dueDelay: goal.dueDelay, dueAt: dueAtFromDelay(goal.dueDelay) } : {}),
+              // Nouvelle échéance, nouveau rappel : sinon celui déjà envoyé pour l'ancienne date empêchait
+              // tout rappel pour la nouvelle.
+              ...(dueDelayChanged ? { dueDelay: goal.dueDelay, dueAt: dueAtFromDelay(goal.dueDelay), reminderSentAt: null } : {}),
             })
             .where(eq(studentGoals.id, existing.id))
         } else {
