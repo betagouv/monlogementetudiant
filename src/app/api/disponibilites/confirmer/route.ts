@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { verifyAvailabilityConfirmToken } from '~/server/bailleur/availability-confirm-token'
-import { AVAILABILITY_CONFIRM_COOKIE } from '~/server/bailleur/availability-email-confirmation'
+import { AVAILABILITY_CONFIRM_COOKIE, AVAILABILITY_RESEND_COOKIE } from '~/server/bailleur/availability-email-confirmation'
 import { env } from '~/server/env'
 import { DAY_MS } from '~/utils/time'
 
@@ -15,19 +15,24 @@ export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get('jeton') ?? ''
   const verified = verifyAvailabilityConfirmToken(token)
 
-  if (!verified.ok) {
-    const response = NextResponse.redirect(`${env.BASE_URL}${PAGE_PATH}?lien=${verified.reason === 'expired' ? 'expire' : 'invalide'}`)
-    response.cookies.delete({ name: AVAILABILITY_CONFIRM_COOKIE, path: PAGE_PATH })
-    return response
-  }
-
-  const response = NextResponse.redirect(`${env.BASE_URL}${PAGE_PATH}`)
-  response.cookies.set(AVAILABILITY_CONFIRM_COOKIE, token, {
+  const cookieOptions = {
     httpOnly: true,
     secure: env.BASE_URL.startsWith('https://'),
     sameSite: 'lax',
     path: PAGE_PATH,
     maxAge: DAY_MS / 1000,
-  })
+  } as const
+
+  if (!verified.ok) {
+    const response = NextResponse.redirect(`${env.BASE_URL}${PAGE_PATH}?lien=${verified.reason === 'expired' ? 'expire' : 'invalide'}`)
+    response.cookies.delete({ name: AVAILABILITY_CONFIRM_COOKIE, path: PAGE_PATH })
+    // La page proposera de recevoir un lien neuf, à l'adresse du compte désigné par ce jeton.
+    if (token) response.cookies.set(AVAILABILITY_RESEND_COOKIE, token, cookieOptions)
+    return response
+  }
+
+  const response = NextResponse.redirect(`${env.BASE_URL}${PAGE_PATH}`)
+  response.cookies.set(AVAILABILITY_CONFIRM_COOKIE, token, cookieOptions)
+  response.cookies.delete({ name: AVAILABILITY_RESEND_COOKIE, path: PAGE_PATH })
   return response
 }

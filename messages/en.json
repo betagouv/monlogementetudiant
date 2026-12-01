@@ -2716,7 +2716,10 @@
       "invalidTitle": "This link is no longer valid",
       "loginDescription": "Log in to your manager area to confirm or update your availability.",
       "login": "Log in to confirm",
-      "error": "Confirmation failed, please try again."
+      "error": "Confirmation failed, please try again.",
+      "resend": "Get a new link",
+      "resendSent": "If this link was meant for you, a new link has just been sent to your manager account’s email address.",
+      "resendError": "The new link could not be sent, please try again."
     }
   },
   "map": {
@@ -2820,5 +2823,16 @@
       }
     },
     "reportError": "Noticed an error in a residence’s availability? Use the “Report an error” button on its page."
+  },
+  "contactConfirmationLink": {
+    "pageTitle": "Confirm my contact request",
+    "invalidTitle": "This confirmation link is no longer valid",
+    "invalidDescription": "Your request has not been sent to the manager yet. Get a new link by email to confirm it.",
+    "resend": "Get a new confirmation link",
+    "sent": "A new confirmation link has just been sent to the email address given in your request.",
+    "confirmed": "Your request is already confirmed: it has been sent to the manager.",
+    "gone": "This request no longer exists. You can make a new one from the residence page.",
+    "error": "The new link could not be sent, please try again.",
+    "search": "Find housing"
   }
 }

@@ -65,3 +65,18 @@ export const verifyAvailabilityConfirmToken = (token: string, now = new Date()):
   const { userId, ownerId, onlyWarned, iat } = parsed.data
   return { ok: true, grant: { userId, ownerId, onlyWarned, issuedAt: new Date(iat) } }
 }
+
+/**
+ * Destinataire désigné par un jeton, **sans en vérifier la signature ni l'expiration**. Ne sert qu'à
+ * renvoyer un lien neuf à l'adresse enregistrée de ce compte : rien n'est confirmé sur sa foi.
+ */
+export const readAvailabilityConfirmTokenRecipient = (token: string): { userId: string; ownerId: number } | null => {
+  const [payload] = token.split('.')
+  if (!payload) return null
+  try {
+    const parsed = ZPayload.safeParse(JSON.parse(Buffer.from(payload, 'base64url').toString()))
+    return parsed.success ? { userId: parsed.data.userId, ownerId: parsed.data.ownerId } : null
+  } catch {
+    return null
+  }
+}

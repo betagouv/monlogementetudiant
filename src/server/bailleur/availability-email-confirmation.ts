@@ -8,6 +8,8 @@ import { confirmAvailability, listAvailabilityToConfirm } from './availability-c
 import { hasPermission } from './permissions'
 
 export const AVAILABILITY_CONFIRM_COOKIE = 'mle_dispo_confirm'
+/** Jeton d'un lien refusé (expiré ou invalide), gardé pour proposer d'en recevoir un neuf. */
+export const AVAILABILITY_RESEND_COOKIE = 'mle_dispo_relance'
 
 export type TEmailConfirmationFailure = 'invalid' | 'expired'
 

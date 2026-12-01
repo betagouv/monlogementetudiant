@@ -5,13 +5,14 @@ import Button from '@codegouvfr/react-dsfr/Button'
 import ButtonsGroup from '@codegouvfr/react-dsfr/ButtonsGroup'
 import { useTranslations } from 'next-intl'
 import { useActionState } from 'react'
-import { confirmAvailabilityFromEmail } from '~/app/(public)/disponibilites/confirmer/actions'
+import { confirmAvailabilityFromEmail, resendAvailabilityLink } from '~/app/(public)/disponibilites/confirmer/actions'
 
 const RESIDENCES_HREF = '/bailleur/residences'
 const LOGIN_HREF = `/gestionnaire/se-connecter?callbackUrl=${encodeURIComponent(RESIDENCES_HREF)}`
 
 export const EmailConfirmLinkFailure = ({ reason }: { reason: 'invalid' | 'expired' }) => {
   const t = useTranslations('bailleur.emailConfirmAvailability')
+  const [resendState, resendAction, isResending] = useActionState(resendAvailabilityLink, null)
   return (
     <>
       <Alert
@@ -19,9 +20,23 @@ export const EmailConfirmLinkFailure = ({ reason }: { reason: 'invalid' | 'expir
         title={t(reason === 'expired' ? 'expiredTitle' : 'invalidTitle')}
         description={t('loginDescription')}
       />
-      <Button className="fr-mt-4w" linkProps={{ href: LOGIN_HREF }}>
-        {t('login')}
-      </Button>
+      {resendState?.status === 'sent' && <Alert className="fr-mt-2w" severity="success" small description={t('resendSent')} />}
+      {resendState?.status === 'error' && <Alert className="fr-mt-2w" severity="error" small description={t('resendError')} />}
+      <form action={resendAction}>
+        <ButtonsGroup
+          className="fr-mt-4w"
+          inlineLayoutWhen="md and up"
+          buttons={[
+            { children: t('login'), linkProps: { href: LOGIN_HREF } },
+            {
+              children: t('resend'),
+              priority: 'secondary',
+              type: 'submit',
+              disabled: isResending || resendState?.status === 'sent',
+            },
+          ]}
+        />
+      </form>
     </>
   )
 }

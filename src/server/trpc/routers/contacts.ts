@@ -9,9 +9,9 @@ import { acceptsContactRequests, isOpenToApplications } from '~/server/bailleur/
 import { contactRetentionCutoff } from '~/server/candidatures/visibility'
 import { createClaimToken } from '~/server/contacts/claim-token'
 import { assertContactRequestRateLimit, hashIp } from '~/server/contacts/rate-limit'
+import { buildContactConfirmationUrl } from '~/server/contacts/resend-confirmation'
 import { db } from '~/server/db'
 import { accommodations, contactRequests, owners, user } from '~/server/db/schema'
-import { env } from '~/server/env'
 import { ensureFavorite } from '~/server/favorites/ensure-favorite'
 import { sendContactRequestConfirmationEmail } from '~/server/services/brevo'
 import { tryConsumeEmailSend } from '~/server/services/email-send-limit'
@@ -19,8 +19,6 @@ import { isOverMaxApplicantAge, MAX_APPLICANT_AGE } from '~/utils/applicant-age'
 import { baseProcedure, createTRPCRouter, userProcedure } from '../init'
 
 /** Lien de double opt-in envoyé au visiteur. */
-const buildConfirmationUrl = (contactRequestId: string) =>
-  `${env.BASE_URL}/api/contacts/confirmer?token=${encodeURIComponent(createClaimToken(contactRequestId, 'confirm'))}`
 
 /** Résout une résidence **publiée** par son slug (le slug reste l'identifiant public des URLs). */
 const findAccommodationBySlug = async (slug: string) => {
@@ -209,7 +207,7 @@ export const contactsRouter = createTRPCRouter({
 
       try {
         await sendContactRequestConfirmationEmail(request.email!, {
-          url: buildConfirmationUrl(request.id),
+          url: buildContactConfirmationUrl(request.id),
           accommodationName: accommodation.name,
         })
       } catch (error) {
