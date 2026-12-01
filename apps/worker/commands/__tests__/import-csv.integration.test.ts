@@ -569,6 +569,27 @@ describe('import-csv integration', () => {
     expect(accs[0].imagesUrls).toHaveLength(2)
   })
 
+  it('keeps the existing gallery when every picture of the re-import is refused', async () => {
+    const db = getTestDb()
+
+    mockFetch.mockResolvedValueOnce(jpegResponse())
+    await command.execute({
+      file: writeTmpCsv([makeRow({ pictures: 'https://flatbay.fr/images/photo.jpg' })]),
+      source: 'test-keep-gallery',
+    })
+    const [before] = await db.select().from(accommodations)
+    expect(before.imagesUrls).toHaveLength(1)
+
+    mockFetch.mockResolvedValueOnce(new Response('<html>not an image</html>', { status: 200 }))
+    await command.execute({
+      file: writeTmpCsv([makeRow({ pictures: 'https://flatbay.fr/images/broken.jpg' })]),
+      source: 'test-keep-gallery',
+    })
+
+    const [after] = await db.select().from(accommodations)
+    expect(after.imagesUrls).toEqual(before.imagesUrls)
+  })
+
   it('re-uploads staging S3 images when running in prod', async () => {
     const db = getTestDb()
 
