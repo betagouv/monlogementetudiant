@@ -412,13 +412,16 @@ type TResidenceAddressInput = { address: string; city: string; postalCode: strin
 const sameAddressText = (a: { address: string | null; postalCode: string }, b: TResidenceAddressInput) =>
   (a.address ?? '').trim().toLowerCase() === b.address.trim().toLowerCase() && a.postalCode.trim() === b.postalCode.trim()
 
+/** Un code postal couvre souvent plusieurs communes (91400 : Orsay, Saclay…) : la commune compte aussi. */
+const sameCity = (current: number | null, next: number | null) => current === null || next === null || current === next
+
 /**
  * Prépare les adresses d'une résidence avant de les réécrire. Le formulaire renvoie toujours toutes
  * les adresses, même quand seul un autre champ change : les regéocoder à chaque enregistrement
  * exposait la position à chaque indisponibilité du géocodeur (résidence sortie de la carte, de la
- * recherche et des alertes). Une adresse inchangée garde donc ses coordonnées sans appel réseau ;
- * une adresse modifiée dont le géocodage échoue garde celles de l'adresse qu'elle remplace si elle
- * reste dans le même code postal.
+ * recherche et des alertes). Une adresse inchangée (rue, code postal et commune) garde donc ses
+ * coordonnées sans appel au géocodeur ; une adresse modifiée dont le géocodage échoue garde celles
+ * de l'adresse qu'elle remplace si elle reste dans la même commune et le même code postal.
  */
 async function resolveResidenceAddresses(
   accommodationId: number,
@@ -439,28 +442,26 @@ async function resolveResidenceAddresses(
 
   return Promise.all(
     inputAddresses.map(async (addr, i) => {
+      const cityId = await resolveCityId(addr.postalCode, addr.city)
       const values: typeof accommodationAddresses.$inferInsert = {
         accommodationId,
         isMain: i === 0,
         address: addr.address,
         postalCode: addr.postalCode,
+        cityId,
       }
-      const unchanged = existing.find((row) => sameAddressText(row, addr))
+      const unchanged = existing.find((row) => row.geomEwkt && sameAddressText(row, addr) && sameCity(row.cityId, cityId))
       if (unchanged?.geomEwkt) {
-        values.cityId = unchanged.cityId ?? (await resolveCityId(addr.postalCode, addr.city))
+        values.cityId = cityId ?? unchanged.cityId
         ;(values as Record<string, unknown>).geom = geomFrom(unchanged.geomEwkt)
         return values
       }
 
-      const [coords, cityId] = await Promise.all([
-        geocodeAddress(addr.address, addr.city, addr.postalCode),
-        resolveCityId(addr.postalCode, addr.city),
-      ])
-      values.cityId = cityId
+      const coords = await geocodeAddress(addr.address, addr.city, addr.postalCode)
       const replaced = existing[i]
       if (coords) {
         ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
-      } else if (replaced?.geomEwkt && replaced.postalCode.trim() === addr.postalCode.trim()) {
+      } else if (replaced?.geomEwkt && replaced.postalCode.trim() === addr.postalCode.trim() && sameCity(replaced.cityId, cityId)) {
         ;(values as Record<string, unknown>).geom = geomFrom(replaced.geomEwkt)
       }
       return values
