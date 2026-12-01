@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { TypologyType } from '~/schemas/accommodations/typology'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
+import { accommodations, externalSources } from '~/server/db/schema'
 import { ensureCity, geocodeAddressVerified } from '~/server/lib/import/geocoder'
 import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/import/resolve-owner'
@@ -226,7 +226,9 @@ const command: ImportCommand = {
           address: resolvedAddress,
           postalCode: resolvedPostalCode,
           cityId: resolvedCityId,
-          ...(lat && lng ? { geom: sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)` } : {}),
+          ...(lat && lng
+            ? { geom: sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)`, geomIsApproximate: !(apiLat && apiLng) && geo?.approximate }
+            : {}),
         }
 
         const accommodationData = {
@@ -274,7 +276,7 @@ const command: ImportCommand = {
               .returning({ id: accommodations.id })
             await syncTypologies(tx, row.id, typologyDrafts, { availabilityFeed: true })
 
-            await tx.insert(accommodationAddresses).values({ accommodationId: row.id, isMain: true, ...addressData })
+            await upsertMainAddress(tx, row.id, addressData)
 
             await tx.insert(externalSources).values({
               accommodationId: row.id,

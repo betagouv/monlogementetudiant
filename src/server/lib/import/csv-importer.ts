@@ -5,7 +5,7 @@ import { TYPOLOGIES } from '~/schemas/accommodations/typology'
 import { ZUpdateResidence } from '~/schemas/accommodations/update-residence'
 import type { TImportJobResidence, TImportJobSummary } from '~/schemas/import-jobs'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
+import { accommodations, externalSources } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import { fetchRemoteImage } from '~/server/lib/import/fetch-remote-image'
@@ -309,6 +309,7 @@ export async function executeCsvImport(
       const lat = Number.parseFloat(row.latitude ?? '')
       const lng = Number.parseFloat(row.longitude ?? '')
       let geom: ReturnType<typeof sql> | null = null
+      let geomIsApproximate = false
       let resolvedAddress = row.address?.trim() ?? ''
       let resolvedCity = row.city?.trim() ?? ''
       let resolvedPostalCode = row.postal_code?.trim() ?? ''
@@ -331,6 +332,7 @@ export async function executeCsvImport(
         const geo = await geocodeImportRow(row.address ?? '', row.postal_code ?? '', row.city ?? '')
         if (geo) {
           geom = sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)`
+          geomIsApproximate = geo.approximate ?? false
           resolvedAddress = geo.address || resolvedAddress
           resolvedCity = geo.city || resolvedCity
           resolvedPostalCode = geo.postalCode || resolvedPostalCode
@@ -350,7 +352,7 @@ export async function executeCsvImport(
         address: resolvedAddress,
         postalCode: resolvedPostalCode,
         cityId: resolvedCityId,
-        ...(geom ? { geom } : {}),
+        ...(geom ? { geom, geomIsApproximate } : {}),
       }
 
       const typologyDrafts = TYPOLOGIES.map(({ type }) =>
@@ -440,7 +442,7 @@ export async function executeCsvImport(
             .update(accommodations)
             .set({ nbTotalApartments: accommodationData.nbTotalApartments })
             .where(eq(accommodations.id, row.id))
-          await tx.insert(accommodationAddresses).values({ accommodationId: row.id, isMain: true, ...addressData })
+          await upsertMainAddress(tx, row.id, addressData)
           await tx.insert(externalSources).values({ accommodationId: row.id, source, sourceId })
         })
         result.created++

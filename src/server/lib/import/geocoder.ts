@@ -11,6 +11,8 @@ interface GeocodeResult {
   city: string
   address: string
   postalCode: string
+  /** Centre de la commune faute de BAN : ne doit pas remplacer un point déjà connu. */
+  approximate?: boolean
 }
 
 export interface GeoApiCity {
@@ -96,13 +98,15 @@ export async function geocodeAddress(fullAddress: string): Promise<GeocodeResult
  */
 export async function geocodeAddressVerified(address: string, postalCode: string, cityName?: string | null): Promise<GeocodeResult | null> {
   const decision = await resolveAddressLocation({ address, postalCode, cityName })
-  if (decision.action !== 'apply') return null
+  const applied = decision.action === 'apply' ? decision : decision.action === 'flag' ? decision.fallback : undefined
+  if (!applied) return null
   return {
-    lat: decision.lat,
-    lng: decision.lng,
-    city: decision.city,
-    address: decision.address,
-    postalCode: decision.postalCode,
+    lat: applied.lat,
+    lng: applied.lng,
+    city: applied.city,
+    address: applied.address,
+    postalCode: applied.postalCode,
+    ...(decision.action === 'flag' ? { approximate: true } : {}),
   }
 }
 

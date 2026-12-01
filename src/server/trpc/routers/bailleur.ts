@@ -459,10 +459,15 @@ async function resolveResidenceAddresses(
 
       const coords = await geocodeAddress(addr.address, addr.city, addr.postalCode)
       const replaced = existing[i]
-      if (coords) {
+      const keepsReplacedPoint =
+        replaced?.geomEwkt && replaced.postalCode.trim() === addr.postalCode.trim() && sameCity(replaced.cityId, cityId)
+      if (coords && !coords.approximate) {
         ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
-      } else if (replaced?.geomEwkt && replaced.postalCode.trim() === addr.postalCode.trim() && sameCity(replaced.cityId, cityId)) {
+      } else if (keepsReplacedPoint && replaced?.geomEwkt) {
         ;(values as Record<string, unknown>).geom = geomFrom(replaced.geomEwkt)
+      } else if (coords) {
+        // BAN indisponible et rien à conserver : le centre de la commune plutôt qu'une résidence invisible.
+        ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
       }
       return values
     }),

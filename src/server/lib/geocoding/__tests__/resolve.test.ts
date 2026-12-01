@@ -96,7 +96,7 @@ describe('resolveAddressLocation', () => {
     expect(decision.inseeCode).toBe('02691')
   })
 
-  it('ne se rabat pas sur le centre de la commune quand la BAN ne répond pas', async () => {
+  it('ne remplace pas le point par le centre de la commune quand la BAN ne répond pas', async () => {
     mockFetch
       .mockResolvedValueOnce({
         ok: true,
@@ -109,7 +109,9 @@ describe('resolveAddressLocation', () => {
 
     const decision = await resolveAddressLocation({ address: '1 rue Nationale', postalCode: '59000', cityName: 'Lille' })
 
-    expect(decision).toEqual({ action: 'flag', reason: 'geocoder-unavailable' })
+    expect(decision).toMatchObject({ action: 'flag', reason: 'geocoder-unavailable' })
+    // Centre de la commune proposé en secours, pour une adresse qui n'a encore aucune coordonnée.
+    expect(decision.action === 'flag' && decision.fallback).toMatchObject({ lat: 50.6311, lng: 3.0469, confidence: 'commune' })
   })
 
   it('retient le candidat dont le code commune appartient au code postal', async () => {

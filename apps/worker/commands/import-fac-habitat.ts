@@ -5,7 +5,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import SftpClient from 'ssh2-sftp-client'
 import { z } from 'zod'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
+import { accommodations, externalSources } from '~/server/db/schema'
 import { accommodationTypologies } from '~/server/db/schema/accommodation-typologies'
 import { env } from '~/server/env'
 import { ensureCity, geocodeAddressVerified } from '~/server/lib/import/geocoder'
@@ -374,7 +374,7 @@ const command: ImportCommand = {
           address: geo?.address ?? item.address,
           postalCode: resolvedPostalCode,
           cityId: resolvedCityId,
-          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)` } : {}),
+          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)`, geomIsApproximate: geo.approximate } : {}),
         }
 
         const accommodationData = {
@@ -440,7 +440,7 @@ const command: ImportCommand = {
               .returning({ id: accommodations.id })
             await syncTypologies(tx, row.id, typologyDrafts, { availabilityFeed: true })
 
-            await tx.insert(accommodationAddresses).values({ accommodationId: row.id, isMain: true, ...addressData })
+            await upsertMainAddress(tx, row.id, addressData)
 
             await tx.insert(externalSources).values({
               accommodationId: row.id,

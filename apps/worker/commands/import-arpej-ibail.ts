@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { EResidenceType } from '~/enums/residence-type'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources, importBlocklist } from '~/server/db/schema'
+import { accommodations, externalSources, importBlocklist } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import { ensureCity, geocodeAddressVerified } from '~/server/lib/import/geocoder'
@@ -197,7 +197,7 @@ const command: ImportCommand = {
           address: geo?.address ?? residence.address.trim(),
           postalCode: resolvedPostalCode,
           cityId: resolvedCityId,
-          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)` } : {}),
+          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)`, geomIsApproximate: geo.approximate } : {}),
         }
 
         // ARPEJ/iBail exposes a single (T1) typology per residence.
@@ -274,7 +274,7 @@ const command: ImportCommand = {
               .returning({ id: accommodations.id })
             await syncTypologies(tx, row.id, [typologyDraft('t1', t1Fields)], { availabilityFeed: true })
 
-            await tx.insert(accommodationAddresses).values({ accommodationId: row.id, isMain: true, ...addressData })
+            await upsertMainAddress(tx, row.id, addressData)
 
             await tx.insert(externalSources).values({
               accommodationId: row.id,
