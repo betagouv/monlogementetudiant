@@ -75,6 +75,18 @@ export async function seedActivity(ref: DemoReferential, random: Random, clock: 
 
 // ── Étudiants ─────────────────────────────────────────────────────────────────
 
+function dormantFields(random: Random, clock: Clock, age: number) {
+  if (!random.chance(0.12)) {
+    return { lastActiveAt: clock.daysAgo(Math.max(0, age - random.int(0, 30))), inactivityWarningStage: 0, inactivityWarningSentAt: null }
+  }
+  const inactivityWarningStage = random.pick([0, 1, 2, 3])
+  return {
+    lastActiveAt: clock.daysAgo(550 + random.int(0, 220)),
+    inactivityWarningStage,
+    inactivityWarningSentAt: inactivityWarningStage > 0 ? clock.daysAgo(random.int(1, 40)) : null,
+  }
+}
+
 async function seedStudents(db: Db, ref: DemoReferential, random: Random, clock: Clock): Promise<Student[]> {
   const institutions = [
     'Université Démo de Lyon',
@@ -110,12 +122,7 @@ async function seedStudents(db: Db, ref: DemoReferential, random: Random, clock:
       studyInstitution: profileComplete ? random.pick(institutions) : null,
       createdAt: clock.daysAgo(age + random.next()),
       updatedAt: clock.daysAgo(Math.max(0, age - random.int(0, 20))),
-      ...(random.chance(0.05)
-        ? {
-            lastActiveAt: clock.daysAgo(710 + random.int(0, 240)),
-            inactivityWarningSentAt: random.chance(0.5) ? clock.daysAgo(random.int(1, 45)) : null,
-          }
-        : { lastActiveAt: clock.daysAgo(Math.max(0, age - random.int(0, 30))), inactivityWarningSentAt: null }),
+      ...dormantFields(random, clock, age),
     })
   }
   await db.insert(user).values(rows)

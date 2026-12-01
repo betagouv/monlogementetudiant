@@ -1,11 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { closeDb, db } from '~/server/db'
 import { importJobs } from '~/server/db/schema'
-import {
-  INACTIVE_ACCOUNT_RETENTION_MONTHS,
-  INACTIVE_ACCOUNT_WARNING_DAYS,
-  purgeInactiveAccounts as runPurge,
-} from '~/server/users/purge-inactive'
+import { INACTIVE_ACCOUNT_RETENTION_MONTHS, purgeInactiveAccounts as runPurge } from '~/server/users/purge-inactive'
 
 interface PurgeInactiveAccountsOptions {
   dryRun?: boolean
@@ -33,7 +29,7 @@ export async function purgeInactiveAccounts(options: PurgeInactiveAccountsOption
     const { warned, purged } = await runPurge({ dryRun: options.dryRun })
     const prefix = options.dryRun ? '  [dry-run]' : ' '
 
-    console.log(`${prefix} ${warned} compte(s) étudiant(s) prévenu(s) d'une suppression dans ${INACTIVE_ACCOUNT_WARNING_DAYS} jours`)
+    console.log(`${prefix} ${warned} rappel(s) de suppression envoyé(s) (6 mois, 3 mois ou 15 jours avant)`)
     console.log(`${prefix} ${purged} compte(s) étudiant(s) sans connexion depuis ${INACTIVE_ACCOUNT_RETENTION_MONTHS} mois supprimé(s)`)
 
     if (jobId !== null) {
