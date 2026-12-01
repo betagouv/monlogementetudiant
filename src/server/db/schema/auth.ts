@@ -102,9 +102,14 @@ export const verification = pgTable('verification', {
  * container web tenait les siens : les limites valaient 4 fois leur valeur et repartaient à zéro à
  * chaque déploiement.
  */
-export const rateLimit = pgTable('rate_limit', {
-  id: text().primaryKey(),
-  key: text().notNull().unique(),
-  count: integer().notNull(),
-  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
-})
+export const rateLimit = pgTable(
+  'rate_limit',
+  {
+    id: text().primaryKey(),
+    key: text().notNull().unique(),
+    count: integer().notNull(),
+    lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+  },
+  // Better Auth élague lui-même les compteurs expirés (`DELETE … WHERE last_request < …`).
+  (t) => [index('rate_limit_last_request_idx').on(t.lastRequest)],
+)
