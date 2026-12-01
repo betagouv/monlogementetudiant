@@ -14,6 +14,19 @@ export const envSchema = z.object({
   // Core
   BASE_URL: z.url(),
   AUTH_SECRET: z.string().min(1),
+  // Proxys devant l'application (IP ou CIDR, séparés par des virgules), p. ex. les routeurs Scalingo.
+  // Sans eux, Better Auth ignore tout X-Forwarded-For à plusieurs valeurs et range ces requêtes
+  // dans une file de limitation commune, qu'un tiers peut saturer.
+  AUTH_TRUSTED_PROXIES: z.preprocess(
+    (v) =>
+      typeof v === 'string' && v.trim() !== ''
+        ? v
+            .split(',')
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+        : undefined,
+    z.array(z.string().min(1)).optional(),
+  ),
   DATABASE_URL: z.string().min(1),
 
   // Nombre maximum de connexions ouvertes par process (voir `src/server/db/index.ts`). Laisser vide
