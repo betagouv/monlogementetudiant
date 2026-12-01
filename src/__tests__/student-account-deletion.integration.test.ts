@@ -116,7 +116,7 @@ describe('student.deleteAccount', () => {
     expect(await db.select().from(studentGoals)).toHaveLength(0)
 
     expect(deleteBrevoContact).toHaveBeenCalledWith('test@test.com')
-    expect(sendStudentAccountDeletedEmail).toHaveBeenCalledWith('test@test.com')
+    expect(sendStudentAccountDeletedEmail).toHaveBeenCalledWith('test@test.com', { fullName: 'Test User' })
   })
 
   it('supprime le compte même si l’envoi de la confirmation échoue', async () => {

@@ -26,19 +26,21 @@ vi.mock('~/server/services/brevo', async () => {
   }
 })
 
-const ageLastActivity = (id: string, months: number) =>
+const setInactivity = (id: string, interval: string) =>
   getTestDb()
     .update(user)
-    .set({ lastActiveAt: sql`now() - ${`${months} months`}::interval` })
+    .set({ lastActiveAt: sql`now() - ${interval}::interval` })
     .where(eq(user.id, id))
 
-const warnDaysAgo = (id: string, days: number) =>
+const setWarning = (id: string, stage: number, daysAgo: number) =>
   getTestDb()
     .update(user)
-    .set({ inactivityWarningSentAt: sql`now() - ${`${days} days`}::interval` })
+    .set({ inactivityWarningStage: stage, inactivityWarningSentAt: sql`now() - ${`${daysAgo} days`}::interval` })
     .where(eq(user.id, id))
 
 const findUser = (id: string) => getTestDb().query.user.findFirst({ where: eq(user.id, id) })
+
+const sentDelays = () => sendStudentAccountDeletionWarningEmail.mock.calls.map(([, params]) => (params as { delay: string }).delay)
 
 beforeEach(() => {
   for (const mock of [deleteBrevoContact, sendStudentAccountDeletedEmail, sendStudentAccountDeletionWarningEmail]) {
@@ -48,88 +50,106 @@ beforeEach(() => {
   mockedEnv.NEXT_PUBLIC_APP_ENV = 'production'
 })
 
-describe('purgeInactiveAccounts — préavis', () => {
-  it('prévient par e-mail un compte étudiant à 23 mois et demi d’inactivité', async () => {
-    await createUser({ id: 'soon-dormant', email: 'soon@test.com', role: 'user' })
-    await getTestDb()
-      .update(user)
-      .set({ lastActiveAt: sql`now() - interval '24 months' + interval '15 days'` })
-      .where(eq(user.id, 'soon-dormant'))
-
-    const result = await purgeInactiveAccounts()
-
-    expect(result).toEqual({ warned: 1, purged: 0 })
-    expect(sendStudentAccountDeletionWarningEmail).toHaveBeenCalledWith('soon@test.com', expect.any(Date))
-    expect((await findUser('soon-dormant'))?.inactivityWarningSentAt).toBeInstanceOf(Date)
-  })
-
-  it('ne prévient pas deux fois le même compte', async () => {
-    await createUser({ id: 'already-warned', role: 'user' })
-    await ageLastActivity('already-warned', 24)
-    await warnDaysAgo('already-warned', 5)
-
-    const result = await purgeInactiveAccounts()
-
-    expect(result).toEqual({ warned: 0, purged: 0 })
-    expect(sendStudentAccountDeletionWarningEmail).not.toHaveBeenCalled()
-  })
-
-  it('ne prévient pas un compte encore actif', async () => {
+describe('purgeInactiveAccounts — rappels', () => {
+  it('ne prévient pas un compte inactif depuis moins de 18 mois', async () => {
     await createUser({ id: 'active', role: 'user' })
-    await ageLastActivity('active', 20)
+    await setInactivity('active', '17 months')
 
     expect(await purgeInactiveAccounts()).toEqual({ warned: 0, purged: 0 })
   })
 
-  it('retentera le lendemain si l’envoi du préavis échoue', async () => {
-    await createUser({ id: 'warning-fails', role: 'user' })
-    await ageLastActivity('warning-fails', 24)
+  it('envoie le rappel « 6 mois » à 18 mois d’inactivité', async () => {
+    await createUser({ id: 'stage-1', email: 'stage1@test.com', role: 'user' })
+    await setInactivity('stage-1', '18 months 2 days')
+
+    expect(await purgeInactiveAccounts()).toEqual({ warned: 1, purged: 0 })
+    expect(sendStudentAccountDeletionWarningEmail).toHaveBeenCalledWith('stage1@test.com', {
+      delay: '6 mois',
+      deletionDate: expect.any(Date),
+    })
+    expect((await findUser('stage-1'))?.inactivityWarningStage).toBe(1)
+  })
+
+  it('envoie le rappel « 3 mois » à 21 mois, après le premier', async () => {
+    await createUser({ id: 'stage-2', role: 'user' })
+    await setInactivity('stage-2', '21 months 2 days')
+    await setWarning('stage-2', 1, 90)
+
+    await purgeInactiveAccounts()
+
+    expect(sentDelays()).toEqual(['3 mois'])
+    expect((await findUser('stage-2'))?.inactivityWarningStage).toBe(2)
+  })
+
+  it('envoie le rappel « 15 jours » à 15 jours de la suppression', async () => {
+    await createUser({ id: 'stage-3', role: 'user' })
+    await setInactivity('stage-3', '23 months 20 days')
+    await setWarning('stage-3', 2, 80)
+
+    await purgeInactiveAccounts()
+
+    expect(sentDelays()).toEqual(['15 jours'])
+    expect((await findUser('stage-3'))?.inactivityWarningStage).toBe(3)
+  })
+
+  it('n’envoie que le rappel le plus avancé quand plusieurs sont dus, et jamais deux fois', async () => {
+    await createUser({ id: 'late', role: 'user' })
+    await setInactivity('late', '22 months')
+
+    await purgeInactiveAccounts()
+    await purgeInactiveAccounts()
+
+    expect(sentDelays()).toEqual(['3 mois'])
+  })
+
+  it('réessaie le lendemain si l’envoi échoue', async () => {
+    await createUser({ id: 'send-fails', role: 'user' })
+    await setInactivity('send-fails', '18 months 2 days')
     sendStudentAccountDeletionWarningEmail.mockRejectedValueOnce(new Error('Brevo indisponible'))
 
     expect(await purgeInactiveAccounts()).toEqual({ warned: 0, purged: 0 })
-    expect((await findUser('warning-fails'))?.inactivityWarningSentAt).toBeNull()
+    expect((await findUser('send-fails'))?.inactivityWarningStage).toBe(0)
   })
 })
 
 describe('purgeInactiveAccounts — suppression', () => {
-  it('supprime un compte prévenu depuis plus de 30 jours et lui confirme la suppression', async () => {
-    await createUser({ id: 'dormant-student', email: 'dormant@test.com', role: 'user' })
-    await ageLastActivity('dormant-student', 25)
-    await warnDaysAgo('dormant-student', 31)
+  it('supprime à 24 mois un compte qui a reçu le dernier rappel il y a 15 jours, et le lui confirme', async () => {
+    await createUser({ id: 'dormant', email: 'dormant@test.com', firstname: 'Camille', lastname: 'Durand', role: 'user' })
+    await setInactivity('dormant', '24 months 1 day')
+    await setWarning('dormant', 3, 16)
 
-    const result = await purgeInactiveAccounts()
-
-    expect(result).toEqual({ warned: 0, purged: 1 })
-    expect(await findUser('dormant-student')).toBeUndefined()
-    expect(sendStudentAccountDeletedEmail).toHaveBeenCalledWith('dormant@test.com')
+    expect(await purgeInactiveAccounts()).toEqual({ warned: 0, purged: 1 })
+    expect(await findUser('dormant')).toBeUndefined()
+    expect(sendStudentAccountDeletedEmail).toHaveBeenCalledWith('dormant@test.com', { fullName: 'Camille Durand' })
     expect(deleteBrevoContact).toHaveBeenCalledWith('dormant@test.com')
   })
 
-  it('ne supprime jamais un compte qui n’a pas été prévenu, même très inactif', async () => {
-    await createUser({ id: 'never-warned', role: 'user' })
-    await ageLastActivity('never-warned', 30)
+  it('ne supprime jamais sans le dernier rappel, même au-delà de 24 mois', async () => {
+    await createUser({ id: 'no-final-warning', role: 'user' })
+    await setInactivity('no-final-warning', '30 months')
+    await setWarning('no-final-warning', 2, 100)
 
-    const result = await purgeInactiveAccounts()
+    await purgeInactiveAccounts()
 
-    expect(result).toEqual({ warned: 1, purged: 0 })
-    expect(await findUser('never-warned')).toBeDefined()
+    expect(await findUser('no-final-warning')).toBeDefined()
+    expect(sentDelays()).toEqual(['15 jours'])
   })
 
-  it('attend les 30 jours de préavis avant de supprimer', async () => {
-    await createUser({ id: 'recently-warned', role: 'user' })
-    await ageLastActivity('recently-warned', 25)
-    await warnDaysAgo('recently-warned', 29)
+  it('attend 15 jours après le dernier rappel', async () => {
+    await createUser({ id: 'just-warned', role: 'user' })
+    await setInactivity('just-warned', '24 months 1 day')
+    await setWarning('just-warned', 3, 10)
 
     expect(await purgeInactiveAccounts()).toEqual({ warned: 0, purged: 0 })
-    expect(await findUser('recently-warned')).toBeDefined()
+    expect(await findUser('just-warned')).toBeDefined()
   })
 
   it('épargne les comptes gestionnaires et admins', async () => {
     await createUser({ id: 'dormant-owner', role: 'owner' })
     await createUser({ id: 'dormant-admin', role: 'admin' })
     for (const id of ['dormant-owner', 'dormant-admin']) {
-      await ageLastActivity(id, 36)
-      await warnDaysAgo(id, 60)
+      await setInactivity(id, '36 months')
+      await setWarning(id, 3, 60)
     }
 
     expect(await purgeInactiveAccounts()).toEqual({ warned: 0, purged: 0 })
@@ -139,10 +159,10 @@ describe('purgeInactiveAccounts — suppression', () => {
 
   it('compte sans rien envoyer ni supprimer en dry-run', async () => {
     await createUser({ id: 'to-warn', role: 'user' })
-    await ageLastActivity('to-warn', 24)
+    await setInactivity('to-warn', '19 months')
     await createUser({ id: 'to-purge', role: 'user' })
-    await ageLastActivity('to-purge', 25)
-    await warnDaysAgo('to-purge', 40)
+    await setInactivity('to-purge', '25 months')
+    await setWarning('to-purge', 3, 20)
 
     expect(await purgeInactiveAccounts({ dryRun: true })).toEqual({ warned: 1, purged: 1 })
     expect(await findUser('to-purge')).toBeDefined()

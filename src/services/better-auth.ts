@@ -242,7 +242,7 @@ export const auth = betterAuth({
         after: async (createdSession) => {
           await db
             .update(schema.user)
-            .set({ lastActiveAt: new Date(), inactivityWarningSentAt: null })
+            .set({ lastActiveAt: new Date(), inactivityWarningStage: 0, inactivityWarningSentAt: null })
             .where(eq(schema.user.id, createdSession.userId))
 
           const usr = await db.query.user.findFirst({
