@@ -346,7 +346,7 @@ program
 
 program
   .command('purge-inactive-accounts')
-  .description('Purge RGPD : supprime les comptes étudiants sans connexion depuis 24 mois (données en cascade + contact Brevo)')
+  .description('Purge RGPD : rappels à 6 mois, 3 mois et 15 jours, puis suppression des comptes étudiants sans connexion depuis 24 mois')
   .option('--dry-run', 'Compter sans modifier la BDD')
   .action((opts) => purgeInactiveAccounts(opts))
 

@@ -1775,7 +1775,28 @@
       "description": "Retrouvez les aides auxquelles vous êtes éligible d'après votre dernière simulation",
       "emptyState": "Vous n'avez pas encore conservé de simulation d'aides au logement.",
       "emptyCta": "Simuler mes aides",
-      "restartCta": "Recommencer la simulation d'aides"
+      "restartCta": "Recommencer la simulation d'aides",
+      "simulatedAt": "Simulation réalisée le {date}",
+      "recap": {
+        "title": "Rappel de vos réponses",
+        "city": "Ville",
+        "age": "Âge",
+        "ageValue": "{age} ans",
+        "status": "Statut",
+        "scholarship": "Bourse",
+        "scholarships": {
+          "bourseLycee": "Bourse de lycée",
+          "bourseCrous": "Bourse du Crous",
+          "allocationSpeciale": "Allocation spécifique annuelle",
+          "none": "Non boursier"
+        },
+        "monthlyIncome": "Revenus mensuels",
+        "monthlyRent": "Loyer mensuel (hors charges)",
+        "rentUnknown": "Logement pas encore trouvé",
+        "guarantor": "Garant",
+        "changingRegion": "Changement de région l'an prochain",
+        "internationalStudent": "Étudiant international extra-communautaire"
+      }
     },
     "budget": {
       "title": "Mon budget",

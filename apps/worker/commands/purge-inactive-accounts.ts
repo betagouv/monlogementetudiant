@@ -26,15 +26,16 @@ export async function purgeInactiveAccounts(options: PurgeInactiveAccountsOption
   }
 
   try {
-    const { purged } = await runPurge({ dryRun: options.dryRun })
+    const { warned, purged } = await runPurge({ dryRun: options.dryRun })
     const prefix = options.dryRun ? '  [dry-run]' : ' '
 
+    console.log(`${prefix} ${warned} rappel(s) de suppression envoyé(s) (6 mois, 3 mois ou 15 jours avant)`)
     console.log(`${prefix} ${purged} compte(s) étudiant(s) sans connexion depuis ${INACTIVE_ACCOUNT_RETENTION_MONTHS} mois supprimé(s)`)
 
     if (jobId !== null) {
       await db
         .update(importJobs)
-        .set({ status: 'done', endedAt: new Date(), updatedAt: new Date(), summary: { purged } })
+        .set({ status: 'done', endedAt: new Date(), updatedAt: new Date(), summary: { warned, purged } })
         .where(eq(importJobs.id, jobId))
     }
   } catch (error) {

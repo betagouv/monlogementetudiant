@@ -644,6 +644,25 @@ export async function syncBrevoDataUpdated(email: string): Promise<void> {
   })
 }
 
+export async function sendStudentAccountDeletedEmail(email: string, { fullName }: { fullName: string }): Promise<void> {
+  await sendTemplateEmail({
+    to: email,
+    templateId: env.BREVO_TEMPLATE_STUDENT_ACCOUNT_DELETED,
+    params: { fullName, email },
+  })
+}
+
+export async function sendStudentAccountDeletionWarningEmail(
+  email: string,
+  { delay, deletionDate }: { delay: string; deletionDate: Date },
+): Promise<void> {
+  await sendTemplateEmail({
+    to: email,
+    templateId: env.BREVO_TEMPLATE_STUDENT_ACCOUNT_DELETION_WARNING,
+    params: { delay, deletionDate: formatLongDay(deletionDate) },
+  })
+}
+
 export async function deleteBrevoContact(email: string): Promise<void> {
   const response = await fetch(`${env.BREVO_CONTACTS_API_URL}/${encodeURIComponent(email)}`, {
     method: 'DELETE',

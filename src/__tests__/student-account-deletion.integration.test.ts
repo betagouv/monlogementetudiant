@@ -40,14 +40,21 @@ vi.mock('~/server/env', async (importOriginal) => {
 })
 
 const deleteBrevoContact = vi.hoisted(() => vi.fn())
+const sendStudentAccountDeletedEmail = vi.hoisted(() => vi.fn())
 vi.mock('~/server/services/brevo', async () => {
   const actual = await vi.importActual<typeof import('~/server/services/brevo')>('~/server/services/brevo')
-  return { ...actual, deleteBrevoContact: (...args: unknown[]) => deleteBrevoContact(...args) }
+  return {
+    ...actual,
+    deleteBrevoContact: (...args: unknown[]) => deleteBrevoContact(...args),
+    sendStudentAccountDeletedEmail: (...args: unknown[]) => sendStudentAccountDeletedEmail(...args),
+  }
 })
 
 beforeEach(async () => {
   deleteBrevoContact.mockClear()
   deleteBrevoContact.mockResolvedValue(undefined)
+  sendStudentAccountDeletedEmail.mockClear()
+  sendStudentAccountDeletedEmail.mockResolvedValue(undefined)
   mockedEnv.NEXT_PUBLIC_APP_ENV = 'production'
   await createUser({ id: 'test-user-id', name: 'Test User', email: 'test@test.com', role: 'user' })
   await createUser({ id: 'test-admin-id', name: 'Test Admin', email: 'admin@test.com', role: 'admin' })
@@ -109,6 +116,15 @@ describe('student.deleteAccount', () => {
     expect(await db.select().from(studentGoals)).toHaveLength(0)
 
     expect(deleteBrevoContact).toHaveBeenCalledWith('test@test.com')
+    expect(sendStudentAccountDeletedEmail).toHaveBeenCalledWith('test@test.com', { fullName: 'Test User' })
+  })
+
+  it('supprime le compte même si l’envoi de la confirmation échoue', async () => {
+    const db = getTestDb()
+    sendStudentAccountDeletedEmail.mockRejectedValueOnce(new Error('Brevo indisponible'))
+
+    await expect(authenticatedCaller.student.deleteAccount()).resolves.toEqual({ success: true })
+    expect(await db.query.user.findFirst({ where: eq(user.id, 'test-user-id') })).toBeUndefined()
   })
 
   it('refuse la suppression pour un compte non étudiant', async () => {
@@ -149,5 +165,6 @@ describe('admin.users.delete', () => {
 
     expect(await db.query.user.findFirst({ where: eq(user.id, 'student-to-delete') })).toBeUndefined()
     expect(deleteBrevoContact).toHaveBeenCalledWith('student-to-delete@test.com')
+    expect(sendStudentAccountDeletedEmail).not.toHaveBeenCalled()
   })
 })
