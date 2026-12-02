@@ -23,7 +23,7 @@ export default async function PolitiqueDeConfidentialite() {
       <div className={styles.borderBottom}>
         <h1>Politique de confidentialité</h1>
         <p>
-          Mis à jour le <span className="fr-text--bold">25/08/26</span>
+          Mis à jour le <span className="fr-text--bold">02/12/26</span>
         </p>
       </div>
       <div className="fr-py-3w">
@@ -170,12 +170,28 @@ export default async function PolitiqueDeConfidentialite() {
             fixed
             headers={['Catégories de données', 'Durée de la conservation']}
             data={[
+              [
+                <>
+                  Données du compte étudiant
+                  <ul className="fr-ml-2w fr-mb-0">
+                    <li>informations personnelles</li>
+                    <li>historique des demandes de contact</li>
+                    <li>alertes, favoris, simulations et listes d'objectifs</li>
+                    <li>demandes d'assistance</li>
+                  </ul>
+                </>,
+                "Jusqu'à la suppression du compte par l'étudiant, possible à tout moment depuis la page « Informations personnelles » de son espace",
+              ],
+              [
+                '',
+                'À défaut, 24 mois à compter de la dernière connexion. Des rappels sont envoyés par courriel 6 mois, 3 mois et 15 jours avant la suppression ; il suffit de se reconnecter pour conserver son compte',
+              ],
               ['Données relatives à la géolocalisation', 'Deux mois à partir de la collecte'],
               [
                 <>
                   Données relatives au contact
                   <ul className="fr-ml-2w fr-mb-0">
-                    <li>courriel</li>
+                    <li>courriel (hors compte étudiant)</li>
                     <li>Newsletter</li>
                   </ul>
                 </>,
