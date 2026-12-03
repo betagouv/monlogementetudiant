@@ -43,6 +43,7 @@ import {
   notifyContactResidencesUpdated,
   readManagedResidences,
 } from '~/server/bailleur/application-notifications'
+import { receptionState } from '~/server/bailleur/applications-open'
 import { confirmAvailability, listAvailabilityToConfirm } from '~/server/bailleur/availability-confirmation'
 import { createResidence, sanitizeSection, ZCreateResidenceInput } from '~/server/bailleur/create-residence'
 import { getOwnerForUser } from '~/server/bailleur/get-owner-for-user'
@@ -54,6 +55,7 @@ import {
   canEditOwnAccount,
   canGrantApplicationsPermission,
   hasUsableGestionnairePermissions,
+  isBailleurAdministrator,
   nextApplicationsPermissions,
   sanitizeGestionnairePermissions,
 } from '~/server/bailleur/permissions'
@@ -1476,6 +1478,8 @@ export const bailleurRouter = createTRPCRouter({
           cityName: cities.name,
           departmentCode: departments.code,
           disponibilites: DISPONIBILITES_SQL,
+          published: accommodations.published,
+          acceptsApplications: accommodations.acceptsApplications,
           applicationsSuspendedAt: accommodations.applicationsSuspendedAt,
           applicationsSuspensionReason: accommodations.applicationsSuspensionReason,
         })
@@ -1527,8 +1531,9 @@ export const bailleurRouter = createTRPCRouter({
 
       return {
         mode: owner.contactMode,
-        residences: residencesRows.map(({ applicationsSuspendedAt, ...r }) => ({
+        residences: residencesRows.map(({ published, acceptsApplications, applicationsSuspendedAt, ...r }) => ({
           ...r,
+          reception: receptionState({ published, acceptsApplications, applicationsSuspendedAt }),
           applicationsSuspended: applicationsSuspendedAt !== null,
           aRappelerCount: countMap.get(r.slug) ?? 0,
         })),
@@ -1549,6 +1554,8 @@ export const bailleurRouter = createTRPCRouter({
           departmentCode: departments.code,
           disponibilites: DISPONIBILITES_SQL,
           mode: owners.contactMode,
+          published: accommodations.published,
+          acceptsApplications: accommodations.acceptsApplications,
           applicationsSuspendedAt: accommodations.applicationsSuspendedAt,
           applicationsSuspensionReason: accommodations.applicationsSuspensionReason,
         })
@@ -1629,6 +1636,12 @@ export const bailleurRouter = createTRPCRouter({
           disponibilites: residence.disponibilites,
           applicationsSuspended: residence.applicationsSuspendedAt !== null,
           applicationsSuspensionReason: residence.applicationsSuspensionReason,
+          reception: receptionState(residence),
+          canManageReception: isBailleurAdministrator({
+            role: ctx.session.user.role,
+            bailleurRole: ctx.session.user.bailleurRole ?? null,
+            bailleurPermissions: ctx.session.user.bailleurPermissions ?? [],
+          }),
         },
         mode,
         items,
@@ -1841,13 +1854,7 @@ export const bailleurRouter = createTRPCRouter({
             .from(bailleurAccommodationScopes)
             .innerJoin(accommodations, eq(accommodations.id, bailleurAccommodationScopes.accommodationId))
             // Même filtre que la page Contacts : une résidence fermée aux candidatures n'y apparaît pas.
-            .where(
-              and(
-                inArray(bailleurAccommodationScopes.userId, restrictedIds),
-                eq(accommodations.ownerId, owner.id),
-                inReceptionList(),
-              ),
-            )
+            .where(and(inArray(bailleurAccommodationScopes.userId, restrictedIds), eq(accommodations.ownerId, owner.id), inReceptionList()))
             .groupBy(bailleurAccommodationScopes.userId)
           for (const r of rows) counts.set(r.userId, r.n)
         }

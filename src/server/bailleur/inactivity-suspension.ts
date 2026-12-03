@@ -72,7 +72,11 @@ export async function evaluateResidences({
   accommodationIds,
   ownerSlug,
   publishedOnly = false,
-}: { accommodationIds?: number[]; ownerSlug?: string; publishedOnly?: boolean } = {}) {
+}: {
+  accommodationIds?: number[]
+  ownerSlug?: string
+  publishedOnly?: boolean
+} = {}) {
   const pendingContactsSince = db
     .select({ since: min(sql`coalesce(${contactRequests.reviewedAt}, ${contactRequests.confirmedAt}, ${contactRequests.createdAt})`) })
     .from(contactRequests)
