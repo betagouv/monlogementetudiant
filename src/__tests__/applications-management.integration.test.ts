@@ -141,12 +141,12 @@ describe('bailleur.setApplicationsSuspended', () => {
     await expect(caller.contacts.create({ accommodationSlug: 'res-in', ...contactInput })).resolves.toBeDefined()
 
     const grid = await gestCaller().bailleur.listResidencesWithContactCounts({})
-    expect(grid.residences.map((r) => [r.slug, r.applicationsSuspended])).toEqual([
-      ['res-in', false],
-      ['res-out', true],
+    expect(grid.residences.map((r) => [r.slug, r.reception])).toEqual([
+      ['res-in', 'open'],
+      ['res-out', 'suspended'],
     ])
     const board = await gestCaller().bailleur.listContactsByResidence({ slug: 'res-out' })
-    expect(board.residence.applicationsSuspended).toBe(true)
+    expect(board.residence.reception).toBe('suspended')
   })
 
   it('une résidence suspendue refuse les candidatures DossierFacile', async () => {
