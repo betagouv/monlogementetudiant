@@ -4,7 +4,7 @@ import Badge from '@codegouvfr/react-dsfr/Badge'
 import Button from '@codegouvfr/react-dsfr/Button'
 import Card, { CardProps } from '@codegouvfr/react-dsfr/Card'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { tss } from 'tss-react'
 import { TAccomodationDetails } from '~/schemas/accommodations/accommodations'
 import { TGetAccomodationsResponse } from '~/schemas/accommodations/get-accommodations'
@@ -17,13 +17,16 @@ export const NearbyAccommodations = ({
   nearbyAccommodations: TGetAccomodationsResponse
   accommodation: TAccomodationDetails
 }) => {
+  const { classes } = useStyles()
+  const t = useTranslations('accomodation')
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const id = useId()
   const nearbyFeatures = nearbyAccommodations.results.filter((feature) => feature.id !== accommodation.id)
   if (nearbyFeatures.length === 0) {
     return null
   }
-  const { classes } = useStyles()
-  const t = useTranslations('accomodation')
-  const [currentIndex, setCurrentIndex] = useState(0)
+  const carouselTitleId = `${id}-title`
+  const slideTitleId = `${id}-slide-title`
 
   const maxIndex = nearbyFeatures.length - 1
   const handlePrevious = () => setCurrentIndex((prev) => (prev > 0 ? prev - 1 : maxIndex))
@@ -41,7 +44,8 @@ export const NearbyAccommodations = ({
     horizontal: true,
     ...(hasImage
       ? {
-          imageAlt: t('nearby.imageAlt', { name: currentFeature?.name }),
+          // RGAA 1.2 : image décorative, le nom de la résidence est déjà porté par le titre de la carte.
+          imageAlt: '',
           imageUrl: currentFeature?.imagesUrls?.[0] ?? '',
         }
       : {}),
@@ -49,14 +53,17 @@ export const NearbyAccommodations = ({
       href: getAccommodationPath(currentFeature.city, currentFeature.slug),
     },
     size: 'small' as const,
-    title: currentFeature?.name,
-    titleAs: 'h5' as const,
+    title: <span id={slideTitleId}>{currentFeature?.name}</span>,
+    titleAs: 'h4' as const,
   } as CardProps & (typeof hasImage extends true ? CardProps.WithImageLink : CardProps.WithoutImage)
 
   return (
-    <>
+    // RGAA 7.1 : motif « carousel » ARIA — conteneur et diapositive restitués comme des groupes nommés.
+    <div role="group" aria-roledescription="carousel" aria-labelledby={carouselTitleId}>
       <div className={classes.nearbySection}>
-        <p className={classes.nearbyTitle}>{t('nearby.title')}</p>
+        <p id={carouselTitleId} className={classes.nearbyTitle}>
+          {t('nearby.title')}
+        </p>
         <div className={classes.buttonGroup}>
           <Button
             size="small"
@@ -68,8 +75,12 @@ export const NearbyAccommodations = ({
           <Button size="small" onClick={handleNext} iconId="ri-arrow-right-s-line" priority="tertiary" title={t('nearby.buttons.next')} />
         </div>
       </div>
-      <div>{nearbyFeatures.length > 0 && <Card {...cardProps} />}</div>
-    </>
+      <div aria-live="polite">
+        <div key={currentFeature.id} role="group" aria-roledescription="slide" aria-labelledby={slideTitleId}>
+          <Card {...cardProps} />
+        </div>
+      </div>
+    </div>
   )
 }
 

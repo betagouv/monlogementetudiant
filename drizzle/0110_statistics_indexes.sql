@@ -1,0 +1,3 @@
+CREATE INDEX "favorite_accommodation_accommodation_id_created_at_idx" ON "favorite_accommodation" USING btree ("accommodation_id","created_at");--> statement-breakpoint
+CREATE INDEX "student_alert_city_id_created_at_idx" ON "student_alert" USING btree ("city_id","created_at");--> statement-breakpoint
+CREATE INDEX "student_alert_department_id_created_at_idx" ON "student_alert" USING btree ("department_id","created_at");

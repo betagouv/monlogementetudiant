@@ -137,7 +137,7 @@ test.describe('Recherche de logement par ville', () => {
     // dans la section « Plus de résultats autour de… » (+10 km).
     await expect(page.getByText('Aucun résultat pour votre recherche')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Plus de résultats autour de Villars' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: /^Résidence E2E / }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: /^Résidence E2E / }).first()).toBeVisible()
   })
 
   test('redirige un nom de ville vers son slug en conservant les filtres', async ({ page }) => {

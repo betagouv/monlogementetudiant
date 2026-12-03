@@ -24,5 +24,10 @@ export const studentAlerts = pgTable(
     expiryReminderSentAt: timestamp('expiry_reminder_sent_at', { withTimezone: true }),
     expiredAt: timestamp('expired_at', { withTimezone: true }),
   },
-  (t) => [index('student_alert_user_id_idx').on(t.userId)],
+  (t) => [
+    index('student_alert_user_id_idx').on(t.userId),
+    // Statistiques bailleur : alertes créées par ville / département sur une période.
+    index('student_alert_city_id_created_at_idx').on(t.cityId, t.createdAt),
+    index('student_alert_department_id_created_at_idx').on(t.departmentId, t.createdAt),
+  ],
 )

@@ -1,8 +1,9 @@
-import { and, eq, gte } from 'drizzle-orm'
+import { and, eq, gte, lt, sql } from 'drizzle-orm'
 import { db } from '~/server/db'
 import { accommodationAddresses } from '~/server/db/schema/accommodation-addresses'
 import { accommodations } from '~/server/db/schema/accommodations'
 import { trackingEvents } from '~/server/db/schema/tracking-events'
+import { trackingRateLimits } from '~/server/db/schema/tracking-rate-limits'
 
 export type TrackingEventType =
   | 'search.city'
@@ -51,6 +52,43 @@ export async function logTrackingEvent({ dedupeSeconds, ...values }: LogTracking
     await db.insert(trackingEvents).values(values)
   } catch (err) {
     console.error('[tracking-event-logger] insert failed', { type: values.type, err })
+  }
+}
+
+/**
+ * Plafond d'événements de suivi par IP et par heure. Large à dessein : derrière le Wi-Fi d'un campus,
+ * des centaines d'étudiants partagent la même IP. Il borne un script, pas un usage réel.
+ */
+export const MAX_TRACKING_EVENTS_PER_IP_PER_HOUR = 1000
+
+/**
+ * Compte l'événement pour cette IP et indique si le plafond horaire est dépassé. Compteur atomique
+ * (un UPSERT), donc tenu sur tous les containers. Sans IP connue (appel serveur), pas de plafond.
+ */
+export async function isTrackingThrottled(ipHash: string | null): Promise<boolean> {
+  if (!ipHash) return false
+  try {
+    const window = sql`date_trunc('hour', now())`
+    const [row] = await db
+      .insert(trackingRateLimits)
+      .values({ ipHash, windowStart: window, count: 1 })
+      .onConflictDoUpdate({
+        target: trackingRateLimits.ipHash,
+        set: {
+          count: sql`case when ${trackingRateLimits.windowStart} = excluded.window_start then ${trackingRateLimits.count} + 1 else 1 end`,
+          windowStart: sql`excluded.window_start`,
+        },
+      })
+      .returning({ count: trackingRateLimits.count })
+    // Élagage occasionnel des IP inactives : la table ne garde que les fenêtres récentes.
+    if (Math.random() < 0.01) {
+      await db.delete(trackingRateLimits).where(lt(trackingRateLimits.windowStart, sql`now() - interval '1 day'`))
+    }
+    return (row?.count ?? 0) > MAX_TRACKING_EVENTS_PER_IP_PER_HOUR
+  } catch (err) {
+    // Le suivi est accessoire : en cas d'erreur, on laisse passer plutôt que de bloquer.
+    console.error('[tracking-event-logger] rate limit failed', err)
+    return false
   }
 }
 

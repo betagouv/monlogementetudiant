@@ -1,0 +1,2 @@
+drizzle/meta/*_snapshot.json -diff linguist-generated=true
+changelog/*.md linguist-generated=true

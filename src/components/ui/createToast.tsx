@@ -27,6 +27,9 @@ export const createToast = ({
           small
           closable
           severity={priority}
+          // RGAA 7.5 : un message de confirmation est un message de statut (role="status") ;
+          // seuls les erreurs et avertissements justifient l'interruption d'un role="alert".
+          role={priority === 'success' || priority === 'info' ? 'status' : 'alert'}
           onClose={() => toast.dismiss(t.id)}
           description={
             action ? (

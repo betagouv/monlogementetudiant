@@ -63,7 +63,8 @@
         "title": "Report a problem"
       }
     },
-    "homeLabel": "Home"
+    "homeLabel": "Home",
+    "availabilityStatuses": "Understanding availability"
   },
   "loading": {
     "card": "Loading map..."
@@ -161,9 +162,19 @@
     "cookieManagement": {
       "title": "Cookie management",
       "description": "Manage your cookie preferences on Mon Logement Étudiant."
+    },
+    "availabilityStatuses": {
+      "title": "Understanding availability",
+      "description": "What the availability statuses of student residences mean on Mon Logement Étudiant, and what you can do for each."
     }
   },
   "header": {
+    "a11y": {
+      "toolsNavigation": "Tools",
+      "mobileNavigation": "Mobile menu",
+      "menu": "Menu",
+      "close": "Close"
+    },
     "title": "Mon Logement Étudiant",
     "description": "Making access to social housing easier for students",
     "alerts": "Housing alerts",
@@ -190,6 +201,10 @@
     }
   },
   "footer": {
+    "websiteMap": "Website map",
+    "accessibilityStatus": "Accessibility: non compliant",
+    "licenseName": "etalab-2.0 license",
+    "license": "Unless stated otherwise, all content of this website is under the <link>etalab-2.0 license</link>",
     "linkList": {
       "departmentsCategoryName": "Departments",
       "citiesCategoryName": "Student cities"
@@ -311,7 +326,7 @@
           "price": "Price",
           "other": "Other"
         },
-        "detailsLabel": "Details (optional)",
+        "detailsLabel": "Details",
         "cancel": "Cancel",
         "submit": "Send the report",
         "close": "Close",
@@ -402,8 +417,7 @@
         "previous": "Previous",
         "next": "Next"
       },
-      "count": "{count} accommodations",
-      "imageAlt": "Image of the {name} residence"
+      "count": "{count} accommodations"
     },
     "nearbyEtablissements": {
       "title": "Institutions near the residence",
@@ -432,7 +446,7 @@
       "unknownAvailability": "Availability not provided",
       "availabilityCount": "{count, plural, other {Available}}"
     },
-    "waitingList": "Applications can be submitted",
+    "waitingList": "Waiting list",
     "unknownAvailability": "Availability not provided",
     "unknownAvailabilityTooltip": "The manager has not sent us the availability for this residence.",
     "tooltip": {
@@ -491,6 +505,13 @@
       "removeLabel": "Remove from favourites",
       "addedAnnouncement": "Residence added to your favourites",
       "removedAnnouncement": "Residence removed from your favourites"
+    },
+    "availabilityHelp": {
+      "label": "Understand this status",
+      "link": "Understand availability statuses",
+      "available": "The manager reported this number of vacant units at their last update. It may change between two updates.",
+      "none": "The residence is full as of the last update. Create an alert to be notified as soon as a place becomes available.",
+      "unknown": "The manager has not sent us recent availability. Check their website or contact them directly."
     }
   },
   "findAccomodation": {
@@ -567,7 +588,7 @@
       "unknownAvailability": "Availability not provided",
       "unknownAvailabilityTooltip": "The manager has not sent us the availability for this residence.",
       "noAvailability": "No availability",
-      "waitingList": "Applications can be submitted",
+      "waitingList": "Waiting list",
       "accommodationsCount": "{count} homes",
       "availabilityCount": "{count, plural, other {Available}}",
       "lastUpdate": "Updated on {date}"
@@ -832,7 +853,7 @@
         "intro": "If a listing says \"cc\" (charges comprises, i.e. charges included), it means that some charges are included in the rent, such as:",
         "commonAreas": "Upkeep of shared areas",
         "water": "Cold/hot water, and possibly electricity",
-        "warning": "⚠️ Always check exactly what the charges cover before signing.",
+        "warning": "Always check exactly what the charges cover before signing.",
         "legal": "Please note: the tenancy agreement and rent receipts must always clearly distinguish the rent amount (which may be regulated for social or intermediate rental housing) from the recoverable rental charges, whose exhaustive list is set by decree. You can find this information at"
       },
       "furnished": {
@@ -844,7 +865,7 @@
         "question": "What are the DPE and GES ratings? Why do they matter?",
         "dpe": "<b>DPE (energy performance certificate)</b>: shows the home's energy consumption (rated from A to G).",
         "ges": "<b>GES (greenhouse gases)</b>: measures the emissions linked to the energy used.",
-        "note": "👉 A poorly rated home (E or F: G-rated homes may no longer be rented out since January 2025, except under specific exemptions) may be poorly insulated, expensive to heat and uncomfortable in summer."
+        "note": "A poorly rated home (E or F: G-rated homes may no longer be rented out since January 2025, except under specific exemptions) may be poorly insulated, expensive to heat and uncomfortable in summer."
       },
       "whereToFind": {
         "question": "Where can I find this type of student housing?",
@@ -895,7 +916,8 @@
       "legalMentions": "Legal notice",
       "personalData": "Personal data",
       "cookies": "Cookie management",
-      "landing": "Landing page - Mon Logement Étudiant"
+      "landing": "Landing page - Mon Logement Étudiant",
+      "availabilityStatuses": "Understanding availability"
     },
     "lastUpdate": "Updated on"
   },
@@ -1215,7 +1237,6 @@
       "loading": "Creating your account..."
     },
     "backToLogin": "Back to sign-in page",
-    "imageAlt": "Sign up",
     "successToast": "Your registration request has been received. If this email address can be used, you will receive an email to activate your account. Remember to check your spam folder.",
     "errorToast": "An error occurred during registration."
   },
@@ -1259,6 +1280,7 @@
         "localAidsInfo": "Additional local aid may be available for students: <strong>{name}</strong>"
       },
       "aids": {
+        "tabsLabel": "Simulation results",
         "eligibleCount": "Available aid ({count})",
         "ineligibleCount": "Unavailable aid ({count})",
         "disclaimerTitle": "Important: the amounts shown are estimates.",
@@ -1638,6 +1660,7 @@
       "search": "My search",
       "installation": "Prepare my move-in",
       "personalInformations": "Personal information",
+      "navLabel": "Student area menu",
       "menuTitle": "My area",
       "reportProblem": "Report a problem"
     },
@@ -1832,6 +1855,22 @@
         "linkedToast": "Your DossierFacile account has been successfully linked",
         "disconnectedToast": "Your DossierFacile account has been disconnected.",
         "disconnectErrorToast": "An error occurred while disconnecting your DossierFacile account."
+      },
+      "exportData": {
+        "title": "Download my data",
+        "description": "Get a copy of all the data linked to your account (profile, applications, alerts, favorites, simulations, goals) in JSON format.",
+        "cta": "Download my data"
+      },
+      "deleteAccount": {
+        "title": "Delete my account",
+        "description": "Deleting your account is immediate and permanent: your personal information, applications, alerts, favorites, simulations and goal lists will be erased.",
+        "cta": "Delete my account",
+        "confirmTitle": "Permanently delete my account",
+        "confirmBody": "All your data will be erased: profile, applications (including those currently being reviewed by property managers), alerts, favorites, simulations and goal lists.",
+        "confirmWarning": "This action cannot be undone.",
+        "cancel": "Cancel",
+        "confirm": "Delete my account",
+        "errorToast": "Your account could not be deleted. Please try again."
       }
     },
     "alerts": {
@@ -2599,8 +2638,13 @@
         "unprocessed_applications": "Suspended: unprocessed applications",
         "stale_availability": "Suspended: availability to update"
       },
+      "excludedBadge": "Not receiving applications",
+      "unpublishedBadge": "Unpublished residence",
       "applicationsToggle": {
         "label": "Receive applications",
+        "excludedHint": "This residence does not receive applications: it is not selected in the reception settings.",
+        "excludedAction": "Reception settings",
+        "unpublishedHint": "Reception stopped: the residence is unpublished. It will resume once republished.",
         "openHint": "Students can apply to this residence.",
         "suspendedHint": "Applications paused: the apply button is no longer shown to students.",
         "modalTitle": "Pause applications?",
@@ -2619,6 +2663,15 @@
         "title": "No manager can access student applications",
         "description": "By default, only administrators can see applications. To let a manager view and handle them, click the <icon></icon> \"Reception settings\" button.",
         "action": "Reception settings"
+      },
+      "export": {
+        "title": "Export student contact details",
+        "description": "The CSV file contains the contact details of students whose request is still visible. Only share it with your teams.",
+        "regionLabel": "Region",
+        "allRegions": "All regions",
+        "residenceLabel": "Residence",
+        "allResidences": "All residences",
+        "button": "Export contact details (CSV)"
       }
     },
     "ownerForm": {
@@ -2668,7 +2721,10 @@
       "invalidTitle": "This link is no longer valid",
       "loginDescription": "Log in to your manager area to confirm or update your availability.",
       "login": "Log in to confirm",
-      "error": "Confirmation failed, please try again."
+      "error": "Confirmation failed, please try again.",
+      "resend": "Get a new link",
+      "resendSent": "If this link was meant for you, a new link has just been sent to your manager account’s email address.",
+      "resendError": "The new link could not be sent, please try again."
     }
   },
   "map": {
@@ -2749,5 +2805,39 @@
     "unavailable": "Unable to determine your location. Please enter your city.",
     "unsupported": "Your browser does not support geolocation. Please enter your city.",
     "notFound": "No French town was found at your location. Please enter your city."
+  },
+  "availabilityStatuses": {
+    "title": "Understanding availability",
+    "intro": "Each residence displays an availability status. It is provided by the manager and updated at least once a month. Here is what each status means and what you can do.",
+    "statuses": {
+      "available": {
+        "title": "Units are available",
+        "description": "The manager reported a number of vacant units. Check their offer or share your contact details if the residence offers it. The figure is indicative: it may change between two updates."
+      },
+      "none": {
+        "title": "No units available at the moment",
+        "description": "The residence is full as of the last update. You can create a housing alert to be notified as soon as a place becomes available, or apply to the waiting list if the manager accepts it."
+      },
+      "unknown": {
+        "title": "The manager has not updated their availability",
+        "description": "No recent information from the manager. The residence may have vacant units. Check their website directly or contact them."
+      },
+      "waitingList": {
+        "title": "The residence accepts waiting-list applications",
+        "description": "Even with no vacant unit, you can share your contact details from the residence page. The manager will contact you in the order of requests when a unit becomes available."
+      }
+    },
+    "reportError": "Noticed an error in a residence’s availability? Use the “Report an error” button on its page."
+  },
+  "contactConfirmationLink": {
+    "pageTitle": "Confirm my contact request",
+    "invalidTitle": "This confirmation link is no longer valid",
+    "invalidDescription": "Your request has not been sent to the manager yet. Get a new link by email to confirm it.",
+    "resend": "Get a new confirmation link",
+    "sent": "A new confirmation link has just been sent to the email address given in your request.",
+    "confirmed": "Your request is already confirmed: it has been sent to the manager.",
+    "gone": "This request no longer exists. You can make a new one from the residence page.",
+    "error": "The new link could not be sent, please try again.",
+    "search": "Find housing"
   }
 }

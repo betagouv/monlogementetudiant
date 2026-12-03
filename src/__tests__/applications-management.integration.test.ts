@@ -6,6 +6,7 @@ import { accommodations } from '../server/db/schema/accommodations'
 import { activityLog } from '../server/db/schema/activity-log'
 import { user } from '../server/db/schema/auth'
 import { bailleurAccommodationScopes } from '../server/db/schema/bailleur-accommodation-scopes'
+import { contactRequests } from '../server/db/schema/contacts'
 import { owners } from '../server/db/schema/owners'
 import { typologyDraft } from '../server/lib/typologies'
 import {
@@ -140,12 +141,12 @@ describe('bailleur.setApplicationsSuspended', () => {
     await expect(caller.contacts.create({ accommodationSlug: 'res-in', ...contactInput })).resolves.toBeDefined()
 
     const grid = await gestCaller().bailleur.listResidencesWithContactCounts({})
-    expect(grid.residences.map((r) => [r.slug, r.applicationsSuspended])).toEqual([
-      ['res-in', false],
-      ['res-out', true],
+    expect(grid.residences.map((r) => [r.slug, r.reception])).toEqual([
+      ['res-in', 'open'],
+      ['res-out', 'suspended'],
     ])
     const board = await gestCaller().bailleur.listContactsByResidence({ slug: 'res-out' })
-    expect(board.residence.applicationsSuspended).toBe(true)
+    expect(board.residence.reception).toBe('suspended')
   })
 
   it('une résidence suspendue refuse les candidatures DossierFacile', async () => {
@@ -185,6 +186,18 @@ describe('bailleur.setApplicationsSuspended', () => {
     await expect(ownerCaller.bailleur.setApplicationsSuspended({ slug: 'res-out', suspended: true })).rejects.toThrow(
       /pas ouverte aux candidatures/,
     )
+  })
+
+  it('refuse de reprendre une résidence dépubliée', async () => {
+    await getTestDb()
+      .update(accommodations)
+      .set({ published: false, applicationsSuspendedAt: new Date(), applicationsSuspensionReason: 'manual' })
+      .where(eq(accommodations.id, resIn.id))
+
+    await expect(ownerCaller.bailleur.setApplicationsSuspended({ slug: 'res-in', suspended: false })).rejects.toThrow(
+      /pas ouverte aux candidatures/,
+    )
+    expect((await readResidence(resIn.id)).applicationsSuspendedAt).not.toBeNull()
   })
 
   it('prévient les administrateurs du bailleur, sauf l’auteur', async () => {
@@ -227,6 +240,61 @@ describe('bailleur.setApplicationsSuspended', () => {
 
     const actions = (await getTestDb().select().from(activityLog)).map((l) => l.action).sort()
     expect(actions).toEqual(['accommodation.applications_resumed', 'accommodation.applications_suspended'])
+  })
+})
+
+describe('état de réception exposé au bailleur', () => {
+  const addVisibleContact = (accommodationId: number) =>
+    getTestDb()
+      .insert(contactRequests)
+      .values({
+        accommodationId,
+        firstname: 'Toto',
+        lastname: 'Tutu',
+        email: `toto-${crypto.randomUUID().slice(0, 6)}@test.com`,
+        confirmedAt: new Date(),
+      })
+
+  beforeEach(async () => {
+    const db = getTestDb()
+    await db
+      .update(accommodations)
+      .set({ applicationsSuspendedAt: new Date(), applicationsSuspensionReason: 'manual' })
+      .where(eq(accommodations.id, resOut.id))
+    const excluded = await createAccommodation({
+      slug: 'res-excluded',
+      name: 'Res Excluded',
+      ownerId: ownerAId,
+      acceptsApplications: false,
+    })
+    const unpublished = await createAccommodation({ slug: 'res-unpublished', name: 'Res Unpublished', ownerId: ownerAId, published: false })
+    await createAccommodation({ slug: 'res-unpublished-empty', name: 'Res Unpublished Empty', ownerId: ownerAId, published: false })
+    await addVisibleContact(excluded.id)
+    await addVisibleContact(unpublished.id)
+  })
+
+  it('donne l’état réel de chaque résidence dans la grille', async () => {
+    const { residences } = await ownerCaller.bailleur.listResidencesWithContactCounts({})
+
+    expect(Object.fromEntries(residences.map((r) => [r.slug, r.reception]))).toEqual({
+      'res-in': 'open',
+      'res-out': 'suspended',
+      'res-excluded': 'excluded',
+      'res-unpublished': 'unpublished',
+    })
+  })
+
+  it('donne l’état réel sur la page de la résidence', async () => {
+    expect((await ownerCaller.bailleur.listContactsByResidence({ slug: 'res-in' })).residence.reception).toBe('open')
+    expect((await ownerCaller.bailleur.listContactsByResidence({ slug: 'res-excluded' })).residence.reception).toBe('excluded')
+    expect((await ownerCaller.bailleur.listContactsByResidence({ slug: 'res-unpublished' })).residence.reception).toBe('unpublished')
+  })
+
+  it('indique si l’utilisateur peut gérer la liste de réception', async () => {
+    expect((await ownerCaller.bailleur.listContactsByResidence({ slug: 'res-in' })).residence.canManageReception).toBe(true)
+    expect(
+      (await gestCaller(['manage_applications']).bailleur.listContactsByResidence({ slug: 'res-in' })).residence.canManageReception,
+    ).toBe(false)
   })
 })
 

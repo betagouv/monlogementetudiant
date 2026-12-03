@@ -1,17 +1,18 @@
 import * as fs from 'node:fs'
-import * as path from 'node:path'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ETargetAudience } from '~/enums/target-audience'
 import { TYPOLOGIES } from '~/schemas/accommodations/typology'
 import { ZUpdateResidence } from '~/schemas/accommodations/update-residence'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
+import { accommodations, externalSources } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import type { CsvRow } from '~/server/lib/import/csv-parser'
 import { generateSourceId, normalizeEnum, parseCsvContent, toBool, toDecimal, toDigit, toUrl } from '~/server/lib/import/csv-parser'
+import { fetchRemoteImage } from '~/server/lib/import/fetch-remote-image'
 import { ensureCity, geocodeAddressVerified, geocodeImportRow, reverseGeocode } from '~/server/lib/import/geocoder'
+import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { resolveImportOwner, restartAvailabilityTracking } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
@@ -22,28 +23,6 @@ import type { ImportCommand, ImportOptions, ImportResult } from '../types'
 function parseCsv(filePath: string, limit?: number): CsvRow[] {
   const content = fs.readFileSync(filePath, 'utf-8')
   return parseCsvContent(content, limit)
-}
-
-function getExtFromUrl(url: string): string {
-  try {
-    const pathname = new URL(url).pathname
-    const ext = path.extname(pathname).replace('.', '').toLowerCase()
-    return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext) ? ext : 'jpg'
-  } catch {
-    return 'jpg'
-  }
-}
-
-function getMimeType(ext: string): string {
-  const map: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    avif: 'image/avif',
-  }
-  return map[ext] ?? 'image/jpeg'
 }
 
 async function processImages(picturesRaw: string, verbose?: boolean): Promise<string[]> {
@@ -64,15 +43,14 @@ async function processImages(picturesRaw: string, verbose?: boolean): Promise<st
         result.push(url)
       } else {
         if (verbose) console.log(`    Téléchargement image : ${url}`)
-        const response = await fetch(url)
-        if (!response.ok) {
-          if (verbose) console.log(`    ⚠ Image non accessible : ${url} (${response.status})`)
+        // Mêmes garde-fous que l'import depuis l'administration : hôte public, pas de redirection,
+        // taille plafonnée, image reconnue à ses octets.
+        const image = await fetchRemoteImage(url)
+        if (!image) {
+          if (verbose) console.log(`    ⚠ Image refusée ou non accessible : ${url}`)
           continue
         }
-        const buffer = Buffer.from(await response.arrayBuffer())
-        const ext = getExtFromUrl(url)
-        const key = generateAccommodationKey(ext)
-        const s3Url = await uploadFile({ key, body: buffer, contentType: getMimeType(ext) })
+        const s3Url = await uploadFile({ key: generateAccommodationKey(image.ext), body: image.body, contentType: image.contentType })
         result.push(s3Url)
       }
     } catch (error) {
@@ -280,6 +258,7 @@ const command: ImportCommand = {
         const lat = Number.parseFloat(row.latitude ?? '')
         const lng = Number.parseFloat(row.longitude ?? '')
         let geom: ReturnType<typeof sql> | null = null
+        let geomIsApproximate = false
         let resolvedAddress = row.address?.trim() ?? ''
         let resolvedCity = row.city?.trim() ?? ''
         let resolvedPostalCode = row.postal_code?.trim() ?? ''
@@ -308,6 +287,7 @@ const command: ImportCommand = {
           const geo = await geocodeImportRow(row.address ?? '', row.postal_code ?? '', row.city ?? '')
           if (geo) {
             geom = sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)`
+            geomIsApproximate = geo.approximate ?? false
             resolvedAddress = geo.address || resolvedAddress
             resolvedCity = geo.city || resolvedCity
             resolvedPostalCode = geo.postalCode || resolvedPostalCode
@@ -329,7 +309,7 @@ const command: ImportCommand = {
           address: resolvedAddress,
           postalCode: resolvedPostalCode,
           cityId: resolvedCityId,
-          ...(geom ? { geom } : {}),
+          ...(geom ? { geom, geomIsApproximate } : {}),
         }
 
         const typologyDrafts = TYPOLOGIES.map(({ type }) =>
@@ -373,7 +353,8 @@ const command: ImportCommand = {
           rentalChargesDetails: row.rental_charges_details?.trim() || null,
           scholarshipHoldersPriority: toBool(row.scholarship_holders_priority),
           socialHousingRequired: toBool(row.social_housing_required),
-          imagesUrls: imagesUrls.length > 0 ? imagesUrls : null,
+          // Images fournies mais toutes refusées ou injoignables : la galerie existante est gardée.
+          ...(imagesUrls.length === 0 && row.pictures?.trim() ? {} : { imagesUrls: imagesUrls.length > 0 ? imagesUrls : null }),
           externalUrl: toUrl(row.owner_url),
           externalReference: sourceId,
           ownerId: ownerId!,
@@ -393,35 +374,40 @@ const command: ImportCommand = {
 
         if (existingSource[0]) {
           const accommodationId = existingSource[0].accommodationId
-          await db.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
-          await syncTypologies(db, accommodationId, typologyDrafts)
-          // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
-          await db
-            .update(accommodations)
-            .set({ nbTotalApartments: accommodationData.nbTotalApartments })
-            .where(eq(accommodations.id, accommodationId))
-          await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
-          await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
+          await db.transaction(async (tx) => {
+            await tx.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
+            await syncTypologies(tx, accommodationId, typologyDrafts)
+            // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
+            await tx
+              .update(accommodations)
+              .set({ nbTotalApartments: accommodationData.nbTotalApartments })
+              .where(eq(accommodations.id, accommodationId))
+            await upsertMainAddress(tx, accommodationId, addressData)
+          })
           result.updated++
         } else {
           const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
-          const [newAccommodation] = await db
-            .insert(accommodations)
-            .values({ ...accommodationData, slug, createdAt: new Date() })
-            .returning({ id: accommodations.id })
+          // Tout ou rien : une résidence publiée sans adresse ni source externe serait recréée en doublon
+          // au passage suivant (ou bloquerait ses mises à jour).
+          await db.transaction(async (tx) => {
+            const [row] = await tx
+              .insert(accommodations)
+              .values({ ...accommodationData, slug, createdAt: new Date() })
+              .returning({ id: accommodations.id })
 
-          await syncTypologies(db, newAccommodation.id, typologyDrafts)
-          // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
-          await db
-            .update(accommodations)
-            .set({ nbTotalApartments: accommodationData.nbTotalApartments })
-            .where(eq(accommodations.id, newAccommodation.id))
-          await db.insert(accommodationAddresses).values({ accommodationId: newAccommodation.id, isMain: true, ...addressData })
+            await syncTypologies(tx, row.id, typologyDrafts)
+            // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
+            await tx
+              .update(accommodations)
+              .set({ nbTotalApartments: accommodationData.nbTotalApartments })
+              .where(eq(accommodations.id, row.id))
+            await upsertMainAddress(tx, row.id, addressData)
 
-          await db.insert(externalSources).values({
-            accommodationId: newAccommodation.id,
-            source,
-            sourceId,
+            await tx.insert(externalSources).values({
+              accommodationId: row.id,
+              source,
+              sourceId,
+            })
           })
           result.created++
         }

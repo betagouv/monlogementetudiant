@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <div className={authStyles.imageContainer}>
-        <Image className={authStyles.image} src={background} alt={t('labels.cta')} priority quality={100} />
+        <Image className={authStyles.image} src={background} alt="" priority quality={100} />
       </div>
       <div className={clsx(authStyles.container, 'fr-container')}>
         <h1>{t('ownerTitle')}</h1>
@@ -39,7 +39,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             priority="secondary"
             iconPosition="left"
             iconId="ri-calendar-line"
-            linkProps={{ href: calendlyUrl, target: '_blank', title: tA11y('linkNewWindow', { label: t('firstVisit.ownerCta') }) }}
+            linkProps={{
+              href: calendlyUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              'aria-label': tA11y('linkNewWindow', { label: t('firstVisit.ownerCta') }),
+            }}
           >
             {t('firstVisit.ownerCta')}
           </Button>

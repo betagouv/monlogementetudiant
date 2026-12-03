@@ -25,9 +25,10 @@ import { getTestDb } from './helpers/test-db'
 import './helpers/setup-integration'
 import { gestionnaireCallerFactory, ownerCaller } from './helpers/test-caller'
 
-const { warningEmail, suspendedEmail } = vi.hoisted(() => ({
+const { warningEmail, suspendedEmail, staleSuspendedEmail } = vi.hoisted(() => ({
   warningEmail: vi.fn().mockResolvedValue(undefined),
   suspendedEmail: vi.fn().mockResolvedValue(undefined),
+  staleSuspendedEmail: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('~/services/better-auth', async () => {
@@ -41,6 +42,7 @@ vi.mock('~/server/services/brevo', async () => {
     ...actual,
     sendApplicationsInactivityWarningEmail: warningEmail,
     sendApplicationsAutoSuspendedEmail: suspendedEmail,
+    sendApplicationsStaleAvailabilitySuspendedEmail: staleSuspendedEmail,
     sendApplicationsSuspendedEmail: vi.fn().mockResolvedValue(undefined),
   }
 })
@@ -89,6 +91,7 @@ beforeEach(async () => {
   await db.delete(activityLog)
   warningEmail.mockClear()
   suspendedEmail.mockClear()
+  staleSuspendedEmail.mockClear()
 
   await createUser({ id: 'test-owner-id', name: 'Test Owner', firstname: 'Alice', email: 'owner@test.com', role: 'owner' })
   const owner = await createOwner({
@@ -136,6 +139,22 @@ describe('runInactivityCheck — candidatures non traitées', () => {
     expect(row.applicationsSuspensionReason).toBe('unprocessed_applications')
     expect(row.applicationsSuspendedById).toBeNull()
     expect(suspendedEmail).toHaveBeenCalledTimes(2)
+    expect(staleSuspendedEmail).not.toHaveBeenCalled()
+  })
+
+  it('ne fait pas courir le préavis quand aucun destinataire n’a reçu l’alerte', async () => {
+    await addPendingContact(daysAgo(14))
+    // Les deux destinataires (administrateur et gestionnaire du périmètre) échouent.
+    warningEmail.mockRejectedValueOnce(new Error('Brevo indisponible')).mockRejectedValueOnce(new Error('Brevo indisponible'))
+
+    const result = await runInactivityCheck()
+
+    expect(result.failures.length).toBeGreaterThan(0)
+    expect((await readResidence()).unprocessedApplicationsWarnedAt).toBeNull()
+
+    // Brevo revenu : l'alerte part au passage suivant, et c'est elle qui ouvre le préavis.
+    expect(await runInactivityCheck()).toMatchObject({ warned: 1, suspended: 0 })
+    expect((await readResidence()).unprocessedApplicationsWarnedAt).not.toBeNull()
   })
 
   it('laisse tout le préavis à une résidence déjà en retard à la première alerte', async () => {
@@ -258,6 +277,27 @@ describe('runInactivityCheck — candidatures non traitées', () => {
     expect(await runInactivityCheck()).toMatchObject({ warned: 0 })
   })
 
+  it('ignore les résidences dépubliées', async () => {
+    await addPendingContact(daysAgo(15))
+    await getTestDb().update(accommodations).set({ published: false }).where(eq(accommodations.id, res.id))
+
+    expect(await runInactivityCheck()).toMatchObject({ warned: 0, suspended: 0 })
+    expect((await readResidence()).unprocessedApplicationsWarnedAt).toBeNull()
+  })
+
+  it('lève une suspension automatique résolue même sur une résidence dépubliée', async () => {
+    const contact = await addPendingContact(daysAgo(22))
+    await runInactivityCheck({ now: daysAgo(7) })
+    await runInactivityCheck()
+    expect((await readResidence()).applicationsSuspendedAt).not.toBeNull()
+    await getTestDb().update(accommodations).set({ published: false }).where(eq(accommodations.id, res.id))
+
+    const gestCaller = gestionnaireCallerFactory({ id: GEST_IN, email: 'gest-in@a.com', permissions: ['manage_applications'] })
+    await gestCaller.bailleur.updateContactStatus({ id: contact.id, status: EContactStatus.CONTACTE, source: EContactSource.CONTACT })
+
+    expect((await readResidence()).applicationsSuspendedAt).toBeNull()
+  })
+
   it('--dry-run n’écrit rien', async () => {
     await addPendingContact(daysAgo(15))
 
@@ -292,6 +332,12 @@ describe('runInactivityCheck — disponibilités', () => {
     expect(await runInactivityCheck()).toMatchObject({ warned: 1 })
     expect(await runInactivityCheck({ now: daysAhead(7) })).toMatchObject({ suspended: 1 })
     expect((await readResidence()).applicationsSuspensionReason).toBe('stale_availability')
+    expect(suspendedEmail).not.toHaveBeenCalled()
+    expect(staleSuspendedEmail).toHaveBeenCalledWith(
+      'owner@test.com',
+      expect.objectContaining({ residences: [expect.not.stringContaining(':')], url: expect.stringMatching(/\/bailleur\/residences$/) }),
+      expect.objectContaining({ reasons: ['stale_availability'] }),
+    )
 
     await ownerCaller.bailleur.updateAvailability({ slug: res.slug, availability: [{ type: 't1', nbAvailable: 2 }] })
 

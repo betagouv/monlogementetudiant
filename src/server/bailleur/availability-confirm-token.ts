@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { env } from '~/server/env'
+import { deriveSecret } from '~/server/utils/derived-secret'
 import { DAY_MS } from '~/utils/time'
 
 /**
@@ -26,7 +26,13 @@ export type TAvailabilityConfirmGrant = { userId: string; ownerId: number; onlyW
 
 export type TAvailabilityConfirmTokenResult = { ok: true; grant: TAvailabilityConfirmGrant } | { ok: false; reason: 'invalid' | 'expired' }
 
-const sign = (payload: string) => createHmac('sha256', env.AUTH_SECRET).update(`${PURPOSE}:${payload}`).digest('base64url')
+const sign = (payload: string, key: Buffer = deriveSecret('availability-confirm-token')) =>
+  createHmac('sha256', key).update(`${PURPOSE}:${payload}`).digest('base64url')
+
+const matches = (expected: string, received: Buffer) => {
+  const expectedBuffer = Buffer.from(expected)
+  return expectedBuffer.length === received.length && timingSafeEqual(expectedBuffer, received)
+}
 
 export const createAvailabilityConfirmToken = (
   { userId, ownerId, onlyWarned }: Omit<TAvailabilityConfirmGrant, 'issuedAt'>,
@@ -43,9 +49,8 @@ export const verifyAvailabilityConfirmToken = (token: string, now = new Date()):
   const [payload, signature, ...rest] = token.split('.')
   if (!payload || !signature || rest.length > 0) return { ok: false, reason: 'invalid' }
 
-  const expected = Buffer.from(sign(payload))
   const received = Buffer.from(signature)
-  if (expected.length !== received.length || !timingSafeEqual(expected, received)) return { ok: false, reason: 'invalid' }
+  if (!matches(sign(payload), received)) return { ok: false, reason: 'invalid' }
 
   let decoded: unknown
   try {
@@ -59,4 +64,19 @@ export const verifyAvailabilityConfirmToken = (token: string, now = new Date()):
 
   const { userId, ownerId, onlyWarned, iat } = parsed.data
   return { ok: true, grant: { userId, ownerId, onlyWarned, issuedAt: new Date(iat) } }
+}
+
+/**
+ * Destinataire désigné par un jeton, **sans en vérifier la signature ni l'expiration**. Ne sert qu'à
+ * renvoyer un lien neuf à l'adresse enregistrée de ce compte : rien n'est confirmé sur sa foi.
+ */
+export const readAvailabilityConfirmTokenRecipient = (token: string): { userId: string; ownerId: number } | null => {
+  const [payload] = token.split('.')
+  if (!payload) return null
+  try {
+    const parsed = ZPayload.safeParse(JSON.parse(Buffer.from(payload, 'base64url').toString()))
+    return parsed.success ? { userId: parsed.data.userId, ownerId: parsed.data.ownerId } : null
+  } catch {
+    return null
+  }
 }

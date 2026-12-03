@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAccommodation, createExternalSource, createOwner } from '~/__tests__/fixtures/factories'
 import { getTestDb } from '~/__tests__/helpers/test-db'
@@ -121,7 +121,7 @@ describe('import-fac-habitat integration', () => {
     expect(result.created).toBe(1)
     expect(result.errors).toHaveLength(0)
 
-    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Résidence Soleil'))
+    const [created] = await db.select().from(accommodations).where(eq(accommodations.name, 'Soleil'))
     expect(created).toBeDefined()
 
     const [addr] = await db.select().from(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, created!.id))
@@ -174,8 +174,86 @@ describe('import-fac-habitat integration', () => {
     expect(sources).toHaveLength(1)
 
     const acc = await db.select().from(accommodations).where(eq(accommodations.id, sources[0].accommodationId))
-    expect(acc[0].name).toBe('Résidence Lune Rénovée')
+    expect(acc[0].name).toBe('Lune Rénovée')
     expect((await loadTypologies(acc[0].id)).t1?.nbTotal).toBe(20)
+  })
+
+  it('places a new residence at its commune centre when the BAN is unreachable', async () => {
+    const db = getTestDb()
+
+    await createOwner({ name: 'Fac-Habitat', slug: 'fac-habitat-ban-down' })
+
+    const commune = {
+      nom: 'Lille',
+      code: '59350',
+      codeDepartement: '59',
+      codesPostaux: ['59800'],
+      population: 1,
+      centre: { coordinates: [3.06, 50.63] },
+    }
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.includes('/communes?codePostal=')) return { ok: true, status: 200, json: async () => [commune] }
+      throw new Error('BAN down')
+    })
+    await command.execute({
+      file: writeTmpJson([
+        makeResidence({ id: 88, name: 'Résidence Beffroi', address: '1 rue Faidherbe', postal_code: '59800', city: 'Lille' }),
+      ]),
+    })
+
+    const [source] = await db.select().from(externalSources).where(eq(externalSources.sourceId, '88'))
+    const [address] = await db
+      .select({ lng: sql<number | null>`ST_X(${accommodationAddresses.geom})` })
+      .from(accommodationAddresses)
+      .where(eq(accommodationAddresses.accommodationId, source!.accommodationId))
+    expect(address!.lng).toBeCloseTo(3.06)
+  })
+
+  it('keeps the known coordinates when geocoding fails on re-import', async () => {
+    const db = getTestDb()
+
+    await createOwner({ name: 'Fac-Habitat', slug: 'fac-habitat-geo' })
+
+    // Code postal propre à ce test : les communes d'un code postal sont mises en cache au niveau du module.
+    const residence = { id: 77, name: 'Résidence Étoile', address: '10 Rue de Marseille', postal_code: '69007', city: 'Lyon' }
+    const commune = {
+      nom: 'Lyon',
+      code: '69387',
+      codeDepartement: '69',
+      codesPostaux: ['69007'],
+      population: 1,
+      centre: { coordinates: [4.84, 45.75] },
+    }
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        url.includes('/communes?codePostal=')
+          ? [commune]
+          : {
+              features: [
+                {
+                  geometry: { type: 'Point', coordinates: [2.3522, 48.8566] },
+                  properties: { name: '10 Rue de Marseille', city: 'Lyon', citycode: '69387', postcode: '69007' },
+                },
+              ],
+            },
+    }))
+    await command.execute({ file: writeTmpJson([makeResidence(residence)]) })
+
+    // Géocodeur indisponible pendant tout le second passage.
+    mockFetch.mockRejectedValue(new Error('geocoder down'))
+    await command.execute({ file: writeTmpJson([makeResidence({ ...residence, nb_t1: 12 })]) })
+
+    const [source] = await db.select().from(externalSources).where(eq(externalSources.sourceId, '77'))
+    const addresses = await db
+      .select({ isMain: accommodationAddresses.isMain, lng: sql<number | null>`ST_X(${accommodationAddresses.geom})` })
+      .from(accommodationAddresses)
+      .where(eq(accommodationAddresses.accommodationId, source!.accommodationId))
+
+    expect(addresses).toHaveLength(1)
+    expect(addresses[0]!.isMain).toBe(true)
+    expect(addresses[0]!.lng).toBeCloseTo(2.3522)
   })
 
   it('creates owner if it does not exist', async () => {
@@ -298,7 +376,7 @@ describe('import-fac-habitat integration', () => {
     expect(result.created).toBe(1)
 
     const updated = await db.select().from(accommodations).where(eq(accommodations.id, existing.id))
-    expect(updated[0].name).toBe('Résidence Existante MAJ')
+    expect(updated[0].name).toBe('Existante Maj')
   })
 
   it('records errors without stopping the import', async () => {

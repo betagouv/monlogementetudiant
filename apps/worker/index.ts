@@ -1,7 +1,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { program } from 'commander'
+import { closeDb } from '~/server/db'
 import { CRON_COMMANDS, jobNameFromArgv, notifyCronFailure } from '~/server/jobs/cron-failure'
+import { skipJobRun } from '~/server/jobs/job-run'
+import { acquireCommandLock, type TCommandLock } from './command-lock'
 import { backfillAlertJobsCommand } from './commands/backfill-alert-jobs'
 import { backfillBrevoContacts } from './commands/backfill-brevo-contacts'
 import { backfillBrevoOwners } from './commands/backfill-brevo-owners'
@@ -23,6 +26,7 @@ import { importCrousSurfaces } from './commands/import-crous-surfaces'
 import { importCrousTypologies } from './commands/import-crous-typologies'
 import { migrate, postdeploy } from './commands/migrate'
 import { purgeContactRequests } from './commands/purge-contact-requests'
+import { purgeInactiveAccounts } from './commands/purge-inactive-accounts'
 import { purgeLogs } from './commands/purge-logs'
 import { resetStaleAvailabilityCommand } from './commands/reset-stale-availability'
 import { seedAlertSnapshotCommand } from './commands/seed-alert-snapshot'
@@ -143,7 +147,14 @@ program
   .option('--dry-run', 'Simuler sans modifier la BDD')
   .option('--verbose', 'Afficher les residences traitees')
   .option('--limit <n>', 'Limiter le nombre de residences du fichier', parseInt)
-  .action((file, opts) => importCrousRents(file, opts))
+  .option('--report <path>', 'Ecrire un rapport CSV avant/apres des loyers par typologie')
+  .action(async (file, opts) => {
+    try {
+      await importCrousRents(file, opts)
+    } finally {
+      await closeDb()
+    }
+  })
 
 program
   .command('import-crous-typologies <file>')
@@ -321,6 +332,10 @@ program
   .command('capture-availability-snapshot')
   .description('Fige le relevé mensuel du suivi des disponibilités par gestionnaire (progression dans le temps)')
   .option('--dry-run', 'Compter sans écrire en BDD')
+  .option(
+    '--date <AAAA-MM-JJ>',
+    "Enregistrer le relevé à cette date (remplace celui qui s'y trouve), avec l'état actuel des disponibilités",
+  )
   .action((opts) => captureAvailabilitySnapshotCommand(opts))
 
 program
@@ -328,6 +343,12 @@ program
   .description('Purge RGPD : supprime les demandes visiteur non confirmées, anonymise les demandes expirées')
   .option('--dry-run', 'Compter sans modifier la BDD')
   .action((opts) => purgeContactRequests(opts))
+
+program
+  .command('purge-inactive-accounts')
+  .description('Purge RGPD : supprime les comptes étudiants sans connexion depuis 24 mois (données en cascade + contact Brevo)')
+  .option('--dry-run', 'Compter sans modifier la BDD')
+  .action((opts) => purgeInactiveAccounts(opts))
 
 program
   .command('verify-ramsese')
@@ -388,9 +409,20 @@ const positiveInt = (value: string | undefined): number | null => {
 async function main() {
   const startedAt = new Date()
   const job = jobNameFromArgv(process.argv)
+  const jobRunId = positiveInt(process.env.JOB_RUN_ID)
+  let lock: TCommandLock | null = null
   try {
+    // Une seule exécution à la fois par commande planifiée, lancée par le cron ou à la main.
+    if (CRON_COMMANDS.has(job)) {
+      lock = await acquireCommandLock(job)
+      if (!lock) {
+        console.warn(`« ${job} » tourne déjà : ce passage est ignoré.`)
+        if (jobRunId !== null) await skipJobRun(jobRunId)
+        return
+      }
+    }
     await trackJobRun({
-      jobRunId: positiveInt(process.env.JOB_RUN_ID),
+      jobRunId,
       timeoutMs: positiveInt(process.env.JOB_TIMEOUT_MS),
       job,
       startedAt,
@@ -407,6 +439,8 @@ async function main() {
     }
 
     process.exitCode = 1
+  } finally {
+    await lock?.release().catch(() => undefined)
   }
 }
 

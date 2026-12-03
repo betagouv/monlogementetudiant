@@ -86,7 +86,7 @@ describe('import-initiall integration', () => {
 
     const [created] = await db.select().from(accommodations).where(eq(accommodations.id, sources[0].accommodationId))
     expect(created).toBeDefined()
-    expect(created!.name).toBe('Résidence Initiall Test')
+    expect(created!.name).toBe('Initiall Test')
   })
 
   it('slug must not change on re-import with same name', async () => {
@@ -115,5 +115,37 @@ describe('import-initiall integration', () => {
 
     const [updated] = await db.select().from(accommodations).where(eq(accommodations.id, created!.id))
     expect(updated!.slug).toBe(originalSlug)
+  })
+
+  it('échoue au lieu de se déclarer réussi quand une page de l’API est en erreur', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}), headers: new Headers() })
+
+    await expect(command.execute({})).rejects.toThrow('page 1 en erreur (503)')
+  })
+
+  it('ne réimporte pas la galerie d’une résidence qui a déjà des images', async () => {
+    const db = getTestDb()
+    const residence = makeResidence({ id: 3001, acf: { ...makeResidence().acf, gallery: [{ url: 'https://initiall.immo/a.jpg' }] } })
+    // Réponses selon l'URL : l'ordre des appels au géocodeur n'a pas d'importance ici (coordonnées fournies).
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.startsWith('https://initiall.immo/wp-json')) {
+        return { ok: true, json: async () => [residence], headers: new Headers({ 'x-wp-totalpages': '1' }) }
+      }
+      if (url.endsWith('/a.jpg')) {
+        return { ok: true, headers: new Headers({ 'content-type': 'image/jpeg' }), arrayBuffer: async () => new ArrayBuffer(8) }
+      }
+      return { ok: false, status: 404, json: async () => ({}), headers: new Headers() }
+    })
+
+    await command.execute({})
+    const [source] = await db.select().from(externalSources).where(eq(externalSources.sourceId, '3001'))
+    const [first] = await db.select().from(accommodations).where(eq(accommodations.id, source!.accommodationId))
+    expect(first!.imagesUrls).toHaveLength(1)
+
+    // Second passage : la galerie n'est ni retéléchargée ni remplacée.
+    await command.execute({})
+    const [second] = await db.select().from(accommodations).where(eq(accommodations.id, source!.accommodationId))
+    expect(second!.imagesUrls).toEqual(first!.imagesUrls)
+    expect(mockFetch.mock.calls.filter(([url]) => String(url).endsWith('/a.jpg'))).toHaveLength(1)
   })
 })

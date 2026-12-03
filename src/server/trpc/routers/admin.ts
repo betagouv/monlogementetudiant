@@ -43,6 +43,7 @@ import { nextRunAt } from '~/server/jobs/next-run'
 import { logActivity } from '~/server/services/activity-logger'
 import { sendAdminResetPasswordEmail, sendOwnerWelcomeEmail } from '~/server/services/brevo'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
+import { deleteUserAccount } from '~/server/users/delete-account'
 import { findAvailableSlug } from '~/server/utils/slug'
 import { adminProcedure, createTRPCRouter } from '../init'
 import { adminAvailabilityRouter } from './admin-availability'
@@ -255,28 +256,28 @@ const usersRouter = createTRPCRouter({
 
       // Plafond d'administrateurs : uniquement sur une promotion, et seulement si le compte est deja
       // rattache a un bailleur (sinon le rattachement passera par `linkToOwner`, qui controle aussi).
-      if (
-        nextRole === 'owner' &&
-        updateData.bailleurRole === 'administrator' &&
-        current.bailleurRole !== 'administrator' &&
-        current.ownerId != null
-      ) {
-        await assertAdministratorSlotAvailable(current.ownerId, current.id)
-      }
+      const promotesIn =
+        nextRole === 'owner' && updateData.bailleurRole === 'administrator' && current.bailleurRole !== 'administrator'
+          ? current.ownerId
+          : null
 
       updateData.updatedAt = new Date()
 
-      const [updated] = await db.update(user).set(updateData).where(eq(user.id, id)).returning()
+      const updated = await db.transaction(async (tx) => {
+        if (promotesIn != null) await assertAdministratorSlotAvailable(tx, promotesIn, current.id)
+        const [row] = await tx.update(user).set(updateData).where(eq(user.id, id)).returning()
+        return row
+      })
 
       return updated
     }),
 
   delete: adminProcedure.input(z.object({ id: z.string() })).mutation(async ({ input }) => {
-    const [deleted] = await db.delete(user).where(eq(user.id, input.id)).returning({ id: user.id })
+    const deleted = await deleteUserAccount(input.id)
     if (!deleted) {
       throw new TRPCError({ code: 'NOT_FOUND', message: (await getAdminErrorTranslations())('userNotFound') })
     }
-    return deleted
+    return { id: deleted.id }
   }),
 
   linkToOwner: adminProcedure.input(z.object({ userId: z.string(), ownerId: z.number() })).mutation(async ({ input }) => {
@@ -290,15 +291,17 @@ const usersRouter = createTRPCRouter({
 
     // Point de passage oblige : `users.create` ne rattache aucun bailleur, c'est ici que le plafond
     // d'administrateurs peut etre verifie avant qu'un compte n'entre dans un bailleur.
-    if (target.role === 'owner' && target.bailleurRole === 'administrator') {
-      await assertAdministratorSlotAvailable(input.ownerId, input.userId)
-    }
-
-    const [updated] = await db
-      .update(user)
-      .set({ ownerId: input.ownerId, updatedAt: new Date() })
-      .where(eq(user.id, input.userId))
-      .returning()
+    const updated = await db.transaction(async (tx) => {
+      if (target.role === 'owner' && target.bailleurRole === 'administrator') {
+        await assertAdministratorSlotAvailable(tx, input.ownerId, input.userId)
+      }
+      const [row] = await tx
+        .update(user)
+        .set({ ownerId: input.ownerId, updatedAt: new Date() })
+        .where(eq(user.id, input.userId))
+        .returning()
+      return row
+    })
 
     return updated
   }),
@@ -1250,8 +1253,8 @@ const ownerUsageRouter = createTRPCRouter({
   activityLog: adminProcedure
     .input(
       z.object({
-        page: z.number().default(1),
-        pageSize: z.number().default(PAGE_SIZE),
+        page: z.number().int().min(1).default(1),
+        pageSize: z.number().int().min(1).max(100).default(PAGE_SIZE),
         action: z.string().optional(),
         ownerId: z.number().optional(),
         from: z.string().optional(),

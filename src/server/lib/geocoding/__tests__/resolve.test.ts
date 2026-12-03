@@ -96,6 +96,24 @@ describe('resolveAddressLocation', () => {
     expect(decision.inseeCode).toBe('02691')
   })
 
+  it('ne remplace pas le point par le centre de la commune quand la BAN ne répond pas', async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => [
+          { nom: 'Lille', code: '59350', codeDepartement: '59', population: 236000, centre: { coordinates: [3.0469, 50.6311] } },
+        ],
+      })
+      .mockRejectedValue(new Error('BAN down'))
+
+    const decision = await resolveAddressLocation({ address: '1 rue Nationale', postalCode: '59000', cityName: 'Lille' })
+
+    expect(decision).toMatchObject({ action: 'flag', reason: 'geocoder-unavailable' })
+    // Centre de la commune proposé en secours, pour une adresse qui n'a encore aucune coordonnée.
+    expect(decision.action === 'flag' && decision.fallback).toMatchObject({ lat: 50.6311, lng: 3.0469, confidence: 'commune' })
+  })
+
   it('retient le candidat dont le code commune appartient au code postal', async () => {
     mockApis(
       [{ nom: 'Orsay', code: '91471', codeDepartement: '91', population: 16000, centre: { coordinates: [2.18, 48.7] } }],

@@ -16,7 +16,7 @@ export const createZCreateResidence = (t: TSchemaTranslator = frSchemaTranslator
           }),
         )
         .min(1, t('errors.addressesRequired')),
-      externalUrl: z.url(t('errors.urlInvalid')).min(1, t('errors.externalUrlRequired')),
+      externalUrl: z.url({ protocol: /^https?$/, error: t('errors.urlInvalid') }).min(1, t('errors.externalUrlRequired')),
       imagesFiles: z.array(z.instanceof(File)).optional(),
       typologies: createZTypologies(t),
     })

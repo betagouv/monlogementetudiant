@@ -27,6 +27,12 @@ export const alertJobs = pgTable(
     sentAt: timestamp('sent_at', { withTimezone: true }),
     error: text(),
     sendId: uuid('send_id'),
+    /**
+     * Posé quand un envoi réserve la ligne, avant l'appel à Brevo. Une ligne réservée n'est plus
+     * reprise par une relance : si l'e-mail est parti mais que la ligne n'a pas pu passer à `sent`,
+     * la relance ne le renvoie pas. Remis à NULL quand Brevo refuse l'envoi.
+     */
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
     failureReportedAt: timestamp('failure_reported_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },

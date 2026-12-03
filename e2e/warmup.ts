@@ -12,8 +12,16 @@ const ROUTES = [
   '/simuler-budget',
   '/se-connecter',
   '/gestionnaire/se-connecter',
+  '/connexion/verification',
+  '/s-inscrire',
+  '/api/contacts/confirmer',
+  '/demande-de-contact/lien-invalide',
+  '/disponibilites/confirmer',
+  '/api/disponibilites/confirmer',
   '/mon-espace/tableau-de-bord',
   '/mon-espace/favoris',
+  '/mon-espace/alertes',
+  '/mon-espace/mon-budget',
   '/mon-espace/to-do',
   '/mon-espace/informations-personnelles',
   '/bailleur/tableau-de-bord',
@@ -21,6 +29,8 @@ const ROUTES = [
   '/bailleur/residences/nouvelle-residence',
   '/bailleur/residences/residence-e2e-du-centre',
   '/bailleur/disponibilites/confirmer',
+  // Route API appelée à la création d'une résidence.
+  '/api/accommodations/my',
 ]
 
 export default async function warmup() {

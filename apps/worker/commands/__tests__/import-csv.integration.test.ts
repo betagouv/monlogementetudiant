@@ -40,6 +40,12 @@ vi.mock('~/server/services/s3', () => ({
   generateAccommodationKey: vi.fn((ext: string) => `accommodations/mock-uuid.${ext}`),
 }))
 
+vi.mock('node:dns/promises', () => ({
+  lookup: vi.fn(async () => [{ address: '203.0.113.10', family: 4 }]),
+}))
+
+const jpegResponse = () => new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(96).fill(0)]), { status: 200 })
+
 vi.mock('~/server/lib/import/geocoder', async (importOriginal) => {
   const original = await importOriginal<typeof import('~/server/lib/import/geocoder')>()
   return {
@@ -536,16 +542,13 @@ describe('import-csv integration', () => {
     const db = getTestDb()
 
     // Mock the external image download
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(100),
-    })
+    mockFetch.mockResolvedValueOnce(jpegResponse())
 
     const filePath = writeTmpCsv([makeRow({ pictures: 'https://flatbay.fr/images/photo.jpg' })])
 
     await command.execute({ file: filePath, source: 'test-ext-pic' })
 
-    expect(mockFetch).toHaveBeenCalledWith('https://flatbay.fr/images/photo.jpg')
+    expect(mockFetch).toHaveBeenCalledWith(new URL('https://flatbay.fr/images/photo.jpg'), expect.anything())
 
     const accs = await db.select().from(accommodations)
     expect(accs[0].imagesUrls).toHaveLength(1)
@@ -566,6 +569,27 @@ describe('import-csv integration', () => {
     expect(accs[0].imagesUrls).toHaveLength(2)
   })
 
+  it('keeps the existing gallery when every picture of the re-import is refused', async () => {
+    const db = getTestDb()
+
+    mockFetch.mockResolvedValueOnce(jpegResponse())
+    await command.execute({
+      file: writeTmpCsv([makeRow({ pictures: 'https://flatbay.fr/images/photo.jpg' })]),
+      source: 'test-keep-gallery',
+    })
+    const [before] = await db.select().from(accommodations)
+    expect(before.imagesUrls).toHaveLength(1)
+
+    mockFetch.mockResolvedValueOnce(new Response('<html>not an image</html>', { status: 200 }))
+    await command.execute({
+      file: writeTmpCsv([makeRow({ pictures: 'https://flatbay.fr/images/broken.jpg' })]),
+      source: 'test-keep-gallery',
+    })
+
+    const [after] = await db.select().from(accommodations)
+    expect(after.imagesUrls).toEqual(before.imagesUrls)
+  })
+
   it('re-uploads staging S3 images when running in prod', async () => {
     const db = getTestDb()
 
@@ -575,17 +599,14 @@ describe('import-csv integration', () => {
     // Image URL from staging bucket
     const stagingUrl = 'https://monlogementetudiant-s3-staging.s3.gra.io.cloud.ovh.net/accommodations/image1.jpg'
 
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      arrayBuffer: async () => new ArrayBuffer(100),
-    })
+    mockFetch.mockResolvedValueOnce(jpegResponse())
 
     const filePath = writeTmpCsv([makeRow({ pictures: stagingUrl })])
 
     await command.execute({ file: filePath, source: 'test-staging-to-prod' })
 
     // Should have fetched (re-downloaded) the staging image
-    expect(mockFetch).toHaveBeenCalledWith(stagingUrl)
+    expect(mockFetch).toHaveBeenCalledWith(new URL(stagingUrl), expect.anything())
 
     const accs = await db.select().from(accommodations)
     expect(accs[0].imagesUrls).toHaveLength(1)

@@ -1,3 +1,7 @@
+.label {
+  color: var(--text-default-grey);
+}
+
 .partnerLogoItem {
   width: 243px;
   height: 109px;

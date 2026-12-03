@@ -1,15 +1,17 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { EResidenceType } from '~/enums/residence-type'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources, importBlocklist } from '~/server/db/schema'
+import { accommodations, externalSources, importBlocklist } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import { ensureCity, geocodeAddressVerified } from '~/server/lib/import/geocoder'
+import { omitNullish, upsertMainAddress } from '~/server/lib/import/main-address'
 import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/import/resolve-owner'
 import { mergeTypologies, syncTypologies, type TypologyPatch, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { findAvailableSlug } from '~/server/utils/slug'
+import { normalizeAccommodationName } from '~/utils/normalize-accommodation-name'
 import { parseDecimal } from '~/utils/parse-decimal'
 import type { ImportCommand, ImportOptions, ImportResult } from '../types'
 import { pushResidenceEntry } from './import-utils'
@@ -62,10 +64,6 @@ function normalizeResidence(residence: IbailResidence) {
     imageSources: residence.images ?? residence.pictures ?? [],
     externalUrl: residence.url ?? availability?.url ?? OWNER_URL,
   }
-}
-
-function omitNullish<T extends Record<string, unknown>>(data: T): Partial<T> {
-  return Object.fromEntries(Object.entries(data).filter(([, value]) => value != null)) as Partial<T>
 }
 
 async function fetchResidences(options: ImportOptions): Promise<IbailResidence[]> {
@@ -172,7 +170,7 @@ const command: ImportCommand = {
         }
 
         const existingSource = await db
-          .select({ accommodationId: externalSources.accommodationId, slug: accommodations.slug })
+          .select({ accommodationId: externalSources.accommodationId, slug: accommodations.slug, name: accommodations.name })
           .from(externalSources)
           .innerJoin(accommodations, eq(accommodations.id, externalSources.accommodationId))
           .where(and(eq(externalSources.source, IBAIL_SOURCE), eq(externalSources.sourceId, residence.key)))
@@ -199,7 +197,7 @@ const command: ImportCommand = {
           address: geo?.address ?? residence.address.trim(),
           postalCode: resolvedPostalCode,
           cityId: resolvedCityId,
-          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)` } : {}),
+          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)`, geomIsApproximate: geo.approximate } : {}),
         }
 
         // ARPEJ/iBail exposes a single (T1) typology per residence.
@@ -242,52 +240,50 @@ const command: ImportCommand = {
           const accommodationId = existingSource[0].accommodationId
           const updateData: Partial<typeof accommodations.$inferInsert> = {
             ...omitNullish(accommodationData),
+            name: normalizeAccommodationName(existingSource[0].name),
             ...(accommodationData.description ? splitDescription(accommodationData.description) : {}),
             ...(imageUrls.length > 0 ? { imagesUrls: imageUrls } : {}),
           }
 
-          await db.update(accommodations).set(updateData).where(eq(accommodations.id, accommodationId))
-          // Partial merge: only the fields ARPEJ actually provides (non-nullish) overwrite the T1 row.
-          await mergeTypologies(db, accommodationId, [{ type: 't1', ...omitNullish(t1Fields) } satisfies TypologyPatch])
-
-          const existingAddress = await db
-            .select({ id: accommodationAddresses.id })
-            .from(accommodationAddresses)
-            .where(and(eq(accommodationAddresses.accommodationId, accommodationId), eq(accommodationAddresses.isMain, true)))
-            .limit(1)
-          const addressUpdateData = omitNullish(addressData)
-
-          if (existingAddress[0]) {
-            await db.update(accommodationAddresses).set(addressUpdateData).where(eq(accommodationAddresses.id, existingAddress[0].id))
-          } else {
-            await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
-          }
+          await db.transaction(async (tx) => {
+            await tx.update(accommodations).set(updateData).where(eq(accommodations.id, accommodationId))
+            // Partial merge: only the fields ARPEJ actually provides (non-nullish) overwrite the T1 row.
+            await mergeTypologies(tx, accommodationId, [{ type: 't1', ...omitNullish(t1Fields) } satisfies TypologyPatch], {
+              availabilityFeed: t1Fields.nbAvailable != null,
+            })
+            await upsertMainAddress(tx, accommodationId, addressData)
+          })
           result.updated++
           pushResidenceEntry(result.residences!, { name: residence.title, slug: existingSource[0].slug, city: cityName, action: 'updated' })
         } else {
-          const slug = await findAvailableSlug(generateSlug(residence.title), db, accommodations)
-          const [newAccommodation] = await db
-            .insert(accommodations)
-            .values({
-              ...accommodationData,
-              ...splitDescription(accommodationData.description),
-              name: residence.title,
-              imagesUrls: imageUrls.length > 0 ? imageUrls : null,
-              slug,
-              createdAt: new Date(),
+          const name = normalizeAccommodationName(residence.title)
+          const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
+          // Tout ou rien : une résidence publiée sans adresse ni source externe serait recréée en doublon
+          // au passage suivant (ou bloquerait ses mises à jour).
+          await db.transaction(async (tx) => {
+            const [row] = await tx
+              .insert(accommodations)
+              .values({
+                ...accommodationData,
+                ...splitDescription(accommodationData.description),
+                name,
+                imagesUrls: imageUrls.length > 0 ? imageUrls : null,
+                slug,
+                createdAt: new Date(),
+              })
+              .returning({ id: accommodations.id })
+            await syncTypologies(tx, row.id, [typologyDraft('t1', t1Fields)], { availabilityFeed: true })
+
+            await upsertMainAddress(tx, row.id, addressData)
+
+            await tx.insert(externalSources).values({
+              accommodationId: row.id,
+              source: IBAIL_SOURCE,
+              sourceId: residence.key,
             })
-            .returning({ id: accommodations.id })
-          await syncTypologies(db, newAccommodation.id, [typologyDraft('t1', t1Fields)])
-
-          await db.insert(accommodationAddresses).values({ accommodationId: newAccommodation.id, isMain: true, ...addressData })
-
-          await db.insert(externalSources).values({
-            accommodationId: newAccommodation.id,
-            source: IBAIL_SOURCE,
-            sourceId: residence.key,
           })
           result.created++
-          pushResidenceEntry(result.residences!, { name: residence.title, slug, city: cityName, action: 'created' })
+          pushResidenceEntry(result.residences!, { name, slug, city: cityName, action: 'created' })
         }
       } catch (error) {
         const msg = `${residence.title} (${residence.key}): ${error instanceof Error ? error.message : String(error)}`

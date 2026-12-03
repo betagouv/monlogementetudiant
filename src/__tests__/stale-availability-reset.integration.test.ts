@@ -38,6 +38,7 @@ vi.mock('~/server/services/brevo', async () => {
     sendAvailabilityMonthlyRecapEmail: vi.fn().mockResolvedValue(undefined),
     sendApplicationsInactivityWarningEmail: vi.fn().mockResolvedValue(undefined),
     sendApplicationsAutoSuspendedEmail: vi.fn().mockResolvedValue(undefined),
+    sendApplicationsStaleAvailabilitySuspendedEmail: vi.fn().mockResolvedValue(undefined),
   }
 })
 
@@ -81,7 +82,7 @@ describe('runStaleAvailabilityReset — bailleurs sans parcours', () => {
   it('ne fait rien avant 30 jours', async () => {
     await stampAvailability(daysAgo(29))
 
-    expect(await runStaleAvailabilityReset()).toEqual({ warned: 0, reset: 0, cleared: 0, failures: [] })
+    expect(await runStaleAvailabilityReset()).toEqual({ warned: 0, reset: 0, expired: 0, cleared: 0, failures: [] })
   })
 
   it('alerte à 30 jours avec un lien vers les résidences et la date limite, sans toucher aux disponibilités', async () => {
@@ -145,7 +146,23 @@ describe('runStaleAvailabilityReset — bailleurs sans parcours', () => {
     expect(row.nbAvailableApartments).toBeNull()
     expect(row.nbTotalApartments).toBe(15)
     expect(row.staleAvailabilityWarnedAt).toBeNull()
+    expect(row.availabilityResetAt).toBeInstanceOf(Date)
     expect(await readActions()).toEqual(['accommodation.availability_auto_reset', 'accommodation.availability_reset_warned'])
+  })
+
+  it('relance 30 jours après le passage en « non communiquée », pas avant', async () => {
+    await stampAvailability(daysAgo(30))
+    await runStaleAvailabilityReset()
+    await runStaleAvailabilityReset({ now: daysAhead(7) })
+    resetWarningEmail.mockClear()
+
+    expect(await runStaleAvailabilityReset({ now: daysAhead(8) })).toMatchObject({ warned: 0 })
+    expect(await runStaleAvailabilityReset({ now: daysAhead(37) })).toMatchObject({ warned: 1 })
+    expect(resetWarningEmail).toHaveBeenCalledWith(
+      'owner@test.com',
+      expect.objectContaining({ residences: [expect.objectContaining({ name: 'Res A', unset: true, incomplete: true })] }),
+      { force: false },
+    )
   })
 
   it('lève l’alerte quand le bailleur confirme ses disponibilités', async () => {
@@ -457,14 +474,53 @@ describe('parcours des e-mails de disponibilités', () => {
     expect(byEmail).toEqual({ 'owner@test.com': ['Res A', 'Res B'], 'gest@test.com': ['Res B'] })
   })
 
-  it('n’alerte ni n’avertit pour une résidence sans disponibilités renseignées', async () => {
+  it('alerte une résidence sans disponibilités renseignées, sans avis d’effacement, puis la relance 30 jours plus tard', async () => {
     await getTestDb().update(accommodationTypologies).set({ nbAvailable: null }).where(eq(accommodationTypologies.accommodationId, res.id))
+    const now = new Date()
 
-    await runStaleAvailabilityReset()
-    await runStaleAvailabilityReset({ now: daysAhead(7) })
+    expect(await runStaleAvailabilityReset({ now })).toMatchObject({ warned: 1 })
+    expect(resetWarningEmail).toHaveBeenCalledExactlyOnceWith(
+      'owner@test.com',
+      expect.objectContaining({
+        residences: [expect.objectContaining({ name: 'Res A', unset: true, incomplete: true })],
+        deadline: new Date(now.getTime() + 7 * DAY_MS),
+      }),
+      { force: false },
+    )
 
-    expect(resetWarningEmail).not.toHaveBeenCalled()
+    expect(await runStaleAvailabilityReset({ now: daysAhead(7) })).toMatchObject({ expired: 1, reset: 0 })
     expect(resetDoneEmail).not.toHaveBeenCalled()
+    expect(await readResidence()).toMatchObject({ staleAvailabilityWarnedAt: null, availabilityResetAt: null })
+    expect((await readResidence()).availabilityReminderExpiredAt).toBeInstanceOf(Date)
+    expect(await readActions()).toEqual(['accommodation.availability_reminder_expired', 'accommodation.availability_reset_warned'])
+
+    expect(await runStaleAvailabilityReset({ now: daysAhead(36) })).toMatchObject({ warned: 0 })
+    expect(await runStaleAvailabilityReset({ now: daysAhead(37) })).toMatchObject({ warned: 1 })
+  })
+
+  it('n’alerte pas une résidence non publiée sans disponibilités renseignées', async () => {
+    await getTestDb().update(accommodationTypologies).set({ nbAvailable: null }).where(eq(accommodationTypologies.accommodationId, res.id))
+    await getTestDb().update(accommodations).set({ published: false }).where(eq(accommodations.id, res.id))
+
+    expect(await runStaleAvailabilityReset()).toMatchObject({ warned: 0 })
+  })
+
+  it('le lien de l’e-mail d’une résidence partiellement renseignée passe les typologies vides à zéro', async () => {
+    await stampAvailability(daysAgo(30))
+    await getTestDb().update(accommodationTypologies).set({ nbAvailable: null }).where(eq(accommodationTypologies.type, 't2'))
+    await runStaleAvailabilityReset()
+
+    expect(resetWarningEmail).toHaveBeenCalledWith(
+      'owner@test.com',
+      expect.objectContaining({ residences: [expect.objectContaining({ unset: false, incomplete: true })] }),
+      { force: false },
+    )
+    expect(await confirmFromEmail(tokenFromWarning())).toEqual({ ok: true, confirmed: 1, skipped: 0 })
+    expect((await readTypologies()).map((t) => [t.type, t.nbAvailable]).sort()).toEqual([
+      ['t1', 2],
+      ['t2', 0],
+    ])
+    expect((await readResidence()).staleAvailabilityWarnedAt).toBeNull()
   })
 
   it('une résidence passée en « non communiquée » sort du récap mensuel', async () => {

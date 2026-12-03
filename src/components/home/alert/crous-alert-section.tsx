@@ -20,7 +20,8 @@ export const CrousAlertSection = async () => {
         severity="info"
         as="h2"
         title={tHome.rich('crousAlert.title', { link: linkRenderer }) as string}
-        description={tHome.rich('crousAlert.description', { link: linkRenderer }) as string}
+        // Description riche : le DSFR la rend dans un <div> faute de chaîne ; on force un paragraphe (RGAA 8.9).
+        description={<p className="fr-mb-0">{tHome.rich('crousAlert.description', { link: linkRenderer })}</p>}
         classes={{ root: 'fr-background-default--grey' }}
       />
     </section>

@@ -8,8 +8,8 @@ export const ZReportAccommodationForm = z.object({
   details: z
     .string()
     .trim()
-    .max(REPORT_DETAILS_MAX_LENGTH, { message: `Les précisions ne doivent pas dépasser ${REPORT_DETAILS_MAX_LENGTH} caractères` })
-    .optional(),
+    .min(1, { message: 'Veuillez préciser votre signalement' })
+    .max(REPORT_DETAILS_MAX_LENGTH, { message: `Les précisions ne doivent pas dépasser ${REPORT_DETAILS_MAX_LENGTH} caractères` }),
 })
 export type TReportAccommodationForm = z.infer<typeof ZReportAccommodationForm>
 

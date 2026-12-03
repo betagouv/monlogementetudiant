@@ -23,7 +23,7 @@ import { useResidenceFormInvalid } from '~/hooks/use-residence-form-invalid'
 import { useUpdateResidenceDetails } from '~/hooks/use-update-residence-details'
 import { trackEvent } from '~/lib/tracking'
 import { TAccomodationMy } from '~/schemas/accommodations/accommodations'
-import { createZUpdateResidence, TUpdateResidence } from '~/schemas/accommodations/update-residence'
+import { createZUpdateResidenceForm, TUpdateResidence } from '~/schemas/accommodations/update-residence'
 import { formatFrenchPhoneNumber } from '~/utils/phone-number'
 import { typologyFormDefaults } from '~/utils/typology-form-defaults'
 import styles from './update-residence-form.module.css'
@@ -31,7 +31,7 @@ import styles from './update-residence-form.module.css'
 export const UpdateResidenceForm = ({ accommodation }: { accommodation: TAccomodationMy }) => {
   const t = useTranslations('bailleur.residences.details.form')
   const tSchemas = useTranslations('schemas')
-  const schema = useMemo(() => createZUpdateResidence(tSchemas), [tSchemas])
+  const schema = useMemo(() => createZUpdateResidenceForm(tSchemas), [tSchemas])
   const format = useFormatter()
   const { city } = accommodation
   const redirectUri = `/trouver-un-logement-etudiant/ville/${encodeURIComponent(city)}/${accommodation.slug}`

@@ -14,12 +14,27 @@ export const envSchema = z.object({
   // Core
   BASE_URL: z.url(),
   AUTH_SECRET: z.string().min(1),
+  // Proxys devant l'application (IP ou CIDR, séparés par des virgules), p. ex. les routeurs Scalingo.
+  // Sans eux, Better Auth ignore tout X-Forwarded-For à plusieurs valeurs et range ces requêtes
+  // dans une file de limitation commune, qu'un tiers peut saturer.
+  AUTH_TRUSTED_PROXIES: z.preprocess(
+    (v) =>
+      typeof v === 'string' && v.trim() !== ''
+        ? v
+            .split(',')
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+        : undefined,
+    z.array(z.string().min(1)).optional(),
+  ),
   DATABASE_URL: z.string().min(1),
 
   // Nombre maximum de connexions ouvertes par process (voir `src/server/db/index.ts`). Laisser vide
   // pour la valeur par défaut, qui dépend du type de process : le plafond de la base est partagé
   // entre tous les containers, tous les one-off et toutes les sessions psql.
   DATABASE_POOL_MAX: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().positive().optional()),
+  // Plafond de durée d'une requête SQL côté web, en ms (défaut : 20 s). `0` le désactive.
+  DATABASE_STATEMENT_TIMEOUT_MS: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().nonnegative().optional()),
 
   // À `true` sur les apps worker : seule l'app web migre au déploiement.
   SKIP_POSTDEPLOY_MIGRATE: z
@@ -72,6 +87,7 @@ export const envSchema = z.object({
   BREVO_TEMPLATE_APPLICATIONS_SUSPENDED: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_APPLICATIONS_INACTIVITY_WARNING: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_APPLICATIONS_AUTO_SUSPENDED: z.coerce.number().int().positive(),
+  BREVO_TEMPLATE_APPLICATIONS_STALE_AVAILABILITY_SUSPENDED: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_CONTACT_MODE_ACTIVATED: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_CONTACT_MODE_DEACTIVATED: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_CONTACT_RESIDENCES_UPDATED: z.coerce.number().int().positive(),
@@ -81,6 +97,7 @@ export const envSchema = z.object({
   BREVO_TEMPLATE_AVAILABILITY_MONTHLY_RECAP: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_AVAILABILITY_RESET_DONE: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_STUDENT_GOAL_REMINDER: z.coerce.number().int().positive(),
+  BREVO_TEMPLATE_STUDENT_WELCOME: z.coerce.number().int().positive(),
 
   // S3
   S3_ENDPOINT: z.url(),

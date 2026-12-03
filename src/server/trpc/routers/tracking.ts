@@ -1,11 +1,15 @@
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { hashIp } from '~/server/contacts/rate-limit'
 import { db } from '~/server/db'
 import { accommodationAddresses } from '~/server/db/schema/accommodation-addresses'
 import { accommodations } from '~/server/db/schema/accommodations'
-import { logAccommodationView, logTrackingEvent, TRACKING_DEDUPE } from '~/server/services/tracking-event-logger'
+import { isTrackingThrottled, logAccommodationView, logTrackingEvent, TRACKING_DEDUPE } from '~/server/services/tracking-event-logger'
 import { getOrCreateTrackingSessionId } from '~/server/services/tracking-session'
 import { baseProcedure, createTRPCRouter } from '../init'
+
+/** Mutations de suivi publiques : au-delà du plafond horaire par IP, l'événement est ignoré sans erreur. */
+const throttled = (clientIp: string | null) => isTrackingThrottled(hashIp(clientIp))
 
 const logAccommodationClick = async (
   type: 'accommodation.consult_offer' | 'owner.landing_click',
@@ -48,6 +52,7 @@ export const trackingRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (await throttled(ctx.clientIp)) return
       const sessionId = await getOrCreateTrackingSessionId()
       await logTrackingEvent({
         type: input.type === 'city' ? 'search.city' : 'search.department',
@@ -67,6 +72,7 @@ export const trackingRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (await throttled(ctx.clientIp)) return
       const sessionId = await getOrCreateTrackingSessionId()
       await logAccommodationView({
         accommodationId: input.accommodationId,
@@ -75,11 +81,13 @@ export const trackingRouter = createTRPCRouter({
       })
     }),
 
-  logConsultOffer: baseProcedure
-    .input(z.object({ accommodationSlug: z.string().min(1) }))
-    .mutation(({ ctx, input }) => logAccommodationClick('accommodation.consult_offer', input.accommodationSlug, ctx.session?.user.id)),
+  logConsultOffer: baseProcedure.input(z.object({ accommodationSlug: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    if (await throttled(ctx.clientIp)) return
+    await logAccommodationClick('accommodation.consult_offer', input.accommodationSlug, ctx.session?.user.id)
+  }),
 
-  logOwnerLandingClick: baseProcedure
-    .input(z.object({ accommodationSlug: z.string().min(1) }))
-    .mutation(({ ctx, input }) => logAccommodationClick('owner.landing_click', input.accommodationSlug, ctx.session?.user.id)),
+  logOwnerLandingClick: baseProcedure.input(z.object({ accommodationSlug: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    if (await throttled(ctx.clientIp)) return
+    await logAccommodationClick('owner.landing_click', input.accommodationSlug, ctx.session?.user.id)
+  }),
 })

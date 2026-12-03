@@ -28,10 +28,18 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: `NEXT_DIST_DIR=.next-e2e pnpm exec next dev -p ${port}`,
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  webServer: [
+    {
+      command: `NEXT_DIST_DIR=.next-e2e pnpm exec next dev -p ${port}`,
+      url: baseURL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+    },
+    {
+      // Faux Brevo : les specs y lisent les e-mails envoyés (lien et code de connexion, confirmation de contact).
+      command: 'node e2e/mail-sink.mjs',
+      url: `${new URL(process.env.BREVO_API_URL as string).origin}/health`,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 })

@@ -5,14 +5,16 @@ import { and, eq, sql } from 'drizzle-orm'
 import SftpClient from 'ssh2-sftp-client'
 import { z } from 'zod'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
+import { accommodations, externalSources } from '~/server/db/schema'
 import { accommodationTypologies } from '~/server/db/schema/accommodation-typologies'
 import { env } from '~/server/env'
 import { ensureCity, geocodeAddressVerified } from '~/server/lib/import/geocoder'
+import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, type TypologyDraft, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { findAvailableSlug } from '~/server/utils/slug'
+import { normalizeAccommodationName } from '~/utils/normalize-accommodation-name'
 import type { ImportCommand, ImportOptions, ImportResult } from '../types'
 import { pushResidenceEntry } from './import-utils'
 
@@ -338,6 +340,7 @@ const command: ImportCommand = {
         continue
       }
       const item = parsed.data
+      const name = normalizeAccommodationName(item.name)
       try {
         const sourceId = String(item.id)
         if (options.verbose) console.log(`  [${i + 1}/${residences.length}] ${item.name} (${sourceId})`)
@@ -371,11 +374,11 @@ const command: ImportCommand = {
           address: geo?.address ?? item.address,
           postalCode: resolvedPostalCode,
           cityId: resolvedCityId,
-          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)` } : {}),
+          ...(geo ? { geom: sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)`, geomIsApproximate: geo.approximate } : {}),
         }
 
         const accommodationData = {
-          name: item.name,
+          name,
           residenceType: 'residence-etudiante',
           targetAudience: 'etudiants' as const,
           published: true,
@@ -414,34 +417,39 @@ const command: ImportCommand = {
 
         if (existingSource[0]) {
           const accommodationId = existingSource[0].accommodationId
-          await db.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
-          await syncTypologies(db, accommodationId, typologyDrafts)
-          await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
-          await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
+          await db.transaction(async (tx) => {
+            await tx.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
+            await syncTypologies(tx, accommodationId, typologyDrafts, { availabilityFeed: true })
+            await upsertMainAddress(tx, accommodationId, addressData)
+          })
           result.updated++
           pushResidenceEntry(result.residences!, {
-            name: item.name,
+            name,
             slug: existingSource[0].slug,
             city: resolvedCity ?? null,
             action: 'updated',
           })
         } else {
-          const slug = await findAvailableSlug(generateSlug(item.name), db, accommodations)
-          const [newAccommodation] = await db
-            .insert(accommodations)
-            .values({ ...accommodationData, slug, createdAt: new Date() })
-            .returning({ id: accommodations.id })
-          await syncTypologies(db, newAccommodation.id, typologyDrafts)
+          const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
+          // Tout ou rien : une résidence publiée sans adresse ni source externe serait recréée en doublon
+          // au passage suivant (ou bloquerait ses mises à jour).
+          await db.transaction(async (tx) => {
+            const [row] = await tx
+              .insert(accommodations)
+              .values({ ...accommodationData, slug, createdAt: new Date() })
+              .returning({ id: accommodations.id })
+            await syncTypologies(tx, row.id, typologyDrafts, { availabilityFeed: true })
 
-          await db.insert(accommodationAddresses).values({ accommodationId: newAccommodation.id, isMain: true, ...addressData })
+            await upsertMainAddress(tx, row.id, addressData)
 
-          await db.insert(externalSources).values({
-            accommodationId: newAccommodation.id,
-            source: SOURCE,
-            sourceId,
+            await tx.insert(externalSources).values({
+              accommodationId: row.id,
+              source: SOURCE,
+              sourceId,
+            })
           })
           result.created++
-          pushResidenceEntry(result.residences!, { name: item.name, slug, city: resolvedCity ?? null, action: 'created' })
+          pushResidenceEntry(result.residences!, { name, slug, city: resolvedCity ?? null, action: 'created' })
         }
       } catch (error) {
         const rowNum = i + 1

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, max, or, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, max, or, type SQL, sql } from 'drizzle-orm'
 import { EReminderType } from '~/enums/reminder-email'
 import { db } from '~/server/db'
 import { accommodationTypologies } from '~/server/db/schema/accommodation-typologies'
@@ -8,7 +8,12 @@ import { recomputeAndPersistAggregates } from '~/server/lib/typologies'
 import { logActivity } from '~/server/services/activity-logger'
 import { sendAvailabilityResetWarningEmail } from '~/server/services/brevo'
 import { DAY_MS } from '~/utils/time'
-import { recapResidencesByIds, sendAvailabilityRecapEmails, sendAvailabilityResetDoneEmails } from './availability-recap'
+import {
+  recapResidencesByIds,
+  sendAvailabilityRecapEmails,
+  sendAvailabilityResetDoneEmails,
+  type TRecapDelivery,
+} from './availability-recap'
 import { type AvailabilityResetAction, availabilityClockStart, decideAvailabilityReset, SUSPENSION_NOTICE_DAYS } from './inactivity-rules'
 import { inInactivityScope } from './inactivity-suspension'
 
@@ -20,11 +25,11 @@ type StaleAvailabilityResetOptions = {
   sendOutsideProduction?: boolean
 }
 
-export type StaleAvailabilityResetResult = { warned: number; reset: number; cleared: number; failures: string[] }
+export type StaleAvailabilityResetResult = { warned: number; reset: number; expired: number; cleared: number; failures: string[] }
 
 type Candidate = Awaited<ReturnType<typeof findCandidates>>[number]
 
-/** Résidences hors import qui ont des disponibilités renseignées ou une alerte en cours. */
+/** Résidences hors import publiées, ou non publiées mais avec des disponibilités renseignées ou une alerte en cours. */
 async function findCandidates(ownerSlug?: string) {
   const lastAvailabilityAt = db
     .select({ at: max(accommodationTypologies.availabilityUpdatedAt) })
@@ -38,7 +43,7 @@ async function findCandidates(ownerSlug?: string) {
 
   const conditions: Array<SQL | undefined> = [
     eq(owners.availabilityImported, false),
-    or(sql`exists (${withAvailability})`, isNotNull(accommodations.staleAvailabilityWarnedAt)),
+    or(eq(accommodations.published, true), sql`exists (${withAvailability})`, isNotNull(accommodations.staleAvailabilityWarnedAt)),
     ownerSlug ? eq(owners.slug, ownerSlug) : undefined,
   ]
 
@@ -49,7 +54,9 @@ async function findCandidates(ownerSlug?: string) {
       slug: accommodations.slug,
       createdAt: accommodations.createdAt,
       acceptsApplications: accommodations.acceptsApplications,
+      published: accommodations.published,
       warnedAt: accommodations.staleAvailabilityWarnedAt,
+      reminderExpiredAt: accommodations.availabilityReminderExpiredAt,
       ownerId: owners.id,
       ownerName: owners.name,
       contactMode: owners.contactMode,
@@ -62,35 +69,72 @@ async function findCandidates(ownerSlug?: string) {
     .where(and(...conditions))
 }
 
-async function applyAction(residence: Candidate, action: Exclude<AvailabilityResetAction, null>, now: Date) {
+const ACTIVITY_ACTIONS = {
+  warn: 'accommodation.availability_reset_warned',
+  reset: 'accommodation.availability_auto_reset',
+  expire: 'accommodation.availability_reminder_expired',
+} as const
+
+const withoutAvailability = sql`not exists (select 1 from ${accommodationTypologies} where ${accommodationTypologies.accommodationId} = ${accommodations.id} and ${accommodationTypologies.nbAvailable} is not null)`
+
+/** Renvoie `false` quand l'action n'a plus lieu d'être (disponibilités mises à jour entre-temps). */
+async function applyAction(residence: Candidate, action: Exclude<AvailabilityResetAction, null>, now: Date): Promise<boolean> {
   if (action === 'warn' || action === 'clear') {
     await db
       .update(accommodations)
       .set({ staleAvailabilityWarnedAt: action === 'warn' ? now : null })
       .where(eq(accommodations.id, residence.id))
-    if (action === 'clear') return
+    if (action === 'clear') return true
+  } else if (action === 'expire') {
+    const [expired] = await db
+      .update(accommodations)
+      .set({ staleAvailabilityWarnedAt: null, availabilityReminderExpiredAt: now })
+      .where(and(eq(accommodations.id, residence.id), withoutAvailability))
+      .returning({ id: accommodations.id })
+    if (!expired) return false
   } else {
-    await db.transaction(async (tx) => {
+    const reset = await db.transaction(async (tx) => {
+      // Le plan vient d'une lecture faite au début du passage. Si le gestionnaire a saisi ses
+      // disponibilités depuis (le matin même de l'échéance, typiquement), on ne les efface pas.
+      // Les lignes sont verrouillées : une saisie concurrente attend la fin de cette transaction.
+      const typologies = await tx
+        .select({ availabilityUpdatedAt: accommodationTypologies.availabilityUpdatedAt })
+        .from(accommodationTypologies)
+        .where(eq(accommodationTypologies.accommodationId, residence.id))
+        .for('update')
+      const readAt = residence.lastAvailabilityAt?.getTime() ?? null
+      const updatedSince = typologies.some(
+        (t) => t.availabilityUpdatedAt !== null && (readAt === null || t.availabilityUpdatedAt.getTime() > readAt),
+      )
+      if (updatedSince) return false
+
       await tx
         .update(accommodationTypologies)
         .set({ nbAvailable: null, availabilityUpdatedAt: null, availabilityUpdatedBy: null })
         .where(eq(accommodationTypologies.accommodationId, residence.id))
       await recomputeAndPersistAggregates(tx, residence.id)
+      await tx
+        .update(accommodations)
+        .set({ availabilityResetAt: now, availabilityReminderExpiredAt: now })
+        .where(eq(accommodations.id, residence.id))
       // Hors suivi des candidatures, plus rien à alerter ; sinon l'alerte porte la suspension en cours.
       if (!inInactivityScope(residence)) {
         await tx.update(accommodations).set({ staleAvailabilityWarnedAt: null }).where(eq(accommodations.id, residence.id))
       }
+      return true
     })
+    if (!reset) return false
   }
 
   await logActivity({
-    action: action === 'warn' ? 'accommodation.availability_reset_warned' : 'accommodation.availability_auto_reset',
+    action: ACTIVITY_ACTIONS[action],
     entityType: 'accommodation',
     entityName: residence.name,
     ownerId: residence.ownerId,
     ownerName: residence.ownerName,
     metadata: { slug: residence.slug, lastAvailabilityAt: residence.lastAvailabilityAt },
   })
+  return true
 }
 
 export async function runStaleAvailabilityReset(options: StaleAvailabilityResetOptions = {}): Promise<StaleAvailabilityResetResult> {
@@ -105,6 +149,7 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
             lastAvailabilityAt: residence.lastAvailabilityAt,
             createdAt: residence.createdAt,
             trackedSince: residence.availabilityTrackedSince,
+            reminderExpiredAt: residence.reminderExpiredAt,
           }),
           warnedAt: residence.warnedAt,
           inInactivityScope: inInactivityScope(residence),
@@ -115,7 +160,13 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
     .flatMap(({ residence, action }) => (action ? [{ residence, action }] : []))
 
   const count = (action: AvailabilityResetAction) => plans.filter((p) => p.action === action).length
-  const result: StaleAvailabilityResetResult = { warned: count('warn'), reset: count('reset'), cleared: count('clear'), failures: [] }
+  const result: StaleAvailabilityResetResult = {
+    warned: count('warn'),
+    reset: count('reset'),
+    expired: count('expire'),
+    cleared: count('clear'),
+    failures: [],
+  }
 
   if (options.verbose) {
     for (const { residence, action } of plans) {
@@ -133,7 +184,7 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
   const resetIds = new Set<number>()
   for (const { residence, action } of plans) {
     try {
-      await applyAction(residence, action, now)
+      if (!(await applyAction(residence, action, now))) continue
       if (action === 'warn') warned.push(residence)
       if (action === 'reset') resetIds.add(residence.id)
     } catch (error) {
@@ -142,16 +193,36 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
     }
   }
 
+  // L'alerte est posée avant l'envoi : le lien « Rien n'a changé » ne confirme que les résidences en
+  // alerte. Si aucun destinataire ne l'a reçue, on la retire pour que le préavis ne coure pas sans
+  // personne de prévenu ; le passage suivant la renverra.
+  const delivery: TRecapDelivery = { addressed: new Set(), delivered: new Set() }
   await sendAvailabilityRecapEmails({
     type: EReminderType.AVAILABILITY_RESET_WARNING,
-    residences: await recapResidencesByIds(warned.map((r) => r.id)),
+    residences: await recapResidencesByIds(
+      warned.map((r) => r.id),
+      { includeUnset: true },
+    ),
     send: sendAvailabilityResetWarningEmail,
     onlyWarned: true,
     issuedAt: now,
     deadline: new Date(now.getTime() + SUSPENSION_NOTICE_DAYS * DAY_MS),
     force: options.sendOutsideProduction ?? false,
     failures: result.failures,
+    delivery,
   })
+  const undelivered = warned.filter((r) => delivery.addressed.has(r.id) && !delivery.delivered.has(r.id)).map((r) => r.id)
+  if (undelivered.length > 0) {
+    try {
+      await db
+        .update(accommodations)
+        .set({ staleAvailabilityWarnedAt: null })
+        .where(and(inArray(accommodations.id, undelivered), eq(accommodations.staleAvailabilityWarnedAt, now)))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      result.failures.push(`alertes non distribuées non retirées (${undelivered.join(', ')}) : ${message}`)
+    }
+  }
 
   await sendAvailabilityResetDoneEmails({
     residences: resetNotices.filter((r) => resetIds.has(r.id)),

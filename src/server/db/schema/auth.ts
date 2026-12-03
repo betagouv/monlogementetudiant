@@ -23,6 +23,7 @@ export const user = pgTable(
     image: text(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
     // Custom fields
     firstname: text().notNull().default(''),
     lastname: text().notNull().default(''),
@@ -95,3 +96,20 @@ export const verification = pgTable('verification', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+/**
+ * Compteurs du limiteur de débit de Better Auth (`rateLimit.storage: 'database'`). En mémoire, chaque
+ * container web tenait les siens : les limites valaient 4 fois leur valeur et repartaient à zéro à
+ * chaque déploiement.
+ */
+export const rateLimit = pgTable(
+  'rate_limit',
+  {
+    id: text().primaryKey(),
+    key: text().notNull().unique(),
+    count: integer().notNull(),
+    lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+  },
+  // Better Auth élague lui-même les compteurs expirés (`DELETE … WHERE last_request < …`).
+  (t) => [index('rate_limit_last_request_idx').on(t.lastRequest)],
+)

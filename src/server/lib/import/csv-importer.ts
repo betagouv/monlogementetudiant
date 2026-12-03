@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ETargetAudience } from '~/enums/target-audience'
@@ -6,9 +5,11 @@ import { TYPOLOGIES } from '~/schemas/accommodations/typology'
 import { ZUpdateResidence } from '~/schemas/accommodations/update-residence'
 import type { TImportJobResidence, TImportJobSummary } from '~/schemas/import-jobs'
 import { db } from '~/server/db'
-import { accommodationAddresses, accommodations, externalSources } from '~/server/db/schema'
+import { accommodations, externalSources } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
+import { fetchRemoteImage } from '~/server/lib/import/fetch-remote-image'
+import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { resolveImportOwner, restartAvailabilityTracking } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateAccommodationKey, uploadFile } from '~/server/services/s3'
@@ -159,28 +160,6 @@ function buildValidationPayload(row: CsvRow) {
   }
 }
 
-function getExtFromUrl(url: string): string {
-  try {
-    const pathname = new URL(url).pathname
-    const ext = path.extname(pathname).replace('.', '').toLowerCase()
-    return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext) ? ext : 'jpg'
-  } catch {
-    return 'jpg'
-  }
-}
-
-function getMimeType(ext: string): string {
-  const map: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    gif: 'image/gif',
-    avif: 'image/avif',
-  }
-  return map[ext] ?? 'image/jpeg'
-}
-
 async function processImages(picturesRaw: string): Promise<string[]> {
   if (!picturesRaw || picturesRaw.trim() === '') return []
 
@@ -198,12 +177,9 @@ async function processImages(picturesRaw: string): Promise<string[]> {
       if (host === `${bucket}.s3.gra.io.cloud.ovh.net`) {
         result.push(url)
       } else {
-        const response = await fetch(url)
-        if (!response.ok) continue
-        const buffer = Buffer.from(await response.arrayBuffer())
-        const ext = getExtFromUrl(url)
-        const key = generateAccommodationKey(ext)
-        const s3Url = await uploadFile({ key, body: buffer, contentType: getMimeType(ext) })
+        const image = await fetchRemoteImage(url)
+        if (!image) continue
+        const s3Url = await uploadFile({ key: generateAccommodationKey(image.ext), body: image.body, contentType: image.contentType })
         result.push(s3Url)
       }
     } catch {
@@ -333,6 +309,7 @@ export async function executeCsvImport(
       const lat = Number.parseFloat(row.latitude ?? '')
       const lng = Number.parseFloat(row.longitude ?? '')
       let geom: ReturnType<typeof sql> | null = null
+      let geomIsApproximate = false
       let resolvedAddress = row.address?.trim() ?? ''
       let resolvedCity = row.city?.trim() ?? ''
       let resolvedPostalCode = row.postal_code?.trim() ?? ''
@@ -355,6 +332,7 @@ export async function executeCsvImport(
         const geo = await geocodeImportRow(row.address ?? '', row.postal_code ?? '', row.city ?? '')
         if (geo) {
           geom = sql`ST_SetSRID(ST_MakePoint(${geo.lng}, ${geo.lat}), 4326)`
+          geomIsApproximate = geo.approximate ?? false
           resolvedAddress = geo.address || resolvedAddress
           resolvedCity = geo.city || resolvedCity
           resolvedPostalCode = geo.postalCode || resolvedPostalCode
@@ -374,7 +352,7 @@ export async function executeCsvImport(
         address: resolvedAddress,
         postalCode: resolvedPostalCode,
         cityId: resolvedCityId,
-        ...(geom ? { geom } : {}),
+        ...(geom ? { geom, geomIsApproximate } : {}),
       }
 
       const typologyDrafts = TYPOLOGIES.map(({ type }) =>
@@ -418,7 +396,8 @@ export async function executeCsvImport(
         acceptWaitingList: toBool(row.accept_waiting_list),
         scholarshipHoldersPriority: toBool(row.scholarship_holders_priority),
         socialHousingRequired: toBool(row.social_housing_required),
-        imagesUrls: imagesUrls.length > 0 ? imagesUrls : null,
+        // Images fournies mais toutes refusées ou injoignables : la galerie existante est gardée.
+        ...(imagesUrls.length === 0 && row.pictures?.trim() ? {} : { imagesUrls: imagesUrls.length > 0 ? imagesUrls : null }),
         externalUrl: toUrl(row.owner_url),
         externalReference: sourceId,
         ownerId,
@@ -429,15 +408,16 @@ export async function executeCsvImport(
 
       if (existingSource[0]) {
         const accommodationId = existingSource[0].accommodationId
-        await db.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
-        await syncTypologies(db, accommodationId, typologyDrafts)
-        // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
-        await db
-          .update(accommodations)
-          .set({ nbTotalApartments: accommodationData.nbTotalApartments })
-          .where(eq(accommodations.id, accommodationId))
-        await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
-        await db.insert(accommodationAddresses).values({ accommodationId, isMain: true, ...addressData })
+        await db.transaction(async (tx) => {
+          await tx.update(accommodations).set(accommodationData).where(eq(accommodations.id, accommodationId))
+          await syncTypologies(tx, accommodationId, typologyDrafts)
+          // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
+          await tx
+            .update(accommodations)
+            .set({ nbTotalApartments: accommodationData.nbTotalApartments })
+            .where(eq(accommodations.id, accommodationId))
+          await upsertMainAddress(tx, accommodationId, addressData)
+        })
         result.updated++
         action = 'updated'
 
@@ -449,19 +429,23 @@ export async function executeCsvImport(
         result.residences.push({ name, slug: updated[0]?.slug ?? '', city: resolvedCity || null, action: 'updated' })
       } else {
         const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
-        const [newAccommodation] = await db
-          .insert(accommodations)
-          .values({ ...accommodationData, slug, createdAt: new Date() })
-          .returning({ id: accommodations.id })
+        // Tout ou rien : une résidence publiée sans adresse ni source externe serait recréée en doublon
+        // au passage suivant (ou bloquerait ses mises à jour).
+        await db.transaction(async (tx) => {
+          const [row] = await tx
+            .insert(accommodations)
+            .values({ ...accommodationData, slug, createdAt: new Date() })
+            .returning({ id: accommodations.id })
 
-        await syncTypologies(db, newAccommodation.id, typologyDrafts)
-        // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
-        await db
-          .update(accommodations)
-          .set({ nbTotalApartments: accommodationData.nbTotalApartments })
-          .where(eq(accommodations.id, newAccommodation.id))
-        await db.insert(accommodationAddresses).values({ accommodationId: newAccommodation.id, isMain: true, ...addressData })
-        await db.insert(externalSources).values({ accommodationId: newAccommodation.id, source, sourceId })
+          await syncTypologies(tx, row.id, typologyDrafts)
+          // The CSV total can exceed the sum of categorized typologies; keep it over sync's recomputed value.
+          await tx
+            .update(accommodations)
+            .set({ nbTotalApartments: accommodationData.nbTotalApartments })
+            .where(eq(accommodations.id, row.id))
+          await upsertMainAddress(tx, row.id, addressData)
+          await tx.insert(externalSources).values({ accommodationId: row.id, source, sourceId })
+        })
         result.created++
         action = 'created'
         result.residences.push({ name, slug, city: resolvedCity || null, action: 'created' })

@@ -44,8 +44,14 @@ export function generateSlug(name: string): string {
  * candidat ne peut être rattaché avec certitude à la commune du code postal :
  * mieux vaut pas de coordonnées qu'un point dans un autre département.
  */
-export async function geocodeAddress(address: string, city: string, postalCode: string): Promise<{ lon: number; lat: number } | null> {
+export async function geocodeAddress(
+  address: string,
+  city: string,
+  postalCode: string,
+): Promise<{ lon: number; lat: number; approximate?: boolean } | null> {
   const decision = await resolveAddressLocation({ address, postalCode, cityName: city })
-  if (decision.action !== 'apply') return null
-  return { lon: decision.lng, lat: decision.lat }
+  if (decision.action === 'apply') return { lon: decision.lng, lat: decision.lat }
+  // BAN indisponible : centre de la commune, signalé comme approximatif (voir `approximate`).
+  if (decision.action === 'flag' && decision.fallback) return { lon: decision.fallback.lng, lat: decision.fallback.lat, approximate: true }
+  return null
 }

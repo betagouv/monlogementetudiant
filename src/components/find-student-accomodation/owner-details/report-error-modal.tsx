@@ -91,11 +91,11 @@ export const ReportErrorButton = ({ accommodationSlug, variant = 'link' }: { acc
                 }))}
               />
               <Input
-                label={t('detailsLabel')}
+                label={<RequiredLabel>{t('detailsLabel')}</RequiredLabel>}
                 textArea
                 state={errors.details ? 'error' : 'default'}
                 stateRelatedMessage={errors.details?.message}
-                nativeTextAreaProps={{ ...form.register('details'), rows: 4, maxLength: REPORT_DETAILS_MAX_LENGTH }}
+                nativeTextAreaProps={{ ...form.register('details'), required: true, rows: 4, maxLength: REPORT_DETAILS_MAX_LENGTH }}
               />
               <div className="fr-flex fr-justify-content-end fr-flex-gap-4v">
                 <Button type="button" priority="secondary" onClick={handleClose}>

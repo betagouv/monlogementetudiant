@@ -736,6 +736,90 @@
       "when": 1795009742706,
       "tag": "0104_reject_applicants_over_max_age",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1795603620879,
+      "tag": "0105_student_alert_user_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1795603862750,
+      "tag": "0106_student_last_active_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796061097711,
+      "tag": "0107_availability_reset_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796119629432,
+      "tag": "0108_login_code_failure",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796119661402,
+      "tag": "0109_better_auth_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796119678828,
+      "tag": "0110_statistics_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796119707891,
+      "tag": "0111_alert_job_claim",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796119708756,
+      "tag": "0112_tracking_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796119709624,
+      "tag": "0113_login_code_failure_ip",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796119738250,
+      "tag": "0114_email_send_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796119739282,
+      "tag": "0115_rate_limit_last_request_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796308961675,
+      "tag": "0116_availability_reminder_expired_at",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import * as Sentry from '@sentry/nextjs'
 import { and, eq, notInArray } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
@@ -9,6 +10,14 @@ import { env } from '~/server/env'
 import { normalizeStatus } from '~/server/services/dossier-facile/sync'
 import { extractWebhookData } from '~/server/services/dossier-facile/webhook'
 
+/** Comparaison en temps constant : `!==` s'arrête au premier caractère différent et laisse deviner la clé. */
+function isExpectedApiKey(received: string | null, expected: string): boolean {
+  if (received === null) return false
+  const receivedDigest = createHash('sha256').update(received).digest()
+  const expectedDigest = createHash('sha256').update(expected).digest()
+  return timingSafeEqual(receivedDigest, expectedDigest)
+}
+
 export async function POST(request: Request) {
   const apiKey = env.DOSSIERFACILE_WEBHOOK_API_KEY
   if (!apiKey) {
@@ -16,8 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Webhook not configured' }, { status: 500 })
   }
 
-  const requestApiKey = request.headers.get('X-Api-Key')
-  if (requestApiKey !== apiKey) {
+  if (!isExpectedApiKey(request.headers.get('X-Api-Key'), apiKey)) {
     console.warn('[DossierFacile Webhook] Unauthorized request - invalid API key')
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }

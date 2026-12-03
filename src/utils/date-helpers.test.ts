@@ -12,9 +12,9 @@ describe('date-helpers', () => {
   })
 
   describe('formatLocalizedDate', () => {
-    it('formate selon la locale, en français par défaut', () => {
+    it('formate en français, seule locale servie', () => {
       expect(formatLocalizedDate(new Date(2026, 9, 2), 'dd MMMM yyyy', 'fr')).toBe('02 octobre 2026')
-      expect(formatLocalizedDate(new Date(2026, 9, 2), 'dd MMMM yyyy', 'en-GB')).toBe('02 October 2026')
+      expect(formatLocalizedDate(new Date(2026, 9, 2), 'dd MMMM yyyy', 'en-GB')).toBe('02 octobre 2026')
       expect(formatLocalizedDate('2026-10-02', 'dd MMMM yyyy', null)).toBe('02 octobre 2026')
     })
   })

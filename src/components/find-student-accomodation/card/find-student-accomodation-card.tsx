@@ -13,6 +13,7 @@ import {
   FindStudentAccommodationPlaceholderImageCard,
 } from '~/components/find-student-accomodation/card/find-student-accommodation-image-card'
 import { AvailabilityBadge } from '~/components/shared/availability-badge'
+import { shouldShowWaitingListBadge, WaitingListBadge } from '~/components/shared/waiting-list-badge'
 import { useWidgetCampaign } from '~/components/widget/widget-campaign-context'
 import { trackEvent } from '~/lib/tracking'
 import { TUser } from '~/lib/types'
@@ -20,6 +21,7 @@ import { TAccomodationCard } from '~/schemas/accommodations/accommodations'
 import { calculateAvailability } from '~/utils/calculateAvailability'
 import { formatDay } from '~/utils/formatDate'
 import { getAccommodationPath } from '~/utils/get-accommodation-url'
+import { getDisplayedUpdateDate } from '~/utils/last-availability-update'
 import { appendWidgetCampaign } from '~/utils/widget-campaign'
 import styles from './find-student-accomodation-card.module.css'
 
@@ -29,6 +31,7 @@ type AccomodationCardProps = {
   className?: string
   showFavorite?: boolean
   targetBlank?: boolean
+  titleAs?: 'h2' | 'h3'
   user?: TUser
 }
 
@@ -38,6 +41,7 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
   href,
   showFavorite = true,
   targetBlank = false,
+  titleAs = 'h3',
   user,
 }) => {
   const [selectedAccommodation] = useQueryState('id', parseAsString)
@@ -46,6 +50,7 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
   const tA11y = useTranslations('accessibility')
   const { city, imagesUrls, name, nbTotalApartments, postalCode, priceMin, acceptWaitingList, updatedAt } = accomodation
   const nbAvailable = calculateAvailability(accomodation.typologies)
+  const displayedUpdate = getDisplayedUpdateDate(accomodation.typologies, updatedAt)
   const nbIndividualApartments = (accomodation.nbTotalApartments || 0) - (accomodation.nbColivingApartments || 0)
   const accommodationsTypes = [
     ...(nbIndividualApartments > 0 ? [t('individual')] : []),
@@ -66,8 +71,6 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
       as="span"
     />
   )
-
-  const showWaitingListBadge = acceptWaitingList && (nbAvailable === null || nbAvailable === undefined || nbAvailable === 0)
 
   const badgeProps = priceMin
     ? {
@@ -96,7 +99,7 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
       linkProps={{
         href: redirectUri,
         onClick: () => trackEvent({ category: 'Logement', action: 'clic carte logement', name: accomodation.slug }),
-        ...(targetBlank ? { target: '_blank', rel: 'noopener noreferrer', title: tA11y('linkNewWindow', { label: name }) } : {}),
+        ...(targetBlank ? { target: '_blank', rel: 'noopener noreferrer', 'aria-label': tA11y('linkNewWindow', { label: name }) } : {}),
       }}
       desc={
         <>
@@ -108,8 +111,15 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
             <span className={clsx('ri-community-line', styles.description)}>{t('accommodationsCount', { count: nbTotalApartments })}</span>
           )}
           {badgeAvailability && <span className={clsx('fr-mt-1v', styles.badgeLine)}>{badgeAvailability}</span>}
-          {showWaitingListBadge && (
-            <span className={clsx('ri-folder-2-line fr-mt-1v', styles.badgeLine, styles.description)}>{t('waitingList')}</span>
+          {shouldShowWaitingListBadge(acceptWaitingList, nbAvailable) && (
+            <span className={clsx('fr-mt-1v', styles.badgeLine)}>
+              <WaitingListBadge
+                acceptWaitingList={acceptWaitingList}
+                nbAvailable={nbAvailable}
+                waitingListText={t('waitingList')}
+                as="span"
+              />
+            </span>
           )}
         </>
       }
@@ -123,10 +133,11 @@ export const AccomodationCard: FC<AccomodationCardProps> = ({
           {showFavorite && <SaveAccommodationFavoriteButton slug={accomodation.slug} user={user} />}
         </div>
       }
-      endDetail={updatedAt ? t('lastUpdate', { date: formatDay(new Date(updatedAt)) }) : undefined}
+      endDetail={displayedUpdate ? t('lastUpdate', { date: formatDay(displayedUpdate) }) : undefined}
       size="small"
       title={<span className="fr-text-title--blue-france fr-mb-0">{name}</span>}
-      titleAs="h2"
+      // Les cartes sont listées par défaut sous un titre de niveau 2 (résultats, logements à proximité) (RGAA 9.1).
+      titleAs={titleAs}
     />
   )
 }

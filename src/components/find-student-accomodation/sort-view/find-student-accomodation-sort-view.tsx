@@ -1,6 +1,7 @@
 'use client'
 
 import { SegmentedControl } from '@codegouvfr/react-dsfr/SegmentedControl'
+import clsx from 'clsx'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsString, useQueryStates } from 'nuqs'
 import { FC } from 'react'
@@ -27,6 +28,13 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
 
   const { classes } = useStyles({ hasResults: accommodations && accommodations.count > 0 })
 
+  // React ne met à jour que la propriété `checked` des boutons radio contrôlés : l'attribut
+  // HTML restait figé sur la vue initiale et les technologies d'assistance restituaient un état
+  // erroné (RGAA 7.1). La ref (recréée à chaque rendu) resynchronise l'attribut.
+  const syncCheckedAttribute = (checked: boolean) => (input: HTMLInputElement | null) => {
+    if (input) input.defaultChecked = checked
+  }
+
   const pluralize = sPluriel(accommodations?.count ?? 0)
   const title =
     territory?.name && !queryStates['recherche-par-carte']
@@ -47,7 +55,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
         )}
       </div>
       <div className={classes.container}>
-        <div className="fr-hidden fr-unhidden-md">
+        <div className={clsx('fr-hidden fr-unhidden-md', classes.viewSwitch)}>
           <SegmentedControl
             hideLegend
             legend={t('view')}
@@ -57,6 +65,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
                 iconId: 'ri-layout-grid-2-line',
                 nativeInputProps: {
                   checked: queryStates.vue === 'grille',
+                  ref: syncCheckedAttribute(queryStates.vue === 'grille'),
                   onChange: () => {
                     trackEvent({ category: 'Recherche', action: 'changement vue', name: 'grille' })
                     setQueryStates({ vue: 'grille' })
@@ -68,6 +77,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
                 iconId: 'ri-road-map-fill',
                 nativeInputProps: {
                   checked: queryStates.vue === 'carte',
+                  ref: syncCheckedAttribute(queryStates.vue === 'carte'),
                   onChange: () => {
                     trackEvent({ category: 'Recherche', action: 'changement vue', name: 'carte' })
                     setQueryStates({ vue: 'carte' })
@@ -89,6 +99,12 @@ const useStyles = tss.withParams<{ hasResults?: boolean }>().create(({ hasResult
     },
     '50%': {
       opacity: 0.5,
+    },
+  },
+  // L'option active ne se distingue pas que par la couleur du contour : elle passe en gras (RGAA 3.1).
+  viewSwitch: {
+    '& input:checked + label': {
+      fontWeight: 700,
     },
   },
   container: {

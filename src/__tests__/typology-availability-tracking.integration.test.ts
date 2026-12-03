@@ -125,6 +125,40 @@ describe('persistTypologies — horodatage des disponibilités', () => {
     expect(after?.availabilityUpdatedAt).toEqual(initial?.availabilityUpdatedAt)
     expect(after?.availabilityUpdatedBy).toBe('test-gestionnaire-id')
   })
+
+  it('horodate sans auteur chaque synchronisation d’un flux automatique, même sans changement', async () => {
+    const db = getTestDb()
+    await persistTypologies(db, accommodationId, [typologyDraft('t1', { nbTotal: 10, nbAvailable: 3 })], {
+      updatedBy: 'test-gestionnaire-id',
+    })
+    const lastManualUpdate = new Date('2026-04-23T08:00:00Z')
+    await db
+      .update(accommodationTypologies)
+      .set({ availabilityUpdatedAt: lastManualUpdate })
+      .where(eq(accommodationTypologies.accommodationId, accommodationId))
+
+    await persistTypologies(
+      db,
+      accommodationId,
+      [typologyDraft('t1', { nbTotal: 10, nbAvailable: 3 }), typologyDraft('t2', { nbTotal: 4, nbAvailable: 1 })],
+      { availabilityFeed: true },
+    )
+
+    const t1 = await readTypology(accommodationId, 't1')
+    const t2 = await readTypology(accommodationId, 't2')
+    expect(t1?.availabilityUpdatedAt?.getTime()).toBeGreaterThan(lastManualUpdate.getTime())
+    expect(t1?.availabilityUpdatedBy).toBeNull()
+    expect(t2?.availabilityUpdatedAt).toBeInstanceOf(Date)
+    expect(t2?.availabilityUpdatedBy).toBeNull()
+  })
+
+  it('ne date pas une typologie sans disponibilité dans un flux automatique', async () => {
+    const db = getTestDb()
+    await persistTypologies(db, accommodationId, [typologyDraft('t1', { nbTotal: 10 })], { availabilityFeed: true })
+
+    const t1 = await readTypology(accommodationId, 't1')
+    expect(t1?.availabilityUpdatedAt).toBeNull()
+  })
 })
 
 describe('persistTypologies — remplacement par upsert', () => {

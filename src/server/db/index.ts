@@ -29,6 +29,15 @@ const isWorkerProcess = processKind === 'worker'
  */
 const max = env.DATABASE_POOL_MAX ?? (isCliProcess ? 2 : isWorkerProcess ? 3 : 5)
 
+/**
+ * Les requêtes web sont bornées dans le temps : sans plafond, une poignée de requêtes lentes occupe
+ * les 5 connexions d'un container et toutes les autres — `getSession` compris, sur chaque page —
+ * attendent indéfiniment dans la file de `postgres-js`. Le worker et la CLI (imports, migrations,
+ * sauvegardes) enchaînent des requêtes légitimement longues : pas de plafond pour eux.
+ */
+const DEFAULT_WEB_STATEMENT_TIMEOUT_MS = 20_000
+const statementTimeoutMs = processKind === 'web' ? (env.DATABASE_STATEMENT_TIMEOUT_MS ?? DEFAULT_WEB_STATEMENT_TIMEOUT_MS) : 0
+
 /** Sans ça, toutes les connexions s'affichent sous `postgres.js` dans `pg_stat_activity`. */
 function applicationName(): string {
   if (process.env.VITEST) return 'mle-test'
@@ -48,7 +57,10 @@ const conn =
     max,
     // Rend au plafond partagé les connexions ouvertes pendant un pic et devenues inutiles depuis.
     idle_timeout: 60,
-    connection: { application_name: applicationName() },
+    connection: {
+      application_name: applicationName(),
+      ...(statementTimeoutMs > 0 && !process.env.VITEST ? { statement_timeout: statementTimeoutMs } : {}),
+    },
   })
 
 if (process.env.NODE_ENV !== 'production') {

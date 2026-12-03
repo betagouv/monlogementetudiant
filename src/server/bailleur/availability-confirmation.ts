@@ -130,7 +130,10 @@ export async function confirmAvailability({ owner, scope, user, onlyWarned = tru
     for (const id of filledIds) await recomputeAndPersistAggregates(tx, id)
     const ids = [...new Set([...filledIds, ...stamped.map((row) => row.accommodationId)])]
     if (ids.length > 0) {
-      await tx.update(accommodations).set({ staleAvailabilityWarnedAt: null, updatedAt: now }).where(inArray(accommodations.id, ids))
+      await tx
+        .update(accommodations)
+        .set({ staleAvailabilityWarnedAt: null, availabilityResetAt: null, updatedAt: now })
+        .where(inArray(accommodations.id, ids))
     }
     return new Set(ids)
   })

@@ -492,6 +492,20 @@ export async function seedReferential(lyonAcademyId: number, random: Random, clo
       availabilityAgeDays: 120,
     },
     {
+      // Disponibilités vidées par la remise à zéro automatique : renseignées autrefois, plus communiquées.
+      slug: 'residence-demo-bordeaux-meriadeck',
+      name: 'Résidence Démo Mériadeck',
+      owner: owners.none,
+      cityKey: 'bordeaux',
+      offset: [-0.012, -0.004],
+      address: '15 rue du Château d’Eau',
+      typologies: [
+        { ...typology('t1', 490, 550, [18, 22], 70, 0), nbAvailable: null },
+        { ...typology('t1_bis', 600, 660, [24, 28], 20, 0), nbAvailable: null },
+      ],
+      extra: { availabilityResetAt: clock.daysAgo(9), availabilityReminderExpiredAt: clock.daysAgo(9) },
+    },
+    {
       // Sans typologie : nombre de logements inconnu (métrique « résidences sans total »).
       slug: 'residence-demo-bordeaux-sans-total',
       name: 'Résidence Démo Chartrons',

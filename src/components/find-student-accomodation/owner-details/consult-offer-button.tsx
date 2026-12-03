@@ -39,7 +39,7 @@ export const ConsultOfferButton = ({ href, slug, isCrous = false, priority = 'te
           target: '_blank',
           rel: 'noopener noreferrer',
           onClick: handleClick,
-          title: tA11y('linkNewWindow', { label }),
+          'aria-label': tA11y('linkNewWindow', { label }),
         }}
         priority={priority}
         size="medium"

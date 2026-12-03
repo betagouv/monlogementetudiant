@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { DAY_MS } from '~/utils/time'
 import { createAvailabilityConfirmToken, verifyAvailabilityConfirmToken } from './availability-confirm-token'
@@ -30,5 +31,12 @@ describe('jeton « Rien n’a changé »', () => {
     for (const value of ['', 'abc', `${token}.extra`, `${token.split('.')[0]}.`]) {
       expect(verifyAvailabilityConfirmToken(value, issuedAt)).toEqual({ ok: false, reason: 'invalid' })
     }
+  })
+
+  it('refuse un jeton signé avec AUTH_SECRET brut, que l’ancienne empreinte d’IP permettait de forger', () => {
+    const [payload] = token.split('.')
+    const legacy = createHmac('sha256', process.env.AUTH_SECRET!).update(`availability-confirm:${payload}`).digest('base64url')
+
+    expect(verifyAvailabilityConfirmToken(`${payload}.${legacy}`, issuedAt)).toEqual({ ok: false, reason: 'invalid' })
   })
 })

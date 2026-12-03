@@ -3,25 +3,30 @@ import { TRPCError } from '@trpc/server'
 import { and, count, eq, gte } from 'drizzle-orm'
 import { db } from '~/server/db'
 import { accommodationReports, contactRequests } from '~/server/db/schema'
-import { env } from '~/server/env'
+import { deriveSecret } from '~/server/utils/derived-secret'
 
 /** Nombre maximal de demandes de contact acceptées depuis une même IP sur la fenêtre. */
 const MAX_REQUESTS_PER_WINDOW = 5
 const WINDOW_MS = 60 * 60 * 1000
 
 /**
- * L'IP n'est jamais stockée en clair : on garde un HMAC (clé = `AUTH_SECRET`), suffisant pour
+ * L'IP n'est jamais stockée en clair : on garde un HMAC (clé dérivée de `AUTH_SECRET`), suffisant pour
  * compter les demandes d'une même source sans conserver de donnée directement identifiante.
  */
 export const hashIp = (ip: string | null): string | null => {
   if (!ip) return null
-  return createHmac('sha256', env.AUTH_SECRET).update(ip).digest('base64url')
+  return createHmac('sha256', deriveSecret('ip-hash')).update(ip).digest('base64url')
 }
 
-/** Extrait l'IP cliente des en-têtes posés par le routeur Scalingo (premier maillon de la chaîne). */
+/**
+ * IP cliente vue par le routeur Scalingo, seul proxy devant l'application : c'est la **dernière**
+ * valeur de `X-Forwarded-For`, celle qu'il ajoute. Les valeurs précédentes viennent du client
+ * lui-même, qui peut y écrire n'importe quoi : les lire permettait de changer d'« IP » à chaque
+ * requête et de contourner tous les plafonds par IP.
+ */
 export const getClientIp = (req: { headers?: Headers | null } | undefined): string | null => {
   const forwarded = req?.headers?.get('x-forwarded-for')
-  if (forwarded) return forwarded.split(',')[0]!.trim() || null
+  if (forwarded) return forwarded.split(',').at(-1)!.trim() || null
   return req?.headers?.get('x-real-ip')?.trim() || null
 }
 

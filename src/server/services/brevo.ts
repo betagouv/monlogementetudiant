@@ -27,10 +27,31 @@ interface TemplateEmailParams {
   templateId: number
   // Brevo accepte des valeurs imbriquées dans `params` (ex. liste d'objets parcourue
   // par un `{% for %}` dans le template).
-  params?: Record<string, string | string[] | Array<Record<string, string | number>>>
+  params?: Record<string, string | boolean | string[] | Array<Record<string, string | number | boolean>>>
 }
 
 const ZBrevoSendResponse = z.object({ messageId: z.string() })
+
+/**
+ * Sans délai, un Brevo lent garde la requête ouverte jusqu'au timeout par défaut de Node (~300 s) :
+ * c'est le cas de `contacts.create`, publique, qui envoie l'e-mail de confirmation en ligne.
+ */
+const BREVO_TIMEOUT_MS = 15_000
+
+/**
+ * Brevo a répondu et refusé l'envoi : rien n'est parti. À distinguer d'un délai dépassé ou d'une
+ * coupure réseau, après lesquels l'e-mail a pu partir sans que la réponse nous parvienne.
+ */
+export class BrevoRejectedError extends Error {}
+
+/** Échecs survenus avant que la requête n'atteigne Brevo : rien n'est parti, on peut relancer. */
+const NOT_SENT_ERROR_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'])
+
+export const isNotSentError = (error: unknown): boolean => {
+  const cause = error instanceof Error ? error.cause : undefined
+  const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined
+  return typeof code === 'string' && NOT_SENT_ERROR_CODES.has(code)
+}
 
 const reminderTags = (type: EReminderType, reasons: InactivityReason[] = []) => [
   ...new Set([REMINDER_TAGS[type], ...reasons.map((reason) => REASON_TAGS[reason])]),
@@ -45,6 +66,7 @@ export async function sendTemplateEmail({
   const response = await fetch(env.BREVO_API_URL, {
     method: 'POST',
     headers: brevoHeaders,
+    signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
     body: JSON.stringify({
       to: [recipient(to)],
       templateId,
@@ -115,6 +137,13 @@ export async function sendVerificationEmail(email: string, url: string): Promise
     to: email,
     templateId: env.BREVO_TEMPLATE_VALIDATION,
     params: { VALIDATION_LINK: url },
+  })
+}
+
+export async function sendStudentWelcomeEmail(email: string): Promise<void> {
+  await sendTemplateEmail({
+    to: email,
+    templateId: env.BREVO_TEMPLATE_STUDENT_WELCOME,
   })
 }
 
@@ -305,10 +334,13 @@ export async function sendApplicationsInactivityWarningEmail(
   })
 }
 
-export async function sendApplicationsAutoSuspendedEmail(
+type InactivityEmailOptions = { force?: boolean; reasons?: InactivityReason[] }
+
+async function sendAutoSuspendedEmail(
+  templateId: number,
   email: string,
   params: InactivityEmailParams,
-  { force = false, reasons }: { force?: boolean; reasons?: InactivityReason[] } = {},
+  { force = false, reasons }: InactivityEmailOptions,
 ): Promise<string | null> {
   if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] suspension automatique non envoyée à ${maskEmail(email)}`)
@@ -317,13 +349,31 @@ export async function sendApplicationsAutoSuspendedEmail(
 
   return sendTemplateEmail({
     to: email,
-    templateId: env.BREVO_TEMPLATE_APPLICATIONS_AUTO_SUSPENDED,
+    templateId,
     params: inactivityParams(params),
     tags: reminderTags(EReminderType.APPLICATIONS_AUTO_SUSPENDED, reasons),
   })
 }
 
-export type AvailabilityRecapResidence = { name: string; city: string | null; nbAvailable: number; lastUpdatedAt: Date | null }
+export const sendApplicationsAutoSuspendedEmail = (email: string, params: InactivityEmailParams, options: InactivityEmailOptions = {}) =>
+  sendAutoSuspendedEmail(env.BREVO_TEMPLATE_APPLICATIONS_AUTO_SUSPENDED, email, params, options)
+
+export const sendApplicationsStaleAvailabilitySuspendedEmail = (
+  email: string,
+  params: InactivityEmailParams,
+  options: InactivityEmailOptions = {},
+) => sendAutoSuspendedEmail(env.BREVO_TEMPLATE_APPLICATIONS_STALE_AVAILABILITY_SUSPENDED, email, params, options)
+
+export type AvailabilityRecapResidence = {
+  name: string
+  city: string | null
+  nbAvailable: number
+  lastUpdatedAt: Date | null
+  /** Aucune typologie renseignée. */
+  unset: boolean
+  /** Au moins une typologie non renseignée : « Rien n'a changé » la passera à zéro. */
+  incomplete: boolean
+}
 
 export type AvailabilityRecapEmailParams = {
   firstname: string
@@ -339,21 +389,27 @@ const availabilityLabel = (count: number) => {
   return count === 1 ? '1 disponibilité' : `${count} disponibilités`
 }
 
-export const availabilityRecapParams = (params: AvailabilityRecapEmailParams) => ({
-  FIRSTNAME: params.firstname,
-  OWNER_NAME: params.ownerName,
-  RESIDENCES: params.residences.map((residence) => ({
-    NAME: residence.name,
-    CITY: residence.city ?? '',
-    AVAILABLE: residence.nbAvailable,
-    AVAILABLE_LABEL: availabilityLabel(residence.nbAvailable),
-    UPDATED_AT: residence.lastUpdatedAt ? formatLongDay(residence.lastUpdatedAt) : 'non renseignée',
-  })),
-  RESIDENCES_COUNT: String(params.residences.length),
-  CONFIRM_LINK: params.confirmUrl,
-  UPDATE_LINK: params.updateUrl,
-  DEADLINE: params.deadline ? formatLongDay(params.deadline) : '',
-})
+export const availabilityRecapParams = (params: AvailabilityRecapEmailParams) => {
+  const nothingFilled = params.residences.length > 0 && params.residences.every((residence) => residence.unset)
+  return {
+    FIRSTNAME: params.firstname,
+    OWNER_NAME: params.ownerName,
+    RESIDENCES: params.residences.map((residence) => ({
+      NAME: residence.name,
+      CITY: residence.city ?? '',
+      AVAILABLE: residence.nbAvailable,
+      AVAILABLE_LABEL: residence.unset ? 'Non communiquée' : availabilityLabel(residence.nbAvailable),
+      UPDATED_AT: residence.lastUpdatedAt ? formatLongDay(residence.lastUpdatedAt) : 'non renseignée',
+      UNSET: residence.unset,
+    })),
+    CONFIRM_HIDDEN: nothingFilled,
+    HAS_UNSET: !nothingFilled && params.residences.some((residence) => residence.incomplete),
+    RESIDENCES_COUNT: String(params.residences.length),
+    CONFIRM_LINK: params.confirmUrl,
+    UPDATE_LINK: params.updateUrl,
+    DEADLINE: params.deadline ? formatLongDay(params.deadline) : '',
+  }
+}
 
 export type SendAvailabilityRecapEmail = (
   email: string,
@@ -518,20 +574,28 @@ export async function sendStudentAlertEmail(
   const { suggestions, ...rest } = params
   const templateParams = suggestions && suggestions.length > 0 ? { ...rest, suggestions } : rest
 
-  const response = await fetch(env.BREVO_API_URL, {
-    method: 'POST',
-    headers: brevoHeaders,
-    body: JSON.stringify({
-      to: [recipient(email)],
-      templateId: env.BREVO_TEMPLATE_STUDENT_ALERT,
-      replyTo: { email: SENDER_EMAIL },
-      params: templateParams,
-    }),
-  })
+  let response: Response
+  try {
+    response = await fetch(env.BREVO_API_URL, {
+      method: 'POST',
+      headers: brevoHeaders,
+      signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
+      body: JSON.stringify({
+        to: [recipient(email)],
+        templateId: env.BREVO_TEMPLATE_STUDENT_ALERT,
+        replyTo: { email: SENDER_EMAIL },
+        params: templateParams,
+      }),
+    })
+  } catch (error) {
+    if (isNotSentError(error))
+      throw new BrevoRejectedError(`Brevo student alert email not sent: ${(error as Error).message}`, { cause: error })
+    throw error
+  }
 
   if (!response.ok) {
     const error = await response.text()
-    throw new Error(`Brevo student alert email failed: ${response.status} ${error}`)
+    throw new BrevoRejectedError(`Brevo student alert email failed: ${response.status} ${error}`)
   }
 }
 
@@ -551,6 +615,7 @@ async function updateBrevoContactAttributes(email: string, attributes: BrevoData
   const response = await fetch(env.BREVO_CONTACTS_API_URL, {
     method: 'POST',
     headers: brevoHeaders,
+    signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
     body: JSON.stringify({
       email,
       attributes,
@@ -592,4 +657,16 @@ export async function syncBrevoDataUpdated(email: string): Promise<void> {
   await updateBrevoContactAttributes(email, {
     DATE_DERNIERE_MAJ_DONNEES: new Date().toISOString().split('T')[0],
   })
+}
+
+export async function deleteBrevoContact(email: string): Promise<void> {
+  const response = await fetch(`${env.BREVO_CONTACTS_API_URL}/${encodeURIComponent(email)}`, {
+    method: 'DELETE',
+    headers: brevoHeaders,
+  })
+
+  if (!response.ok && response.status !== 404) {
+    const error = await response.text()
+    throw new Error(`Échec de la suppression du contact Brevo : ${response.status} ${error}`)
+  }
 }

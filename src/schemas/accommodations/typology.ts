@@ -27,7 +27,10 @@ export const getTypologyLabel = (type: string): string => TYPOLOGIES.find((t) =>
 /** Plafond de la colonne `numeric(6, 2)`. */
 const SUPERFICIE_MAX = 9999
 
-export const createZTypology = (t: TSchemaTranslator = frSchemaTranslator) =>
+/** Édition de la fiche : comme la mise à jour rapide, une typologie avec un total doit avoir sa disponibilité. */
+export type TTypologyOptions = { requireAvailabilityWithTotal?: boolean }
+
+export const createZTypology = (t: TSchemaTranslator = frSchemaTranslator, options: TTypologyOptions = {}) =>
   z
     .object({
       type: z.enum(TYPOLOGY_TYPES, { error: t('errors.typologyTypeRequired') }),
@@ -74,6 +77,13 @@ export const createZTypology = (t: TSchemaTranslator = frSchemaTranslator) =>
           path: ['superficieMin'],
         })
       }
+      if (options.requireAvailabilityWithTotal && data.nbTotal != null && data.nbAvailable == null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t('errors.nbAvailableRequired'),
+          path: ['nbAvailable'],
+        })
+      }
       if (data.nbAvailable != null && data.nbTotal != null && data.nbAvailable > data.nbTotal) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -88,9 +98,9 @@ export const ZTypology = createZTypology()
 export type TTypology = z.infer<typeof ZTypology>
 
 /** Validate a typologies array: at least one, and no duplicate type. */
-export const createZTypologies = (t: TSchemaTranslator = frSchemaTranslator) =>
+export const createZTypologies = (t: TSchemaTranslator = frSchemaTranslator, options: TTypologyOptions = {}) =>
   z
-    .array(createZTypology(t))
+    .array(createZTypology(t, options))
     .min(1, t('errors.typologiesRequired'))
     .superRefine((typologies, ctx) => {
       const seen = new Set<string>()

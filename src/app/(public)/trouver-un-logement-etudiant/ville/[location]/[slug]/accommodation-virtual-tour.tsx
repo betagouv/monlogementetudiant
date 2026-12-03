@@ -30,7 +30,7 @@ const OpenLinkButton = ({ href }: { href: string }) => {
         href,
         target: '_blank',
         rel: 'noopener noreferrer',
-        title: tA11y('linkNewWindow', { label: t('virtualTour.openLink') }),
+        'aria-label': tA11y('linkNewWindow', { label: t('virtualTour.openLink') }),
       }}
     >
       {t('virtualTour.openLink')}

@@ -36,7 +36,8 @@ export const HeroSearchBar: FC = () => {
           className={styles.searchBar}
           big
           allowEmptySearch
-          label={t('home.features.findAccommodation.searchButton')}
+          // L'étiquette reprend le placeholder visible (RGAA 11.2) ; le bouton garde « Rechercher ».
+          label={t('findAccomodation.header.inputLabel')}
           renderInput={({ className, id, type }) => (
             <input
               className={clsx(className, styles.nativeInput)}

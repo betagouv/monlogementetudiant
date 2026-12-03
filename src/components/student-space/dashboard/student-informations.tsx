@@ -29,7 +29,7 @@ export const StudentInformations = async () => {
               href: post.link,
               target: '_blank' as const,
               rel: 'noopener noreferrer',
-              title: tA11y('linkNewWindow', { label: post.title }),
+              'aria-label': tA11y('linkNewWindow', { label: post.title }),
             },
             size: 'medium' as const,
             title: post.title,

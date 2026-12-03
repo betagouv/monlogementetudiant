@@ -112,6 +112,8 @@ export async function cleanTables() {
       external_source,
       import_blocklist,
       login_attempt,
+      login_code_failure,
+      email_send_event,
       reminder_email_item,
       reminder_email,
       favorite_accommodation,
@@ -121,12 +123,14 @@ export async function cleanTables() {
       stats,
       event_stat,
       tracking_event,
+      tracking_rate_limit,
       dossier_facile_tenant,
       dossier_facile_application,
       "user",
       "session",
       "account",
-      "verification"
+      "verification",
+      rate_limit
     RESTART IDENTITY CASCADE
   `)
   await db.execute(drizzleSql`TRUNCATE TABLE graphile_worker._private_jobs, graphile_worker._private_job_queues RESTART IDENTITY CASCADE`)

@@ -41,10 +41,12 @@ function buildFragments(now: Date) {
     (select max(${accommodationTypologies.availabilityUpdatedAt}) from ${accommodationTypologies} where ${accommodationTypologies.accommodationId} = ${accommodations.id}),
     case when ${isApi} then ${accommodations.updatedAt} end
   )`
-  // coalesce : une dispo renseignée mais jamais horodatée (données d'avant le tracking) est « pas récente », pas hors catégorie
+  // coalesce : une dispo renseignée mais jamais horodatée (données d'avant le tracking) est « pas récente », pas hors catégorie.
+  // Une dispo vidée par la remise à zéro automatique a été renseignée : elle compte comme « pas récente ».
+  const wasReset = sql`${accommodations.availabilityResetAt} is not null`
   const isRecent = sql`(${hasAvailability} and coalesce(${lastUpdate} >= ${recentSince}, false))`
-  const isMissing = sql`(not ${hasAvailability})`
-  const isStale = sql`(${hasAvailability} and not coalesce(${lastUpdate} >= ${recentSince}, false))`
+  const isMissing = sql`(not ${hasAvailability} and not ${wasReset})`
+  const isStale = sql`((${hasAvailability} and not coalesce(${lastUpdate} >= ${recentSince}, false)) or (not ${hasAvailability} and ${wasReset}))`
   return { isCrous, isApi, isRecent, isMissing, isStale }
 }
 
@@ -78,7 +80,7 @@ export async function loadAvailabilityFollowUp(now = new Date()) {
 
 /**
  * Segmentation d'un gestionnaire sur son parc de résidences :
- * bon élève = tout est renseigné et au moins 80 % à jour ; mauvais élève = rien n'a
+ * bon élève = au moins 80 % des résidences à jour ; mauvais élève = rien n'a
  * jamais été renseigné ; irrégulier = le reste.
  */
 export const GOOD_OWNER_RECENT_SHARE = 0.8
@@ -86,7 +88,7 @@ export const GOOD_OWNER_RECENT_SHARE = 0.8
 export function segmentOwner(counts: { recent: number; stale: number; missing: number }): OwnerSegment {
   const total = counts.recent + counts.stale + counts.missing
   if (total === 0 || counts.missing === total) return 'bad'
-  if (counts.missing === 0 && counts.recent / total >= GOOD_OWNER_RECENT_SHARE) return 'good'
+  if (counts.recent / total >= GOOD_OWNER_RECENT_SHARE) return 'good'
   return 'irregular'
 }
 
@@ -156,9 +158,11 @@ export async function loadAvailabilityByOwner(now = new Date()): Promise<OwnerFo
     )
 }
 
-/** Fige le relevé du jour (une ligne par gestionnaire) ; rejouable le même jour sans doublon. */
-export async function captureAvailabilitySnapshot(now = new Date()) {
-  const capturedOn = now.toISOString().slice(0, 10)
+/**
+ * Fige le relevé (une ligne par gestionnaire) à la date `capturedOn`, par défaut celle du jour ;
+ * rejouable sans doublon : un relevé déjà pris à cette date est remplacé.
+ */
+export async function captureAvailabilitySnapshot(now = new Date(), capturedOn = now.toISOString().slice(0, 10)) {
   const rows = await loadAvailabilityByOwner(now)
 
   await db.transaction(async (tx) => {

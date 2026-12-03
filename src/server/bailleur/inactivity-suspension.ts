@@ -17,7 +17,11 @@ import { env } from '~/server/env'
 import type { TReminderRecord } from '~/server/reminders/record-reminder-email'
 import { recordReminderEmail } from '~/server/reminders/record-reminder-email'
 import { logActivity } from '~/server/services/activity-logger'
-import { sendApplicationsAutoSuspendedEmail, sendApplicationsInactivityWarningEmail } from '~/server/services/brevo'
+import {
+  sendApplicationsAutoSuspendedEmail,
+  sendApplicationsInactivityWarningEmail,
+  sendApplicationsStaleAvailabilitySuspendedEmail,
+} from '~/server/services/brevo'
 import { maskEmail } from '~/utils/mask-email'
 import {
   availabilityClockStart,
@@ -57,13 +61,22 @@ const REASON_PERMISSIONS: Record<InactivityReason, BailleurPermission> = {
 }
 
 const CONTACTS_URL = `${env.BASE_URL}/bailleur/contacts`
+const RESIDENCES_URL = `${env.BASE_URL}/bailleur/residences`
 
 /** Résidences suivies par `decideInactivity` — miroir des deux premières conditions de `evaluateResidences`. */
-export const inInactivityScope = (residence: { contactMode: EOwnerContactMode; acceptsApplications: boolean }) =>
-  residence.contactMode !== EOwnerContactMode.NONE && residence.acceptsApplications
+export const inInactivityScope = (residence: { contactMode: EOwnerContactMode; acceptsApplications: boolean; published: boolean }) =>
+  residence.contactMode !== EOwnerContactMode.NONE && residence.acceptsApplications && residence.published
 
 /** Résidences ouvertes aux candidatures d'un bailleur ayant choisi un parcours, avec ce qu'il faut pour les juger. */
-export async function evaluateResidences({ accommodationIds, ownerSlug }: { accommodationIds?: number[]; ownerSlug?: string } = {}) {
+export async function evaluateResidences({
+  accommodationIds,
+  ownerSlug,
+  publishedOnly = false,
+}: {
+  accommodationIds?: number[]
+  ownerSlug?: string
+  publishedOnly?: boolean
+} = {}) {
   const pendingContactsSince = db
     .select({ since: min(sql`coalesce(${contactRequests.reviewedAt}, ${contactRequests.confirmedAt}, ${contactRequests.createdAt})`) })
     .from(contactRequests)
@@ -97,6 +110,7 @@ export async function evaluateResidences({ accommodationIds, ownerSlug }: { acco
     eq(accommodations.acceptsApplications, true),
     accommodationIds ? inArray(accommodations.id, accommodationIds) : undefined,
     ownerSlug ? eq(owners.slug, ownerSlug) : undefined,
+    publishedOnly ? eq(accommodations.published, true) : undefined,
   ]
 
   return db
@@ -187,6 +201,29 @@ async function applyDecision(residence: EvaluatedResidence, decision: Inactivity
   if (decision.suspend) await log('accommodation.applications_auto_suspended', { reason: decision.suspend })
 }
 
+/**
+ * Le préavis de suspension court à partir de `*WarnedAt`. Un avertissement qu'aucun destinataire n'a
+ * reçu (Brevo indisponible…) ne doit pas faire courir ce délai : on le retire, et le passage suivant
+ * du cron le renverra. Une résidence sans aucun destinataire garde son avertissement, faute de
+ * quiconque à prévenir. Seul l'horodatage posé par ce passage est retiré.
+ */
+async function withdrawUndeliveredWarnings(warnings: Notice[], delivery: TNoticeDelivery, warnedAt: Date, failures: string[]) {
+  for (const { residence, reason } of warnings) {
+    const key = noticeKey(residence.id, reason)
+    if (!delivery.addressed.has(key) || delivery.delivered.has(key)) continue
+    const column = accommodations[WARNED_AT_COLUMN[reason]]
+    try {
+      await db
+        .update(accommodations)
+        .set({ [WARNED_AT_COLUMN[reason]]: null })
+        .where(and(eq(accommodations.id, residence.id), eq(column, warnedAt)))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      failures.push(`${residence.id} : avertissement non distribué non retiré (${message})`)
+    }
+  }
+}
+
 const hasAction = (decision: InactivityDecision) =>
   decision.clearWarnings.length > 0 || decision.warn.length > 0 || decision.suspend !== null || decision.resume
 
@@ -262,6 +299,11 @@ type Notice = {
 
 type ReminderItem = TReminderRecord['items'][number]
 
+/** Couples `résidence:motif` adressés à au moins un destinataire, et ceux dont un e-mail est bien parti. */
+export type TNoticeDelivery = { addressed: Set<string>; delivered: Set<string> }
+
+const noticeKey = (residenceId: number, reason: InactivityReason) => `${residenceId}:${reason}`
+
 export async function sendGroupedEmails(
   notices: Notice[],
   members: Member[],
@@ -271,6 +313,7 @@ export async function sendGroupedEmails(
   force: boolean,
   type: EReminderType,
   url = CONTACTS_URL,
+  delivery?: TNoticeDelivery,
 ) {
   const byRecipient = new Map<string, { member: Member; ownerName: string; lines: string[]; items: Map<string, ReminderItem> }>()
   for (const { residence, reason } of notices) {
@@ -284,8 +327,9 @@ export async function sendGroupedEmails(
       const detail = describe(reason)
       const label = residenceLabel(residence.name, residence.cityName)
       entry.lines.push(detail ? `${label} : ${detail}` : label)
-      entry.items.set(`${residence.id}:${reason}`, { accommodationId: residence.id, reason })
+      entry.items.set(noticeKey(residence.id, reason), { accommodationId: residence.id, reason })
       byRecipient.set(member.id, entry)
+      delivery?.addressed.add(noticeKey(residence.id, reason))
     }
   }
 
@@ -293,6 +337,7 @@ export async function sendGroupedEmails(
     try {
       const reasons = [...new Set([...items.values()].map((item) => item.reason))]
       const messageId = await send(member.email, { firstname: member.firstname, ownerName, residences: lines, url }, { force, reasons })
+      for (const key of items.keys()) delivery?.delivered.add(key)
       if (messageId) {
         await recordReminderEmail({
           messageId,
@@ -317,7 +362,7 @@ export type InactivityCheckResult = { warned: number; suspended: number; cleared
 
 export async function runInactivityCheck(options: InactivityCheckOptions = {}): Promise<InactivityCheckResult> {
   const now = options.now ?? new Date()
-  const plans = (await evaluateResidences({ ownerSlug: options.ownerSlug }))
+  const plans = (await evaluateResidences({ ownerSlug: options.ownerSlug, publishedOnly: true }))
     .map((residence) => ({ residence, decision: decideInactivity(toInactivityState(residence), now, { allowResume: false }) }))
     .filter(({ decision }) => hasAction(decision))
 
@@ -350,6 +395,7 @@ export async function runInactivityCheck(options: InactivityCheckOptions = {}): 
 
   const members = await loadMembers([...new Set([...warnings, ...suspensions].map((n) => n.residence.ownerId))])
   const force = options.sendOutsideProduction ?? false
+  const delivery: TNoticeDelivery = { addressed: new Set(), delivered: new Set() }
   await sendGroupedEmails(
     warnings,
     members,
@@ -358,15 +404,28 @@ export async function runInactivityCheck(options: InactivityCheckOptions = {}): 
     result.failures,
     force,
     EReminderType.APPLICATIONS_INACTIVITY_WARNING,
+    CONTACTS_URL,
+    delivery,
   )
+  await withdrawUndeliveredWarnings(warnings, delivery, now, result.failures)
   await sendGroupedEmails(
-    suspensions,
+    suspensions.filter((n) => n.reason === 'unprocessed_applications'),
     members,
     sendApplicationsAutoSuspendedEmail,
     suspensionLine,
     result.failures,
     force,
     EReminderType.APPLICATIONS_AUTO_SUSPENDED,
+  )
+  await sendGroupedEmails(
+    suspensions.filter((n) => n.reason === 'stale_availability'),
+    members,
+    sendApplicationsStaleAvailabilitySuspendedEmail,
+    () => '',
+    result.failures,
+    force,
+    EReminderType.APPLICATIONS_AUTO_SUSPENDED,
+    RESIDENCES_URL,
   )
 
   return result

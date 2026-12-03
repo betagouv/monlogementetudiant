@@ -18,9 +18,7 @@ import { RequiredLabel } from '~/components/ui/required-mark'
 import { trackEvent } from '~/lib/tracking'
 import { createZCredentialsSignInForm } from '~/schemas/credentials-sign-in/credentials-sign-in'
 import { signInCredentials } from '~/services/better-auth-client'
-
-/** N'accepte qu'un chemin local (« /mon-espace/to-do ») pour éviter toute redirection ouverte. */
-const safeLocalPath = (path: string | undefined) => (path?.startsWith('/') && !path.startsWith('//') ? path : null)
+import { safeCallbackPath } from '~/utils/safe-callback-path'
 
 export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUrl }) => {
   const t = useTranslations('login')
@@ -68,7 +66,8 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
           priority: 'success',
           message: t('successToast'),
         })
-        router.push((result.user?.role === 'user' && safeLocalPath(callbackUrl)) || result.redirectUrl)
+        // Chemin local uniquement : `/\evil.fr` ou un caractère de contrôle mèneraient hors du site.
+        router.push((result.user?.role === 'user' && safeCallbackPath(callbackUrl)) || result.redirectUrl)
         router.refresh()
       } else {
         trackEvent({ category: 'Authentification', action: 'connexion etudiant', name: 'erreur' })
@@ -137,6 +136,8 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
               stateRelatedMessage={formState.errors.email?.message}
               nativeInputProps={{
                 ...register('email'),
+                inputMode: 'email',
+                autoComplete: 'email',
               }}
             />
             <PasswordInput
@@ -145,6 +146,7 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
               messages={formState.errors.password ? [{ severity: 'error', message: formState.errors.password.message ?? '' }] : []}
               nativeInputProps={{
                 ...register('password'),
+                autoComplete: 'current-password',
               }}
             />
           </div>

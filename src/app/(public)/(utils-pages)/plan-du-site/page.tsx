@@ -2,6 +2,7 @@ import { Breadcrumb } from '@codegouvfr/react-dsfr/Breadcrumb'
 import { Summary } from '@codegouvfr/react-dsfr/Summary'
 import { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
+import { wpUrl } from '~/utils/wp-redirect'
 import styles from '../pages.module.css'
 
 export const generateMetadata = async (): Promise<Metadata> => {
@@ -10,7 +11,11 @@ export const generateMetadata = async (): Promise<Metadata> => {
 }
 
 export default async function SiteMap() {
-  const [t, breadcrumbT] = await Promise.all([getTranslations('siteMap'), getTranslations('breadcrumbs')])
+  const [t, breadcrumbT, tA11y] = await Promise.all([
+    getTranslations('siteMap'),
+    getTranslations('breadcrumbs'),
+    getTranslations('accessibility'),
+  ])
   return (
     <div className="fr-container">
       <Breadcrumb
@@ -43,7 +48,10 @@ export default async function SiteMap() {
             },
             {
               linkProps: {
-                href: '/preparer-sa-vie-etudiante',
+                href: wpUrl('/'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': tA11y('linkNewWindow', { label: t('links.prepareStudentLife') }),
               },
               text: t('links.prepareStudentLife'),
             },
@@ -54,23 +62,37 @@ export default async function SiteMap() {
               text: t('links.findAccomodation'),
             },
             {
+              linkProps: {
+                href: '/comprendre-les-disponibilites',
+              },
+              text: t('links.availabilityStatuses'),
+            },
+            {
               // Les mentions légales vivent sur le site éditorial, comme dans le pied de page.
               linkProps: {
                 href: 'https://info.monlogementetudiant.beta.gouv.fr/mentions-legales/',
                 target: '_blank',
                 rel: 'noopener noreferrer',
+                // RGAA 6.1 : l'ouverture dans une nouvelle fenêtre est restituée aux technologies d'assistance.
+                'aria-label': tA11y('linkNewWindow', { label: t('links.legalMentions') }),
               },
               text: t('links.legalMentions'),
             },
             {
               linkProps: {
-                href: '/foire-aux-questions',
+                href: wpUrl('/foire-aux-questions/'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': tA11y('linkNewWindow', { label: t('links.faq') }),
               },
               text: t('links.faq'),
             },
             {
               linkProps: {
-                href: '/landing',
+                href: wpUrl('/partenariat/'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': tA11y('linkNewWindow', { label: t('links.landing') }),
               },
               text: t('links.landing'),
             },

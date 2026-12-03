@@ -4,7 +4,7 @@ import { ETargetAudience } from '~/enums/target-audience'
 import { frSchemaTranslator, type TSchemaTranslator } from '~/schemas/schema-translator'
 import { FRENCH_PHONE_NUMBER_REGEX, normalizeFrenchPhoneNumber } from '~/utils/phone-number'
 import { isValidVirtualTourInput } from '~/utils/virtual-tour'
-import { createZTypologies } from './typology'
+import { createZTypologies, type TTypologyOptions } from './typology'
 
 export const DESCRIPTION_SECTION_KEYS = [
   'locationAndProximity',
@@ -16,7 +16,7 @@ export const DESCRIPTION_SECTION_KEYS = [
 
 export type TDescriptionSectionKey = (typeof DESCRIPTION_SECTION_KEYS)[number]
 
-export const createZUpdateResidence = (t: TSchemaTranslator = frSchemaTranslator) =>
+export const createZUpdateResidence = (t: TSchemaTranslator = frSchemaTranslator, options: TTypologyOptions = {}) =>
   z.object({
     name: z.string().min(1, t('errors.residenceNameRequired')).optional(),
     residenceType: z.enum(EResidenceType, { error: t('errors.residenceTypeRequired') }).optional(),
@@ -39,7 +39,10 @@ export const createZUpdateResidence = (t: TSchemaTranslator = frSchemaTranslator
     practicalInfo: z.string().optional(),
     otherInformation: z.string().optional(),
     rentalChargesDetails: z.string().optional(),
-    externalUrl: z.url(t('errors.urlInvalid')).optional().or(z.literal('')),
+    externalUrl: z
+      .url({ protocol: /^https?$/, error: t('errors.urlInvalid') })
+      .optional()
+      .or(z.literal('')),
     virtualTourUrl: z.string().max(2000).refine(isValidVirtualTourInput, t('errors.virtualTourNotAllowed')).optional(),
     phoneNumber: z
       .string()
@@ -50,7 +53,7 @@ export const createZUpdateResidence = (t: TSchemaTranslator = frSchemaTranslator
     acceptWaitingList: z.boolean().optional(),
 
     // Typologies as a structured array (validations live in ZTypology / ZTypologies).
-    typologies: createZTypologies(t).optional(),
+    typologies: createZTypologies(t, options).optional(),
 
     nbAccessibleApartments: z
       .number()
@@ -84,5 +87,11 @@ export const createZUpdateResidence = (t: TSchemaTranslator = frSchemaTranslator
   })
 
 export const ZUpdateResidence = createZUpdateResidence()
+
+/** Fiche résidence (formulaire et mutation) : disponibilité obligatoire dès que le total est renseigné. */
+export const createZUpdateResidenceForm = (t: TSchemaTranslator = frSchemaTranslator) =>
+  createZUpdateResidence(t, { requireAvailabilityWithTotal: true })
+
+export const ZUpdateResidenceForm = createZUpdateResidenceForm()
 
 export type TUpdateResidence = z.infer<typeof ZUpdateResidence>

@@ -7,7 +7,7 @@ import { getServerSession } from '~/services/better-auth'
 import styles from './administration.module.css'
 
 export const metadata = {
-  title: 'Administration - Mon Logement Etudiant',
+  title: 'Administration',
   robots: { index: false, follow: false },
 }
 

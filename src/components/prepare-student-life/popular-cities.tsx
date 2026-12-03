@@ -8,6 +8,7 @@ import { FC } from 'react'
 import { tss } from 'tss-react'
 import { useCities } from '~/hooks/use-cities'
 import { TCity } from '~/schemas/territories'
+import { wpCityUrl } from '~/utils/wp-redirect'
 
 interface PopularCitiesProps {
   cities: TCity[]
@@ -16,6 +17,7 @@ interface PopularCitiesProps {
 export const PopularCities: FC<PopularCitiesProps> = ({ cities }) => {
   const { classes } = useStyles()
   const t = useTranslations('prepareStudentLife')
+  const tA11y = useTranslations('accessibility')
   const [departmentQuery] = useQueryState('department')
 
   const { data, isLoading } = useCities()
@@ -42,7 +44,10 @@ export const PopularCities: FC<PopularCitiesProps> = ({ cities }) => {
               desc={desc}
               detail={city.priceMin ? t('minimumBudget', { price: city.priceMin }) : undefined}
               linkProps={{
-                href: `/preparer-sa-vie-etudiante/${city.slug}`,
+                href: wpCityUrl(city.slug),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                'aria-label': tA11y('linkNewWindow', { label: city.name }),
               }}
               orientation="vertical"
               title={city.name}

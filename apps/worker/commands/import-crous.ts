@@ -4,6 +4,7 @@ import { accommodationAddresses, accommodations, externalSources } from '~/serve
 import { env } from '~/server/env'
 import { splitDescription } from '~/server/lib/description-sections'
 import { ensureCity, reverseGeocode } from '~/server/lib/import/geocoder'
+import { upsertMainAddress } from '~/server/lib/import/main-address'
 import { markAvailabilityImported, resolveImportOwner } from '~/server/lib/import/resolve-owner'
 import { syncTypologies, type TypologyDraft, typologyAggregates, typologyDraft } from '~/server/lib/typologies'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
@@ -138,14 +139,17 @@ async function loadXlsx(filePath: string): Promise<{ residences: CrousResidence[
   return { residences: rawResidences, typologiesByResidence }
 }
 
-async function findExistingAccommodation({
+export async function findExistingAccommodation({
   sourceId,
   name,
   ownerId,
+  claimedSourceIds,
 }: {
   sourceId: string
   name: string
   ownerId: number
+  /** Codes CROUS présents dans le fichier importé. */
+  claimedSourceIds: ReadonlySet<string>
 }): Promise<{ id: number; slug: string } | null> {
   // 1. Match by external_sources table
   const bySource = await db
@@ -171,14 +175,22 @@ async function findExistingAccommodation({
     .limit(1)
   if (byRef[0]) return byRef[0]
 
+  // 3. Rattrapage par nom, puis par slug, des résidences jamais liées à une source CROUS ou liées à un
+  // code absent du fichier (code changé). Une résidence liée à un autre code encore présent dans le
+  // fichier est exclue — sinon une homonyme d'une autre ville (« Résidence Universitaire … »)
+  // l'écrasait, et les deux s'échangeaient la ligne à chaque import.
   const normalizedName = normalizeText(name)
-  const byName = await db
-    .select({ id: accommodations.id, slug: accommodations.slug, name: accommodations.name })
+  const candidates = await db
+    .select({ id: accommodations.id, slug: accommodations.slug, name: accommodations.name, linkedSourceId: externalSources.sourceId })
     .from(accommodations)
+    .leftJoin(externalSources, and(eq(externalSources.accommodationId, accommodations.id), eq(externalSources.source, SOURCE)))
     .where(eq(accommodations.ownerId, ownerId))
+  const byName = candidates.filter((acc) => acc.linkedSourceId === null || !claimedSourceIds.has(acc.linkedSourceId))
 
   const nameMatches = byName.filter((acc) => normalizeText(acc.name) === normalizedName)
   if (nameMatches.length === 1) return { id: nameMatches[0].id, slug: nameMatches[0].slug }
+  // Nom ambigu : le slug ne départagerait pas mieux, mieux vaut créer que fusionner au hasard.
+  if (nameMatches.length > 1) return null
 
   const expectedSlug = generateSlug(name)
   const bySlug = byName.find((acc) => acc.slug === expectedSlug)
@@ -231,6 +243,7 @@ const command: ImportCommand = {
 
     const { residences, typologiesByResidence } = await loadXlsx(options.file)
     const duplicatedUairnes = getDuplicatedUairnes(residences)
+    const claimedSourceIds = new Set(residences.map((residence) => buildMatchSourceId(residence, duplicatedUairnes)))
     const items = options.limit ? residences.slice(0, options.limit) : residences
     console.log(`  ${items.length} résidences chargées (${typologiesByResidence.size} résidences avec typologies)`)
 
@@ -294,7 +307,7 @@ const command: ImportCommand = {
 
         // Check if residence already exists. Dry-run still resolves the match so the
         // preview reports whether the command would create or update.
-        const existing = await findExistingAccommodation({ sourceId, name, ownerId })
+        const existing = await findExistingAccommodation({ sourceId, name, ownerId, claimedSourceIds })
 
         if (options.dryRun) {
           if (existing) {
@@ -335,15 +348,16 @@ const command: ImportCommand = {
         }
         if (existing) {
           // UPDATE — keep existing slug, images, etc.
-          const [updated] = await db.update(accommodations).set(baseFields).where(eq(accommodations.id, existing.id)).returning({
-            slug: accommodations.slug,
-            name: accommodations.name,
+          const updated = await db.transaction(async (tx) => {
+            const [row] = await tx.update(accommodations).set(baseFields).where(eq(accommodations.id, existing.id)).returning({
+              slug: accommodations.slug,
+              name: accommodations.name,
+            })
+            await syncTypologies(tx, existing.id, typologyDrafts)
+            // Le code postal fictif ne sert qu'à créer : il n'écrase jamais un code connu.
+            await upsertMainAddress(tx, existing.id, resolvedPostalCode ? addressData : { ...addressData, postalCode: undefined })
+            return row
           })
-          await syncTypologies(db, existing.id, typologyDrafts)
-
-          // Upsert address
-          await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, existing.id))
-          await db.insert(accommodationAddresses).values({ accommodationId: existing.id, isMain: true, ...addressData })
 
           if (options.verbose) {
             console.log(`    Mise à jour id=${existing.id}, name =${updated.name} slug=${updated.slug}`)
@@ -364,22 +378,27 @@ const command: ImportCommand = {
           result.updated++
         } else {
           const slug = await findAvailableSlug(generateSlug(name), db, accommodations)
-          const [created] = await db
-            .insert(accommodations)
-            .values({
-              ...baseFields,
-              slug,
-              createdAt: new Date(),
+          // Tout ou rien : une résidence publiée sans adresse ni source externe serait recréée en doublon
+          // au passage suivant (ou bloquerait ses mises à jour).
+          const created = await db.transaction(async (tx) => {
+            const [row] = await tx
+              .insert(accommodations)
+              .values({
+                ...baseFields,
+                slug,
+                createdAt: new Date(),
+              })
+              .returning({ id: accommodations.id, slug: accommodations.slug })
+            await syncTypologies(tx, row.id, typologyDrafts)
+
+            await tx.insert(accommodationAddresses).values({ accommodationId: row.id, isMain: true, ...addressData })
+
+            await tx.insert(externalSources).values({
+              accommodationId: row.id,
+              source: SOURCE,
+              sourceId,
             })
-            .returning({ id: accommodations.id, slug: accommodations.slug })
-          await syncTypologies(db, created.id, typologyDrafts)
-
-          await db.insert(accommodationAddresses).values({ accommodationId: created.id, isMain: true, ...addressData })
-
-          await db.insert(externalSources).values({
-            accommodationId: created.id,
-            source: SOURCE,
-            sourceId,
+            return row
           })
 
           if (resolvedCity) {

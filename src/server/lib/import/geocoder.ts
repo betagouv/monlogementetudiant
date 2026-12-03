@@ -11,6 +11,8 @@ interface GeocodeResult {
   city: string
   address: string
   postalCode: string
+  /** Centre de la commune faute de BAN : ne doit pas remplacer un point déjà connu. */
+  approximate?: boolean
 }
 
 export interface GeoApiCity {
@@ -28,6 +30,11 @@ const GEOCODE_THROTTLE_MS = IS_TEST ? 0 : 200
 const RETRY_DELAY_MS = IS_TEST ? 0 : 5000
 let lastGeocodeCall = 0
 
+/** Un appel bloqué suspendait l'import (ou la requête admin) jusqu'au timeout par défaut de Node. */
+const GEOCODE_TIMEOUT_MS = 10_000
+/** Les communes d'un département viennent avec leurs contours : réponse lourde, délai plus large. */
+const GEO_API_CONTOURS_TIMEOUT_MS = 60_000
+
 async function throttle() {
   const now = Date.now()
   const elapsed = now - lastGeocodeCall
@@ -44,7 +51,7 @@ export async function geocodeAddress(fullAddress: string): Promise<GeocodeResult
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       await throttle()
-      const response = await fetch(url)
+      const response = await fetch(url, { signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS) })
       if (response.status === 429 || response.status >= 500) {
         if (attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
@@ -91,13 +98,15 @@ export async function geocodeAddress(fullAddress: string): Promise<GeocodeResult
  */
 export async function geocodeAddressVerified(address: string, postalCode: string, cityName?: string | null): Promise<GeocodeResult | null> {
   const decision = await resolveAddressLocation({ address, postalCode, cityName })
-  if (decision.action !== 'apply') return null
+  const applied = decision.action === 'apply' ? decision : decision.action === 'flag' ? decision.fallback : undefined
+  if (!applied) return null
   return {
-    lat: decision.lat,
-    lng: decision.lng,
-    city: decision.city,
-    address: decision.address,
-    postalCode: decision.postalCode,
+    lat: applied.lat,
+    lng: applied.lng,
+    city: applied.city,
+    address: applied.address,
+    postalCode: applied.postalCode,
+    ...(decision.action === 'flag' ? { approximate: true } : {}),
   }
 }
 
@@ -113,7 +122,7 @@ export async function geocodeImportRow(address: string, postalCode: string, city
 export async function reverseGeocode(lat: number, lng: number): Promise<GeocodeResult | null> {
   const url = `https://data.geopf.fr/geocodage/reverse?lon=${lng}&lat=${lat}&limit=1`
   try {
-    const response = await fetch(url)
+    const response = await fetch(url, { signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS) })
     if (!response.ok) return null
     const data = await response.json()
     const feature = data?.features?.[0]
@@ -145,7 +154,7 @@ async function fetchGeoApiJson(url: string): Promise<unknown | null> {
   const maxAttempts = 2
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const response = await fetch(url)
+      const response = await fetch(url, { signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS) })
       if (response.status === 429 || response.status >= 500) {
         if (attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
@@ -193,7 +202,7 @@ export async function fetchCommunesByDepartment(deptCode: string): Promise<GeoAp
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       await throttle()
-      const response = await fetch(url)
+      const response = await fetch(url, { signal: AbortSignal.timeout(GEO_API_CONTOURS_TIMEOUT_MS) })
       if (response.status === 429 || response.status >= 500) {
         if (attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))

@@ -1,4 +1,4 @@
-import { and, eq, notInArray, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, notInArray, sql } from 'drizzle-orm'
 import type { TypologyType } from '~/schemas/accommodations/typology'
 import { db } from '~/server/db'
 import { accommodationTypologies } from '~/server/db/schema/accommodation-typologies'
@@ -7,7 +7,7 @@ import { isPerPersonTypology } from '~/utils/is-per-person-typology'
 
 type Database = typeof db
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
-type DbOrTx = Database | Transaction
+export type DbOrTx = Database | Transaction
 
 type TypologyRow = typeof accommodationTypologies.$inferSelect
 
@@ -146,6 +146,8 @@ export type PersistTypologiesOptions = {
   updatedBy?: string | null
   /** Le gestionnaire confirme ses disponibilités : on horodate même les valeurs inchangées. */
   confirmAvailability?: boolean
+  /** Flux automatique de disponibilités : chaque synchronisation horodate les disponibilités fournies, sans auteur. */
+  availabilityFeed?: boolean
 }
 
 /**
@@ -176,17 +178,17 @@ export async function persistTypologies(
 
   const now = new Date()
   const updatedBy = options.updatedBy ?? null
-  const restampsUnchanged = updatedBy != null && options.confirmAvailability === true ? sql`true` : sql`false`
+  const feed = options.availabilityFeed === true
+  const stamps = updatedBy != null || feed
+  const restampsUnchanged = feed || (updatedBy != null && options.confirmAvailability === true) ? sql`true` : sql`false`
 
   // Deux règles gouvernent l'horodatage, dans cet ordre :
   //
   // 1. une typologie sans disponibilité ne porte pas de date — dater une donnée absente n'aurait
   //    aucun sens ;
-  // 2. seule une action de gestionnaire en pose une. Un import ou un script n'a pas d'auteur : il
-  //    écrit la disponibilité sans toucher au suivi, et surtout sans effacer la trace laissée par
-  //    un gestionnaire — ce qu'on mesure ici, c'est que le parc est tenu à jour par quelqu'un, pas
-  //    qu'un flux automatique tourne.
-  const stampsAvailability = (nbAvailable: number | null) => nbAvailable != null && updatedBy != null
+  // 2. seuls un gestionnaire ou un flux automatique en posent une. Un import ponctuel ou un script
+  //    écrit la disponibilité sans toucher au suivi, ni effacer la trace laissée par un gestionnaire.
+  const stampsAvailability = (nbAvailable: number | null) => nbAvailable != null && stamps
 
   await tx
     .insert(accommodationTypologies)
@@ -207,13 +209,13 @@ export async function persistTypologies(
         nbTotal: sql`excluded.nb_total`,
         nbAvailable: sql`excluded.nb_available`,
         colocation: sql`excluded.colocation`,
-        availabilityUpdatedAt: updatedBy
+        availabilityUpdatedAt: stamps
           ? sql`case
               when excluded.nb_available is null then null
               when ${restampsUnchanged} or ${accommodationTypologies.nbAvailable} is distinct from excluded.nb_available then ${now.toISOString()}::timestamptz
               else ${accommodationTypologies.availabilityUpdatedAt} end`
           : sql`case when excluded.nb_available is null then null else ${accommodationTypologies.availabilityUpdatedAt} end`,
-        availabilityUpdatedBy: updatedBy
+        availabilityUpdatedBy: stamps
           ? sql`case
               when excluded.nb_available is null then null
               when ${restampsUnchanged} or ${accommodationTypologies.nbAvailable} is distinct from excluded.nb_available then ${updatedBy}::text
@@ -221,6 +223,13 @@ export async function persistTypologies(
           : sql`case when excluded.nb_available is null then null else ${accommodationTypologies.availabilityUpdatedBy} end`,
       },
     })
+
+  if (typologies.some((t) => t.nbAvailable != null)) {
+    await tx
+      .update(accommodations)
+      .set({ availabilityResetAt: null })
+      .where(and(eq(accommodations.id, accommodationId), isNotNull(accommodations.availabilityResetAt)))
+  }
 }
 
 /** Replace all typologies of an accommodation with `drafts` (empty drafts skipped), then refresh aggregates. */
@@ -235,6 +244,24 @@ export async function syncTypologies(
 }
 
 /**
+ * Pure counterpart of mergeTypologies: applies field-level patches onto the current drafts and
+ * returns the rows that would be persisted (all-null rows dropped). Exposed so a reporting path
+ * (e.g. the import --report option) can predict the exact outcome of a merge without writing.
+ */
+export function mergeTypologyPatches(current: TypologyDraft[], patches: TypologyPatch[]): TypologyDraft[] {
+  const byType = new Map<TypologyType, TypologyDraft>(current.map((d) => [d.type, d]))
+  for (const patch of patches) {
+    const base = byType.get(patch.type) ?? typologyDraft(patch.type)
+    const merged: TypologyDraft = { ...base }
+    for (const [key, value] of Object.entries(patch)) {
+      if (key !== 'type' && value !== undefined) (merged as Record<string, unknown>)[key] = value
+    }
+    byType.set(patch.type, merged)
+  }
+  return [...byType.values()].filter(hasAnyValue)
+}
+
+/**
  * Field-level MERGE of partial typologies onto the current rows (partial importers, e.g. ARPEJ / CROUS
  * rents/surfaces): for each patch, only the provided fields overwrite the existing row of that type;
  * untouched dimensions are preserved. Types that end up all-null are dropped. Refreshes aggregates.
@@ -246,16 +273,11 @@ export async function mergeTypologies(
   options: PersistTypologiesOptions = {},
 ): Promise<void> {
   const current = await tx.select().from(accommodationTypologies).where(eq(accommodationTypologies.accommodationId, accommodationId))
-  const byType = new Map<TypologyType, TypologyDraft>(current.map((r) => [r.type, typologyDraft(r.type, r)]))
-  for (const patch of patches) {
-    const base = byType.get(patch.type) ?? typologyDraft(patch.type)
-    const merged: TypologyDraft = { ...base }
-    for (const [key, value] of Object.entries(patch)) {
-      if (key !== 'type' && value !== undefined) (merged as Record<string, unknown>)[key] = value
-    }
-    byType.set(patch.type, merged)
-  }
-  await persistTypologies(tx, accommodationId, [...byType.values()].filter(hasAnyValue), options)
+  const merged = mergeTypologyPatches(
+    current.map((r) => typologyDraft(r.type, r)),
+    patches,
+  )
+  await persistTypologies(tx, accommodationId, merged, options)
   await recomputeAndPersistAggregates(tx, accommodationId)
 }
 

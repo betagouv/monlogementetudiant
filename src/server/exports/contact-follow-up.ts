@@ -123,7 +123,7 @@ export const getContactFollowUpRows = async () => {
     ),
     residences AS (
       SELECT a.id, a.name, o.name AS owner_name,
-        (o.contact_mode = ${EOwnerContactMode.CONTACTS} AND a.accepts_applications AND a.applications_suspended_at IS NULL) AS active,
+        (o.contact_mode = ${EOwnerContactMode.CONTACTS} AND a.published AND a.accepts_applications AND a.applications_suspended_at IS NULL) AS active,
         greatest(me.at, r.at) AS activated_at,
         a.applications_suspended_at AS suspended_at,
         CASE WHEN a.applications_suspended_at IS NOT NULL THEN a.applications_suspension_reason END AS suspension_reason,

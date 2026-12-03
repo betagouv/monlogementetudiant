@@ -170,6 +170,69 @@ const resolveLooseSlug = async (table: typeof cities | typeof academies | typeof
   return byUnaccent?.slug ?? null
 }
 
+export type TListCitiesFilters = { departmentCode?: string; popular?: boolean; search?: string }
+
+/** Échappe `%`, `_` et `\` : la saisie est cherchée telle quelle, pas comme un motif LIKE. */
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`)
+
+/** Sur l'expression indexée (`immutable_unaccent(name)`, GIN trigram) : sinon, scan complet de la table. */
+const citySearchCondition = (search: string): SQL =>
+  sql`immutable_unaccent(${cities.name}) ILIKE immutable_unaccent(${`%${escapeLike(search)}%`})`
+
+/**
+ * Villes et leurs statistiques. Sans filtre, renvoie toutes les communes de France (~35 000, bbox
+ * calculée sur chaque contour) : réservé aux appelants authentifiés (API v1), jamais à tRPC public.
+ */
+export const queryCities = async (filters: TListCitiesFilters) => {
+  const { departmentCode, popular, search } = filters
+
+  let cityIdFilter: SQL | undefined
+  if (departmentCode || popular || search) {
+    const cityIdConditions: SQL[] = []
+    if (departmentCode) cityIdConditions.push(eq(departments.code, departmentCode))
+    if (popular) cityIdConditions.push(eq(cities.popular, true))
+    if (search) cityIdConditions.push(citySearchCondition(search))
+    const matchingCityIds = db
+      .select({ id: cities.id })
+      .from(cities)
+      .leftJoin(departments, eq(cities.departmentId, departments.id))
+      .where(and(...cityIdConditions))
+    cityIdFilter = inArray(accommodationAddresses.cityId, matchingCityIds)
+  }
+  const cityStats = cityAccommodationStatsSubquery(cityIdFilter)
+
+  const conditions: SQL[] = []
+  if (departmentCode) conditions.push(eq(departments.code, departmentCode))
+  if (popular) conditions.push(eq(cities.popular, true))
+  if (search) conditions.push(citySearchCondition(search))
+
+  const results = await db
+    .select({
+      id: cities.id,
+      name: cities.name,
+      slug: cities.slug,
+      departmentCode: departments.code,
+      postalCodes: cities.postalCodes,
+      epciCode: sql<string>`COALESCE(${cities.epciCode}, '')`,
+      inseeCodes: cities.inseeCodes,
+      averageIncome: cities.averageIncome,
+      averageRent: cities.averageRent,
+      popular: cities.popular,
+      nbStudents: sql<number>`COALESCE(${cities.nbStudents}, 0)`,
+      nbTotalApartments: cityStats.nbTotalApartments,
+      nbCrousApartments: cityStats.nbCrousApartments,
+      priceMin: cityStats.priceMin,
+      bbox: bboxSelect(cities),
+    })
+    .from(cities)
+    .leftJoin(departments, eq(cities.departmentId, departments.id))
+    .leftJoin(cityStats, eq(cityStats.cityId, cities.id))
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(asc(cities.name))
+
+  return results.map((c) => mapCityRow(c))
+}
+
 /** Longueur maximale des recherches textuelles publiques. */
 const MAX_SEARCH_LENGTH = 100
 
@@ -315,59 +378,13 @@ export const territoriesRouter = createTRPCRouter({
         .object({
           departmentCode: z.string().max(10).optional(),
           popular: z.boolean().optional(),
-          search: z.string().max(MAX_SEARCH_LENGTH).optional(),
+          search: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
         })
-        .optional(),
+        .refine((filters) => Boolean(filters.departmentCode || filters.popular || filters.search), {
+          message: 'Veuillez préciser un département, une recherche ou les villes populaires',
+        }),
     )
-    .query(async ({ input }) => {
-      const departmentCode = input?.departmentCode
-      const popular = input?.popular
-
-      let cityIdFilter: SQL | undefined
-      if (departmentCode || popular) {
-        const cityIdConditions: SQL[] = []
-        if (departmentCode) cityIdConditions.push(eq(departments.code, departmentCode))
-        if (popular) cityIdConditions.push(eq(cities.popular, true))
-        const matchingCityIds = db
-          .select({ id: cities.id })
-          .from(cities)
-          .leftJoin(departments, eq(cities.departmentId, departments.id))
-          .where(and(...cityIdConditions))
-        cityIdFilter = inArray(accommodationAddresses.cityId, matchingCityIds)
-      }
-      const cityStats = cityAccommodationStatsSubquery(cityIdFilter)
-
-      const conditions: SQL[] = []
-      if (departmentCode) conditions.push(eq(departments.code, departmentCode))
-      if (popular) conditions.push(eq(cities.popular, true))
-      if (input?.search) conditions.push(ilike(cities.name, `%${input.search}%`))
-
-      const results = await db
-        .select({
-          id: cities.id,
-          name: cities.name,
-          slug: cities.slug,
-          departmentCode: departments.code,
-          postalCodes: cities.postalCodes,
-          epciCode: sql<string>`COALESCE(${cities.epciCode}, '')`,
-          inseeCodes: cities.inseeCodes,
-          averageIncome: cities.averageIncome,
-          averageRent: cities.averageRent,
-          popular: cities.popular,
-          nbStudents: sql<number>`COALESCE(${cities.nbStudents}, 0)`,
-          nbTotalApartments: cityStats.nbTotalApartments,
-          nbCrousApartments: cityStats.nbCrousApartments,
-          priceMin: cityStats.priceMin,
-          bbox: bboxSelect(cities),
-        })
-        .from(cities)
-        .leftJoin(departments, eq(cities.departmentId, departments.id))
-        .leftJoin(cityStats, eq(cityStats.cityId, cities.id))
-        .where(conditions.length ? and(...conditions) : undefined)
-        .orderBy(asc(cities.name))
-
-      return results.map((c) => mapCityRow(c))
-    }),
+    .query(({ input }) => queryCities(input)),
 
   getCityDetails: baseProcedure.input(z.object({ slug: z.string().max(200) })).query(async ({ input }) => {
     const { slug } = input

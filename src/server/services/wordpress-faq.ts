@@ -12,6 +12,8 @@ export async function getWordpressFaqArticles() {
   try {
     const res = await fetch(`${env.WP_FAQ_URL}/wp-json/wp/v2/pages/${env.WP_FAQ_PAGE_ID}`, {
       next: { revalidate: 3600 },
+      // Cache froid : la page attend WordPress, autant ne pas l'attendre plus de quelques secondes.
+      signal: AbortSignal.timeout(5_000),
     })
     if (!res.ok) return []
     const parsed = ZWPPage.safeParse(await res.json())

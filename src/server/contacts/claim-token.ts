@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { env } from '~/server/env'
+import { deriveSecret } from '~/server/utils/derived-secret'
 import { DAY_MS } from '~/utils/time'
 
 /**
@@ -21,7 +21,13 @@ const TOKEN_TTL_MS: Record<TClaimTokenPurpose, number> = {
   confirm: 7 * DAY_MS,
 }
 
-const sign = (payload: string) => createHmac('sha256', env.AUTH_SECRET).update(payload).digest('base64url')
+const sign = (payload: string, key: Buffer = deriveSecret('contact-claim-token')) =>
+  createHmac('sha256', key).update(payload).digest('base64url')
+
+const matches = (expected: string, received: Buffer) => {
+  const expectedBuffer = Buffer.from(expected)
+  return expectedBuffer.length === received.length && timingSafeEqual(expectedBuffer, received)
+}
 
 export const createClaimToken = (contactRequestId: string, purpose: TClaimTokenPurpose = 'claim'): string => {
   const payload = Buffer.from(JSON.stringify({ id: contactRequestId, purpose, exp: Date.now() + TOKEN_TTL_MS[purpose] })).toString(
@@ -35,9 +41,8 @@ export const verifyClaimToken = (token: string, expectedPurpose: TClaimTokenPurp
   const [payload, signature] = token.split('.')
   if (!payload || !signature) return null
 
-  const expected = Buffer.from(sign(payload))
   const received = Buffer.from(signature)
-  if (expected.length !== received.length || !timingSafeEqual(expected, received)) return null
+  if (!matches(sign(payload), received)) return null
 
   try {
     const { id, purpose, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as {
@@ -48,6 +53,21 @@ export const verifyClaimToken = (token: string, expectedPurpose: TClaimTokenPurp
     if (typeof id !== 'string' || typeof exp !== 'number' || exp < Date.now()) return null
     if (purpose !== expectedPurpose) return null
     return id
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Demande désignée par un jeton, **sans en vérifier la signature ni l'expiration**. Ne sert qu'à
+ * renvoyer un lien neuf à l'adresse enregistrée de la demande : rien n'est confirmé sur sa foi.
+ */
+export const readClaimTokenRequestId = (token: string, expectedPurpose: TClaimTokenPurpose): string | null => {
+  const [payload] = token.split('.')
+  if (!payload) return null
+  try {
+    const { id, purpose } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { id?: unknown; purpose?: unknown }
+    return typeof id === 'string' && purpose === expectedPurpose ? id : null
   } catch {
     return null
   }

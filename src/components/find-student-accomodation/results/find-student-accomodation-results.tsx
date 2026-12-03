@@ -11,6 +11,7 @@ import { tss } from 'tss-react'
 import { FindStudentAccommodationAlertBanner } from '~/components/find-student-accomodation/alert-banner/find-student-accommodation-alert-banner'
 import { AccomodationCard } from '~/components/find-student-accomodation/card/find-student-accomodation-card'
 import { MapSkeleton } from '~/components/map/map-skeleton'
+import cardListStyles from '~/components/ui/card-list.module.css'
 import { Pagination } from '~/components/ui/pagination'
 import { CardSkeleton } from '~/components/ui/skeleton/card-skeleton'
 import { useAccomodations } from '~/hooks/use-accomodations'
@@ -85,13 +86,7 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
   const alertBannerIndex = Math.min(isMapView ? ALERT_BANNER_POSITION.carte : ALERT_BANNER_POSITION.grille, results.length) - 1
   const alertBanner =
     territory && !queryStates.alerte ? (
-      <FindStudentAccommodationAlertBanner
-        territory={territory}
-        categoryKey={categoryKey}
-        isAuthenticated={!!user}
-        compact={isMapView}
-        className={classes.fullRow}
-      />
+      <FindStudentAccommodationAlertBanner territory={territory} categoryKey={categoryKey} isAuthenticated={!!user} compact={isMapView} />
     ) : null
 
   const AccomodationsMap = useMemo(
@@ -114,21 +109,23 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
       <div className="fr-hidden-sm">{card}</div>
       <div className={classes.container}>
         <div className={classes.accomodationsContainer}>
-          <div className={classes.accommodationGrid} aria-busy={isFetching}>
+          <ul className={clsx('fr-raw-list', classes.accommodationGrid)} aria-busy={isFetching}>
             {results.map((accommodation, index) => (
               <Fragment key={accommodation.id}>
-                <AccomodationCard accomodation={accommodation} user={user} />
-                {index === alertBannerIndex && alertBanner}
+                <li className={cardListStyles.item}>
+                  <AccomodationCard accomodation={accommodation} user={user} />
+                </li>
+                {index === alertBannerIndex && alertBanner && <li className={classes.fullRow}>{alertBanner}</li>}
               </Fragment>
             ))}
-            {!accommodations?.results?.length && isFetching && (
-              <div aria-hidden="true" className={classes.accommodationGrid}>
-                {Array.from({ length: 24 }).map((_, index) => (
-                  <CardSkeleton key={index} />
-                ))}
-              </div>
-            )}
-          </div>
+          </ul>
+          {!accommodations?.results?.length && isFetching && (
+            <div aria-hidden="true" className={classes.accommodationGrid}>
+              {Array.from({ length: 24 }).map((_, index) => (
+                <CardSkeleton key={index} />
+              ))}
+            </div>
+          )}
 
           {!isFetching && accommodations?.count === 0 && (
             <div className="fr-col-md-11">

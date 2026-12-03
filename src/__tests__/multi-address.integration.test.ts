@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { accommodationAddresses } from '../server/db/schema/accommodation-addresses'
 import { accommodations } from '../server/db/schema/accommodations'
@@ -349,6 +349,64 @@ describe('multi-address: bailleur.update addresses', () => {
     expect(addresses).toHaveLength(1)
     expect(addresses[0].isMain).toBe(true)
     expect(addresses[0].address).toBe('99 only address')
+  })
+
+  it('keeps the coordinates of an unchanged address when the form is saved', async () => {
+    const db = getTestDb()
+    const owner = await createOwner({ name: 'Owner Keep Geom', slug: 'owner-keep-geom', userId: 'test-owner-id' })
+    const paris = await createCityWithGeom('Paris', 'paris', ['75001'], squareBoundary(2.35, 48.85))
+    const acc = await createAccommodation({
+      slug: 'keep-geom',
+      name: 'Residence Keep Geom',
+      address: '1 rue gardée',
+      postalCode: '75001',
+      cityId: paris.id,
+      ownerId: owner.id,
+      geom: { type: 'Point', coordinates: [2.35, 48.85] },
+    })
+
+    // Le géocodeur des tests ne renvoie rien : seule la réutilisation des coordonnées les préserve.
+    await ownerCaller.bailleur.update({
+      slug: 'keep-geom',
+      published: false,
+      addresses: [{ address: '1 rue gardée', city: 'Paris', postalCode: '75001' }],
+    })
+
+    const [address] = await db
+      .select({ lng: sql<number | null>`ST_X(${accommodationAddresses.geom})`, cityId: accommodationAddresses.cityId })
+      .from(accommodationAddresses)
+      .where(eq(accommodationAddresses.accommodationId, acc.id))
+    expect(address!.lng).toBeCloseTo(2.35)
+    expect(address!.cityId).toBe(paris.id)
+  })
+
+  it('applies a commune change within a postal code shared by several communes', async () => {
+    const db = getTestDb()
+    const owner = await createOwner({ name: 'Owner Shared CP', slug: 'owner-shared-cp', userId: 'test-owner-id' })
+    const orsay = await createCityWithGeom('Orsay', 'orsay', ['91400'], squareBoundary(2.18, 48.7))
+    const saclay = await createCityWithGeom('Saclay', 'saclay', ['91400'], squareBoundary(2.17, 48.73))
+    const acc = await createAccommodation({
+      slug: 'shared-cp',
+      name: 'Residence Shared CP',
+      address: '1 rue du Plateau',
+      postalCode: '91400',
+      cityId: orsay.id,
+      ownerId: owner.id,
+      geom: { type: 'Point', coordinates: [2.18, 48.7] },
+    })
+
+    await ownerCaller.bailleur.update({
+      slug: 'shared-cp',
+      addresses: [{ address: '1 rue du Plateau', city: 'Saclay', postalCode: '91400' }],
+    })
+
+    const [address] = await db
+      .select({ lng: sql<number | null>`ST_X(${accommodationAddresses.geom})`, cityId: accommodationAddresses.cityId })
+      .from(accommodationAddresses)
+      .where(eq(accommodationAddresses.accommodationId, acc.id))
+    expect(address!.cityId).toBe(saclay.id)
+    // Le géocodeur des tests ne renvoie rien : le point d'Orsay ne doit pas être recopié sous Saclay.
+    expect(address!.lng).toBeNull()
   })
 
   it('does not touch addresses when addresses field is omitted', async () => {

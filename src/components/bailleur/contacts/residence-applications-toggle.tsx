@@ -1,11 +1,14 @@
 'use client'
 
+import Button from '@codegouvfr/react-dsfr/Button'
 import { createModal } from '@codegouvfr/react-dsfr/Modal'
 import ToggleSwitch from '@codegouvfr/react-dsfr/ToggleSwitch'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createToast } from '~/components/ui/createToast'
 import { useTRPC } from '~/server/trpc/client'
+import { buildHref } from '~/utils/preserve-query-params'
 
 const suspendApplicationsModal = createModal({
   id: 'suspend-applications-modal',
@@ -20,9 +23,11 @@ export const ResidenceApplicationsToggle = ({ slug }: Props) => {
   const t = useTranslations('bailleur.contacts.applicationsToggle')
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const searchParams = useSearchParams()
 
   const { data } = useQuery(trpc.bailleur.listContactsByResidence.queryOptions({ slug }))
-  const suspended = data?.residence.applicationsSuspended ?? false
+  const reception = data?.residence.reception
+  const suspended = reception === 'suspended'
   const reason = data?.residence.applicationsSuspensionReason
   const suspendedHint = reason && reason !== 'manual' ? t(`autoSuspendedHint.${reason}`) : t('suspendedHint')
 
@@ -48,6 +53,28 @@ export const ResidenceApplicationsToggle = ({ slug }: Props) => {
       return
     }
     suspendApplicationsModal.open()
+  }
+
+  if (reception === 'unpublished') {
+    return <p className="fr-text--sm fr-mb-0">{t('unpublishedHint')}</p>
+  }
+
+  if (reception === 'excluded') {
+    return (
+      <div className="fr-flex fr-direction-column fr-align-items-start fr-flex-gap-2v">
+        <p className="fr-text--sm fr-mb-0">{t('excludedHint')}</p>
+        {data?.residence.canManageReception && (
+          <Button
+            priority="secondary"
+            size="small"
+            iconId="ri-settings-3-line"
+            linkProps={{ href: buildHref('/bailleur/contacts/parametres', searchParams) }}
+          >
+            {t('excludedAction')}
+          </Button>
+        )}
+      </div>
+    )
   }
 
   return (

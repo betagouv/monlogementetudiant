@@ -7,7 +7,7 @@ import styles from './budget.module.css'
 
 export const generateMetadata = async (): Promise<Metadata> => {
   const [tBudget, tMeta] = await Promise.all([getTranslations('budget'), getTranslations('metadata')])
-  return { title: tBudget('title'), description: tMeta('budget.description') }
+  return { title: { absolute: tBudget('title') }, description: tMeta('budget.description') }
 }
 
 export default async function BudgetPage() {

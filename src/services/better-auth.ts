@@ -1,6 +1,6 @@
 import { apiKey } from '@better-auth/api-key'
 import * as Sentry from '@sentry/nextjs'
-import { betterAuth } from 'better-auth'
+import { type BetterAuthOptions, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { createAuthMiddleware } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
@@ -17,7 +17,7 @@ import { db } from '~/server/db'
 import * as schema from '~/server/db/schema'
 import { adminOwnerLinks } from '~/server/db/schema/admin-owner-links'
 import { env } from '~/server/env'
-import { sendMagicLinkEmail, sendResetPasswordEmail, sendVerificationEmail } from '~/server/services/brevo'
+import { sendMagicLinkEmail, sendResetPasswordEmail, sendStudentWelcomeEmail, sendVerificationEmail } from '~/server/services/brevo'
 import {
   findPendingMagicLinks,
   MAGIC_LINK_EXPIRES_IN_SECONDS,
@@ -38,6 +38,24 @@ function logLocalAuthLink(kind: 'activation' | 'connexion' | 'code' | 'reset-pas
   if (!shouldLogAuthLinks) return
   console.log(`[better-auth:${kind}] ${email} -> ${url}`)
 }
+
+const sendStudentWelcomeEmailSafely = async (userId: string, email: string) => {
+  try {
+    const account = await db.query.user.findFirst({ where: eq(schema.user.id, userId), columns: { role: true } })
+    if (account?.role !== 'user') return
+    await sendStudentWelcomeEmail(email)
+  } catch (error) {
+    Sentry.captureException(error, { tags: { step: 'sendStudentWelcomeEmail' }, extra: { userId } })
+  }
+}
+
+/** Actif en production seulement (défaut de Better Auth) ; exporté pour être testé contre la base. */
+export const AUTH_RATE_LIMIT = {
+  storage: 'database',
+  // Lue à chaque page par `useSession` : la limiter coûterait deux requêtes SQL par appel pour un
+  // endpoint en lecture seule, sans rien protéger.
+  customRules: { '/get-session': false },
+} satisfies BetterAuthOptions['rateLimit']
 
 export const auth = betterAuth({
   secret: env.AUTH_SECRET,
@@ -65,6 +83,10 @@ export const auth = betterAuth({
     '/admin/unban-user',
     '/admin/update-user',
     '/verify-password',
+    // Le lien de connexion part uniquement via la server action `sendMagicLink`, qui applique le
+    // plafond d'envois par e-mail et par IP : exposée en HTTP, la route le contournerait et
+    // permettrait de réémettre un code (donc de nouveaux essais) à volonté.
+    '/sign-in/magic-link',
     // Le code de connexion n'est émis qu'avec le lien magique : seule la connexion par code reste exposée.
     '/email-otp/send-verification-otp',
     '/email-otp/check-verification-otp',
@@ -76,6 +98,8 @@ export const auth = betterAuth({
     '/email-otp/change-email',
   ],
   database: drizzleAdapter(db, { provider: 'pg', schema }),
+  // Limites partagées par tous les containers web et conservées entre deux déploiements.
+  rateLimit: AUTH_RATE_LIMIT,
   session: {
     expiresIn: oneDay,
     updateAge: oneDay,
@@ -85,6 +109,9 @@ export const auth = betterAuth({
   verification: { storeIdentifier: 'hashed' },
   advanced: {
     cookiePrefix: 'monlogementetudiant',
+    // Avec les proxys déclarés, l'IP cliente est lue de droite à gauche dans X-Forwarded-For jusqu'au
+    // premier maillon non fiable : plus de file commune pour les requêtes à en-tête multiple.
+    ...(env.AUTH_TRUSTED_PROXIES ? { ipAddress: { trustedProxies: env.AUTH_TRUSTED_PROXIES } } : {}),
   },
   emailAndPassword: {
     enabled: true,
@@ -113,6 +140,7 @@ export const auth = betterAuth({
     // laissées en visiteur avec cette même adresse.
     afterEmailVerification: async (user) => {
       await linkGuestContactRequestsSafely(user.id, user.email)
+      await sendStudentWelcomeEmailSafely(user.id, user.email)
     },
   },
   plugins: [
@@ -212,6 +240,8 @@ export const auth = betterAuth({
         // Filet de sécurité : couvre l'étudiant qui avait déjà un compte et a laissé ses coordonnées
         // en étant déconnecté (le hook de vérification d'e-mail, lui, ne joue qu'à l'inscription).
         after: async (createdSession) => {
+          await db.update(schema.user).set({ lastActiveAt: new Date() }).where(eq(schema.user.id, createdSession.userId))
+
           const usr = await db.query.user.findFirst({
             where: eq(schema.user.id, createdSession.userId),
             columns: { email: true, emailVerified: true, role: true },

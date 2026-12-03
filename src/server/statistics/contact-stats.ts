@@ -4,6 +4,7 @@ import { EContactStatus } from '~/enums/contact-status'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { type AccommodationScope, getAccommodationScope, scopeAccommodationIdCondition } from '~/server/bailleur/accommodation-scope'
 import { getOwnerForUser } from '~/server/bailleur/get-owner-for-user'
+import { inReceptionList } from '~/server/bailleur/reception-list'
 import { confirmedContactRequest, verifiedDossierFacileTenant } from '~/server/candidatures/visibility'
 import { db } from '~/server/db'
 import { accommodationAddresses } from '~/server/db/schema/accommodation-addresses'
@@ -73,7 +74,7 @@ export async function listContactStats({ ownerId, contactMode, scope, period }: 
       slug: accommodations.slug,
       name: accommodations.name,
       city: cities.name,
-      acceptsApplications: accommodations.acceptsApplications,
+      inReceptionList: sql<boolean>`${inReceptionList()}`,
     })
     .from(accommodations)
     .leftJoin(
@@ -127,11 +128,11 @@ export async function listContactStats({ ownerId, contactMode, scope, period }: 
       accommodationId: r.id,
       residence: r.name,
       city: r.city,
-      acceptsApplications: r.acceptsApplications,
+      inReceptionList: r.inReceptionList,
       ...(countsById.get(r.id) ?? emptyContactStats()),
     }))
-    .filter((r) => r.acceptsApplications || r.received > 0)
-    .map(({ acceptsApplications: _, ...r }) => r)
+    .filter((r) => r.inReceptionList || r.received > 0)
+    .map(({ inReceptionList: _, ...r }) => r)
 
   return { rows, total: sumCounts(rows), from, to }
 }

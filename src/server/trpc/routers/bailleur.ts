@@ -11,7 +11,7 @@ import { EOwnerContactMode, ZOwnerContactMode } from '~/enums/owner-contact-mode
 import type { EStudyYear } from '~/enums/study-year'
 import type { TAccommodationSelection } from '~/schemas/accommodations/accommodation-selection'
 import { getTypologyLabel } from '~/schemas/accommodations/typology'
-import { DESCRIPTION_SECTION_KEYS, ZUpdateResidence } from '~/schemas/accommodations/update-residence'
+import { DESCRIPTION_SECTION_KEYS, ZUpdateResidenceForm } from '~/schemas/accommodations/update-residence'
 import { ZUpdateResidenceList } from '~/schemas/accommodations/update-residence-list'
 import type { TBailleurAccommodationScope } from '~/schemas/bailleur-users/accommodation-scope'
 import {
@@ -43,6 +43,7 @@ import {
   notifyContactResidencesUpdated,
   readManagedResidences,
 } from '~/server/bailleur/application-notifications'
+import { receptionState } from '~/server/bailleur/applications-open'
 import { confirmAvailability, listAvailabilityToConfirm } from '~/server/bailleur/availability-confirmation'
 import { createResidence, sanitizeSection, ZCreateResidenceInput } from '~/server/bailleur/create-residence'
 import { getOwnerForUser } from '~/server/bailleur/get-owner-for-user'
@@ -54,11 +55,12 @@ import {
   canEditOwnAccount,
   canGrantApplicationsPermission,
   hasUsableGestionnairePermissions,
+  isBailleurAdministrator,
   nextApplicationsPermissions,
   sanitizeGestionnairePermissions,
 } from '~/server/bailleur/permissions'
-import { applicationsPatchOnPublishChange } from '~/server/bailleur/publication-applications'
 import { nextManagerAssignment, type StoredScope } from '~/server/bailleur/reception-assignment'
+import { inReceptionList } from '~/server/bailleur/reception-list'
 import {
   CONTACT_BIRTHDATE_SQL,
   CONTACT_SCHOLARSHIP_STATUS_SQL,
@@ -164,7 +166,7 @@ async function readEligibleResidences(ownerId: number, scope: AccommodationScope
   return db
     .select({ id: accommodations.id, name: accommodations.name })
     .from(accommodations)
-    .where(and(eq(accommodations.ownerId, ownerId), eq(accommodations.acceptsApplications, true), scopeAccommodationIdCondition(scope)))
+    .where(and(eq(accommodations.ownerId, ownerId), inReceptionList(), scopeAccommodationIdCondition(scope)))
     .orderBy(asc(accommodations.name))
 }
 
@@ -194,12 +196,13 @@ async function writeEligibleResidences(tx: DbTransaction, ownerId: number, scope
     }
   }
 
-  await tx.update(accommodations).set({ acceptsApplications: false }).where(inScope)
+  const publishedInScope = and(inScope, eq(accommodations.published, true))
+  await tx.update(accommodations).set({ acceptsApplications: false }).where(publishedInScope)
   if (ids.length > 0) {
     await tx
       .update(accommodations)
       .set({ acceptsApplications: true })
-      .where(and(inScope, inArray(accommodations.id, ids)))
+      .where(and(publishedInScope, inArray(accommodations.id, ids)))
   }
 }
 
@@ -407,6 +410,73 @@ async function logContactModeration(
 const isPermutation = (current: string[], next: string[]) =>
   current.length === next.length && new Set(next).size === next.length && next.every((url) => current.includes(url))
 
+type TResidenceAddressInput = { address: string; city: string; postalCode: string }
+
+const sameAddressText = (a: { address: string | null; postalCode: string }, b: TResidenceAddressInput) =>
+  (a.address ?? '').trim().toLowerCase() === b.address.trim().toLowerCase() && a.postalCode.trim() === b.postalCode.trim()
+
+/** Un code postal couvre souvent plusieurs communes (91400 : Orsay, Saclay…) : la commune compte aussi. */
+const sameCity = (current: number | null, next: number | null) => current === null || next === null || current === next
+
+/**
+ * Prépare les adresses d'une résidence avant de les réécrire. Le formulaire renvoie toujours toutes
+ * les adresses, même quand seul un autre champ change : les regéocoder à chaque enregistrement
+ * exposait la position à chaque indisponibilité du géocodeur (résidence sortie de la carte, de la
+ * recherche et des alertes). Une adresse inchangée (rue, code postal et commune) garde donc ses
+ * coordonnées sans appel au géocodeur ; une adresse modifiée dont le géocodage échoue garde celles
+ * de l'adresse qu'elle remplace si elle reste dans la même commune et le même code postal.
+ */
+async function resolveResidenceAddresses(
+  accommodationId: number,
+  inputAddresses: TResidenceAddressInput[],
+): Promise<(typeof accommodationAddresses.$inferInsert)[]> {
+  const existing = await db
+    .select({
+      address: accommodationAddresses.address,
+      postalCode: accommodationAddresses.postalCode,
+      cityId: accommodationAddresses.cityId,
+      geomEwkt: sql<string | null>`ST_AsEWKT(${accommodationAddresses.geom})`,
+    })
+    .from(accommodationAddresses)
+    .where(eq(accommodationAddresses.accommodationId, accommodationId))
+    .orderBy(desc(accommodationAddresses.isMain), asc(accommodationAddresses.id))
+
+  const geomFrom = (ewkt: string) => sql`ST_GeomFromEWKT(${ewkt})`
+
+  return Promise.all(
+    inputAddresses.map(async (addr, i) => {
+      const cityId = await resolveCityId(addr.postalCode, addr.city)
+      const values: typeof accommodationAddresses.$inferInsert = {
+        accommodationId,
+        isMain: i === 0,
+        address: addr.address,
+        postalCode: addr.postalCode,
+        cityId,
+      }
+      const unchanged = existing.find((row) => row.geomEwkt && sameAddressText(row, addr) && sameCity(row.cityId, cityId))
+      if (unchanged?.geomEwkt) {
+        values.cityId = cityId ?? unchanged.cityId
+        ;(values as Record<string, unknown>).geom = geomFrom(unchanged.geomEwkt)
+        return values
+      }
+
+      const coords = await geocodeAddress(addr.address, addr.city, addr.postalCode)
+      const replaced = existing[i]
+      const keepsReplacedPoint =
+        replaced?.geomEwkt && replaced.postalCode.trim() === addr.postalCode.trim() && sameCity(replaced.cityId, cityId)
+      if (coords && !coords.approximate) {
+        ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
+      } else if (keepsReplacedPoint && replaced?.geomEwkt) {
+        ;(values as Record<string, unknown>).geom = geomFrom(replaced.geomEwkt)
+      } else if (coords) {
+        // BAN indisponible et rien à conserver : le centre de la commune plutôt qu'une résidence invisible.
+        ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
+      }
+      return values
+    }),
+  )
+}
+
 async function verifyOwnership(slug: string, userId: string) {
   const usr = await db.query.user.findFirst({
     where: eq(user.id, userId),
@@ -593,7 +663,7 @@ export const bailleurRouter = createTRPCRouter({
     .mutation(({ ctx, input }) => createResidence(ctx.session.user, input)),
 
   update: bailleurProcedure('manage_residences')
-    .input(z.object({ slug: z.string() }).merge(ZUpdateResidence.omit({ imagesUrls: true })))
+    .input(z.object({ slug: z.string() }).merge(ZUpdateResidenceForm.omit({ imagesUrls: true })))
     .mutation(async ({ ctx, input }) => {
       const { slug, addresses: inputAddresses, typologies, ...fields } = input
       const { owner, accommodationId } = await verifyOwnership(slug, ctx.session.user.id)
@@ -631,36 +701,15 @@ export const bailleurRouter = createTRPCRouter({
         parentSet.nbAvailableApartments = aggregates.nbAvailableApartments
       }
 
-      if (inputAddresses !== undefined) {
-        // Geocode in parallel, then delete old + batch insert
-        const resolved = await Promise.all(
-          inputAddresses.map(async (addr, i) => {
-            const [coords, cityId] = await Promise.all([
-              geocodeAddress(addr.address, addr.city, addr.postalCode),
-              resolveCityId(addr.postalCode, addr.city),
-            ])
-            const values: typeof accommodationAddresses.$inferInsert = {
-              accommodationId,
-              isMain: i === 0,
-              address: addr.address,
-              postalCode: addr.postalCode,
-              cityId,
-            }
-            if (coords) {
-              ;(values as Record<string, unknown>).geom = sql`ST_SetSRID(ST_MakePoint(${coords.lon}, ${coords.lat}), 4326)`
-            }
-            return values
-          }),
-        )
-        await db.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
-        await db.insert(accommodationAddresses).values(resolved)
-      }
-
-      if (snapshot) Object.assign(parentSet, applicationsPatchOnPublishChange(snapshot.published, fields.published))
+      const resolvedAddresses = inputAddresses === undefined ? undefined : await resolveResidenceAddresses(accommodationId, inputAddresses)
 
       parentSet.updatedAt = new Date()
 
       const updated = await db.transaction(async (tx) => {
+        if (resolvedAddresses) {
+          await tx.delete(accommodationAddresses).where(eq(accommodationAddresses.accommodationId, accommodationId))
+          await tx.insert(accommodationAddresses).values(resolvedAddresses)
+        }
         if (typologies)
           await persistTypologies(
             tx,
@@ -1411,7 +1460,7 @@ export const bailleurRouter = createTRPCRouter({
       // Une résidence fermée aux candidatures reste présentée tant qu'elle porte des demandes encore visibles.
       const conditions = [
         eq(accommodations.ownerId, owner.id),
-        or(eq(accommodations.acceptsApplications, true), hasVisibleRequestSql(owner.contactMode)),
+        or(inReceptionList(), hasVisibleRequestSql(owner.contactMode)),
         scopeAccommodationIdCondition(scope),
       ].filter(Boolean) as SQL[]
       if (input.search && input.search.length >= 2) {
@@ -1429,6 +1478,8 @@ export const bailleurRouter = createTRPCRouter({
           cityName: cities.name,
           departmentCode: departments.code,
           disponibilites: DISPONIBILITES_SQL,
+          published: accommodations.published,
+          acceptsApplications: accommodations.acceptsApplications,
           applicationsSuspendedAt: accommodations.applicationsSuspendedAt,
           applicationsSuspensionReason: accommodations.applicationsSuspensionReason,
         })
@@ -1480,9 +1531,9 @@ export const bailleurRouter = createTRPCRouter({
 
       return {
         mode: owner.contactMode,
-        residences: residencesRows.map(({ applicationsSuspendedAt, ...r }) => ({
+        residences: residencesRows.map(({ published, acceptsApplications, applicationsSuspendedAt, ...r }) => ({
           ...r,
-          applicationsSuspended: applicationsSuspendedAt !== null,
+          reception: receptionState({ published, acceptsApplications, applicationsSuspendedAt }),
           aRappelerCount: countMap.get(r.slug) ?? 0,
         })),
       }
@@ -1502,6 +1553,8 @@ export const bailleurRouter = createTRPCRouter({
           departmentCode: departments.code,
           disponibilites: DISPONIBILITES_SQL,
           mode: owners.contactMode,
+          published: accommodations.published,
+          acceptsApplications: accommodations.acceptsApplications,
           applicationsSuspendedAt: accommodations.applicationsSuspendedAt,
           applicationsSuspensionReason: accommodations.applicationsSuspensionReason,
         })
@@ -1580,8 +1633,13 @@ export const bailleurRouter = createTRPCRouter({
           cityName: residence.cityName,
           departmentCode: residence.departmentCode,
           disponibilites: residence.disponibilites,
-          applicationsSuspended: residence.applicationsSuspendedAt !== null,
           applicationsSuspensionReason: residence.applicationsSuspensionReason,
+          reception: receptionState(residence),
+          canManageReception: isBailleurAdministrator({
+            role: ctx.session.user.role,
+            bailleurRole: ctx.session.user.bailleurRole ?? null,
+            bailleurPermissions: ctx.session.user.bailleurPermissions ?? [],
+          }),
         },
         mode,
         items,
@@ -1626,6 +1684,7 @@ export const bailleurRouter = createTRPCRouter({
           id: accommodations.id,
           name: accommodations.name,
           slug: accommodations.slug,
+          published: accommodations.published,
           acceptsApplications: accommodations.acceptsApplications,
           applicationsSuspendedAt: accommodations.applicationsSuspendedAt,
           ownerId: owners.id,
@@ -1637,7 +1696,7 @@ export const bailleurRouter = createTRPCRouter({
         .limit(1)
       if (!residence) throw new TRPCError({ code: 'NOT_FOUND', message: 'Accommodation not found' })
 
-      if (!residence.acceptsApplications) {
+      if (!residence.published || !residence.acceptsApplications) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: "Cette résidence n'est pas ouverte aux candidatures" })
       }
 
@@ -1793,13 +1852,7 @@ export const bailleurRouter = createTRPCRouter({
             .from(bailleurAccommodationScopes)
             .innerJoin(accommodations, eq(accommodations.id, bailleurAccommodationScopes.accommodationId))
             // Même filtre que la page Contacts : une résidence fermée aux candidatures n'y apparaît pas.
-            .where(
-              and(
-                inArray(bailleurAccommodationScopes.userId, restrictedIds),
-                eq(accommodations.ownerId, owner.id),
-                eq(accommodations.acceptsApplications, true),
-              ),
-            )
+            .where(and(inArray(bailleurAccommodationScopes.userId, restrictedIds), eq(accommodations.ownerId, owner.id), inReceptionList()))
             .groupBy(bailleurAccommodationScopes.userId)
           for (const r of rows) counts.set(r.userId, r.n)
         }
@@ -1854,10 +1907,6 @@ export const bailleurRouter = createTRPCRouter({
           throw new TRPCError({ code: 'CONFLICT', message: 'Un utilisateur existe deja avec cet email' })
         }
 
-        if (input.bailleurRole === 'administrator') {
-          await assertAdministratorSlotAvailable(owner.id)
-        }
-
         const id = crypto.randomUUID()
         const createdPermissions =
           input.bailleurRole === 'administrator' ? [] : sanitizeGestionnairePermissions(input.bailleurPermissions, owner.contactMode)
@@ -1865,6 +1914,9 @@ export const bailleurRouter = createTRPCRouter({
         const eligibleBefore = scopeOpensResidences ? await readEligibleResidences(owner.id, ALL_ACCOMMODATIONS) : []
         let openedCount = 0
         const created = await db.transaction(async (tx) => {
+          if (input.bailleurRole === 'administrator') {
+            await assertAdministratorSlotAvailable(tx, owner.id)
+          }
           const [row] = await tx
             .insert(user)
             .values({
@@ -1968,15 +2020,9 @@ export const bailleurRouter = createTRPCRouter({
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Vous ne pouvez pas retirer votre propre role administrateur' })
         }
 
-        // Promotion seulement : editer le nom d'un administrateur en place ne doit pas buter sur le plafond.
-        if (input.bailleurRole === 'administrator' && target.bailleurRole !== 'administrator') {
-          await assertAdministratorSlotAvailable(owner.id, target.id)
-        }
-
-        // Pendant de la garde de `delete` : une retrogradation ne doit pas laisser le bailleur sans administrateur.
-        if (input.bailleurRole !== undefined && input.bailleurRole !== 'administrator' && target.bailleurRole === 'administrator') {
-          await assertNotLastAdministrator(owner.id, target.id, LAST_ADMINISTRATOR_MESSAGE)
-        }
+        const promotes = input.bailleurRole === 'administrator' && target.bailleurRole !== 'administrator'
+        const demotes =
+          input.bailleurRole !== undefined && input.bailleurRole !== 'administrator' && target.bailleurRole === 'administrator'
 
         const nextRole = (input.bailleurRole ?? target.bailleurRole ?? 'gestionnaire') as BailleurRole
         if (nextRole === 'administrator' && input.applicationScope?.mode === 'restricted') {
@@ -1994,6 +2040,10 @@ export const bailleurRouter = createTRPCRouter({
         let openedCount = 0
 
         const updated = await db.transaction(async (tx) => {
+          // Promotion seulement : editer le nom d'un administrateur en place ne doit pas buter sur le plafond.
+          if (promotes) await assertAdministratorSlotAvailable(tx, owner.id, target.id)
+          // Pendant de la garde de `delete` : une retrogradation ne doit pas laisser le bailleur sans administrateur.
+          if (demotes) await assertNotLastAdministrator(tx, owner.id, target.id, LAST_ADMINISTRATOR_MESSAGE)
           const [row] = await tx.update(user).set(updateData).where(eq(user.id, input.id)).returning()
           if (scopeToWrite) {
             await writeApplicationScope(tx, { userId: target.id, ownerId: owner.id, bailleurRole: nextRole, scope: scopeToWrite })
@@ -2045,11 +2095,12 @@ export const bailleurRouter = createTRPCRouter({
         })
         if (!target) throw new TRPCError({ code: 'NOT_FOUND', message: 'Utilisateur non trouve' })
 
-        if (target.bailleurRole === 'administrator') {
-          await assertNotLastAdministrator(owner.id, target.id, 'Impossible de supprimer le dernier administrateur du bailleur')
-        }
-
-        await db.delete(user).where(eq(user.id, input.id))
+        await db.transaction(async (tx) => {
+          if (target.bailleurRole === 'administrator') {
+            await assertNotLastAdministrator(tx, owner.id, target.id, 'Impossible de supprimer le dernier administrateur du bailleur')
+          }
+          await tx.delete(user).where(eq(user.id, input.id))
+        })
         return { id: input.id }
       }),
   }),

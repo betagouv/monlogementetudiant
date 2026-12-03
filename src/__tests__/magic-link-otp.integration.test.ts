@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ELoginAttemptStatus } from '~/enums/login-attempt-status'
 import { session } from '~/server/db/schema/auth'
 import { loginAttempts } from '~/server/db/schema/login-attempts'
+import { loginCodeFailures } from '~/server/db/schema/login-code-failures'
 import { createUser } from './fixtures/factories'
 import './helpers/setup-integration'
 import { testCookies } from './helpers/test-cookies'
@@ -25,8 +26,10 @@ vi.mock('~/server/services/brevo', async (importOriginal) => ({
 import { GET, POST } from '~/app/api/auth/[...all]/route'
 import { sendMagicLink } from '~/components/magic-link-sign-in/actions'
 import { recoverLoginWithBinding } from '~/components/otp-sign-in/actions'
+import { hashIp } from '~/server/contacts/rate-limit'
 import { recordMagicLinkSent } from '~/server/services/login-attempts'
 import { LOGIN_BINDING_COOKIE } from '~/server/services/login-binding'
+import { MAX_LOGIN_CODE_FAILURES, recordLoginCodeFailure } from '~/server/services/login-code-failures'
 import { resolveLoginLinkOutcome } from '~/server/services/login-link-outcome'
 
 const BASE_URL = 'http://localhost:3000'
@@ -35,12 +38,12 @@ const verifyUrlOf = (bufferUrl: string) => new URL(bufferUrl).searchParams.get('
 
 const openBufferPage = async (bufferUrl: string) => (await resolveLoginLinkOutcome(verifyUrlOf(bufferUrl))).kind
 
-const signInWithOtp = (email: string, otp: string) =>
+const signInWithOtp = (email: string, otp: string, ip?: string) =>
   POST(
     new Request(`${BASE_URL}/api/auth/sign-in/email-otp`, {
       method: 'POST',
       body: JSON.stringify({ email, otp }),
-      headers: { 'content-type': 'application/json', origin: BASE_URL },
+      headers: { 'content-type': 'application/json', origin: BASE_URL, ...(ip ? { 'x-forwarded-for': ip } : {}) },
     }),
   )
 
@@ -174,6 +177,24 @@ describe('connexion gestionnaire : code de secours quand un scanner a consommé 
     }
 
     expect((await signInWithOtp(sent.email, sent.otp!)).status).toBe(403)
+  })
+
+  it('verrouille une IP après 10 mauvais codes sur l’heure, même avec le bon code, sans bloquer le gestionnaire ailleurs', async () => {
+    const sent = await requestLink('otp-verrou')
+    const wrong = sent.otp === '000000' ? '111111' : '000000'
+
+    expect((await signInWithOtp(sent.email, wrong, '203.0.113.50')).status).toBe(400)
+    const counted = await getTestDb().select().from(loginCodeFailures).where(eq(loginCodeFailures.email, sent.email))
+    expect(counted).toHaveLength(1)
+
+    // Les essais des codes précédents (chaque renvoi remet à zéro le compteur de Better Auth).
+    for (let i = 0; i < MAX_LOGIN_CODE_FAILURES - 1; i++) await recordLoginCodeFailure(sent.email, hashIp('203.0.113.50'))
+
+    const locked = await signInWithOtp(sent.email, sent.otp!, '203.0.113.50')
+    expect(locked.status).toBe(429)
+    expect(await locked.json()).toMatchObject({ code: 'LOGIN_CODE_LOCKED' })
+
+    expect((await signInWithOtp(sent.email, sent.otp!, '198.51.100.7')).status).toBe(200)
   })
 
   it('ne garde valable que le dernier code envoyé', async () => {
