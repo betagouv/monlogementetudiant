@@ -1,5 +1,5 @@
-import { contactRequests } from '../src/server/db/schema'
 import { EOwnerContactMode } from '../src/enums/owner-contact-mode'
+import { contactRequests } from '../src/server/db/schema'
 import { createBailleur, createResidence, expect, gotoHydrated, signIn, test, uniqueId } from './fixtures'
 
 // Parcours : la publication, la liste de réception de l'administrateur et la pause restent indépendantes,
