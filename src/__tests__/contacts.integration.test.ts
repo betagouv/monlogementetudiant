@@ -363,12 +363,13 @@ describe('rétention côté gestionnaire', () => {
 
     await ownerCaller.bailleur.update({ slug: 'res-unpub-pending', published: false })
     const closed = await getTestDb().query.accommodations.findFirst({ where: eq(accommodations.slug, 'res-unpub-pending') })
-    expect(closed?.acceptsApplications).toBe(false)
+    expect(closed?.acceptsApplications).toBe(true)
 
     const residences = await ownerCaller.bailleur.listResidencesWithContactCounts({})
     expect(residences.residences.find((r) => r.slug === 'res-unpub-pending')?.aRappelerCount).toBe(1)
     const board = await ownerCaller.bailleur.listContactsByResidence({ slug: 'res-unpub-pending' })
     expect(board.items).toHaveLength(1)
+    expect(board.residence.reception).toBe('unpublished')
 
     const list = await ownerCaller.bailleur.list({ page: 1 })
     expect(list.results.find((r) => r.slug === 'res-unpub-pending')?.hasVisibleContacts).toBe(true)
