@@ -503,7 +503,7 @@ export async function seedReferential(lyonAcademyId: number, random: Random, clo
         { ...typology('t1', 490, 550, [18, 22], 70, 0), nbAvailable: null },
         { ...typology('t1_bis', 600, 660, [24, 28], 20, 0), nbAvailable: null },
       ],
-      extra: { availabilityResetAt: clock.daysAgo(9) },
+      extra: { availabilityResetAt: clock.daysAgo(9), availabilityReminderExpiredAt: clock.daysAgo(9) },
     },
     {
       // Sans typologie : nombre de logements inconnu (métrique « résidences sans total »).

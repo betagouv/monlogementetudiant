@@ -19,8 +19,11 @@ const RESIDENCES_URL = `${env.BASE_URL}/bailleur/residences`
 
 export type RecapResidence = Awaited<ReturnType<typeof loadRecapResidences>>[number]
 
-/** Résidences avec ce que montre l'e-mail : ville, total disponible, dernière mise à jour. */
-export async function loadRecapResidences(conditions: SQL | undefined) {
+/**
+ * Résidences avec ce que montre l'e-mail : ville, total disponible, dernière mise à jour. Seulement celles
+ * qui ont des disponibilités renseignées, sauf `includeUnset`.
+ */
+export async function loadRecapResidences(conditions: SQL | undefined, { includeUnset = false } = {}) {
   const residences = await db
     .select({
       id: accommodations.id,
@@ -34,19 +37,27 @@ export async function loadRecapResidences(conditions: SQL | undefined) {
     .innerJoin(owners, eq(owners.id, accommodations.ownerId))
     .leftJoin(accommodationAddresses, mainAddressJoin)
     .leftJoin(cities, eq(cities.id, accommodationAddresses.cityId))
-    .where(and(withAvailabilityCondition, conditions))
+    .where(and(includeUnset ? undefined : withAvailabilityCondition, conditions))
     .orderBy(accommodations.name)
 
-  const summaries = await loadAvailabilitySummaries(residences.map((r) => r.id))
-  return residences.map((residence) => ({
-    ...residence,
-    nbAvailable: summaries.get(residence.id)?.nbAvailable ?? 0,
-    lastUpdatedAt: summaries.get(residence.id)?.lastUpdatedAt ?? null,
-  }))
+  const summaries = await loadAvailabilitySummaries(
+    residences.map((r) => r.id),
+    { includeUnset: true },
+  )
+  return residences.map((residence) => {
+    const typologies = summaries.get(residence.id)?.typologies ?? []
+    return {
+      ...residence,
+      nbAvailable: summaries.get(residence.id)?.nbAvailable ?? 0,
+      lastUpdatedAt: summaries.get(residence.id)?.lastUpdatedAt ?? null,
+      unset: typologies.every((t) => t.nbAvailable === null),
+      incomplete: typologies.length === 0 || typologies.some((t) => t.nbAvailable === null),
+    }
+  })
 }
 
-export const recapResidencesByIds = (ids: number[]) =>
-  ids.length === 0 ? Promise.resolve([]) : loadRecapResidences(inArray(accommodations.id, ids))
+export const recapResidencesByIds = (ids: number[], options: { includeUnset?: boolean } = {}) =>
+  ids.length === 0 ? Promise.resolve([]) : loadRecapResidences(inArray(accommodations.id, ids), options)
 
 type RecapRecipient = { email: string; firstname: string; userId: string; ownerId: number; ownerName: string }
 

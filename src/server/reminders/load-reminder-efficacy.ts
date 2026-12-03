@@ -17,7 +17,7 @@ type TRequest = { createdAt: Date; reviewedAt: Date | null }
 
 const RESOLVING_ACTIONS = ['accommodation.availability_updated', 'accommodation.availability_confirmed']
 const SUSPENSION_ACTION = 'accommodation.applications_auto_suspended'
-const FAILING_STALE_ACTIONS = ['accommodation.availability_auto_reset', SUSPENSION_ACTION]
+const FAILING_STALE_ACTIONS = ['accommodation.availability_auto_reset', 'accommodation.availability_reminder_expired', SUSPENSION_ACTION]
 
 const logKey = (ownerId: number | null, slug: string | null) => `${ownerId}:${slug}`
 

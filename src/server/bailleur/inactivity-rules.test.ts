@@ -145,8 +145,17 @@ describe('decideAvailabilityReset', () => {
     expect(decideAvailabilityReset(resetState({ inInactivityScope: true, warnedAt: daysAgo(3) }), now)).toBeNull()
   })
 
-  it('ignore une résidence sans disponibilité renseignée', () => {
-    expect(decideAvailabilityReset(resetState({ hasAvailability: false, availabilitySince: daysAgo(90) }), now)).toBeNull()
+  it('alerte aussi une résidence sans disponibilité renseignée, puis fait expirer le préavis', () => {
+    const unset = { hasAvailability: false, availabilitySince: daysAgo(90) }
+    expect(decideAvailabilityReset(resetState(unset), now)).toBe('warn')
+    expect(decideAvailabilityReset(resetState({ ...unset, warnedAt: daysAgo(6) }), now)).toBeNull()
+    expect(decideAvailabilityReset(resetState({ ...unset, warnedAt: daysAgo(7) }), now)).toBe('expire')
+  })
+
+  it('laisse au suivi des candidatures une résidence sans disponibilité qu’il a alertée', () => {
+    const unsetInScope = { hasAvailability: false, inInactivityScope: true, availabilitySince: daysAgo(90) }
+    expect(decideAvailabilityReset(resetState(unsetInScope), now)).toBeNull()
+    expect(decideAvailabilityReset(resetState({ ...unsetInScope, warnedAt: daysAgo(7) }), now)).toBeNull()
   })
 })
 
@@ -165,5 +174,14 @@ describe('availabilityClockStart', () => {
 
   it('ignore le début du suivi une fois les disponibilités mises à jour après lui', () => {
     expect(availabilityClockStart({ lastAvailabilityAt: daysAgo(5), createdAt, trackedSince: daysAgo(10) })).toEqual(daysAgo(5))
+  })
+
+  it('repart de la fin du dernier préavis resté sans suite', () => {
+    expect(
+      availabilityClockStart({ lastAvailabilityAt: null, createdAt, trackedSince: daysAgo(60), reminderExpiredAt: daysAgo(3) }),
+    ).toEqual(daysAgo(3))
+    expect(
+      availabilityClockStart({ lastAvailabilityAt: daysAgo(1), createdAt, trackedSince: null, reminderExpiredAt: daysAgo(3) }),
+    ).toEqual(daysAgo(1))
   })
 })

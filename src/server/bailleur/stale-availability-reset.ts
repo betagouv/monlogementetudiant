@@ -25,11 +25,11 @@ type StaleAvailabilityResetOptions = {
   sendOutsideProduction?: boolean
 }
 
-export type StaleAvailabilityResetResult = { warned: number; reset: number; cleared: number; failures: string[] }
+export type StaleAvailabilityResetResult = { warned: number; reset: number; expired: number; cleared: number; failures: string[] }
 
 type Candidate = Awaited<ReturnType<typeof findCandidates>>[number]
 
-/** Résidences hors import qui ont des disponibilités renseignées ou une alerte en cours. */
+/** Résidences hors import publiées, ou non publiées mais avec des disponibilités renseignées ou une alerte en cours. */
 async function findCandidates(ownerSlug?: string) {
   const lastAvailabilityAt = db
     .select({ at: max(accommodationTypologies.availabilityUpdatedAt) })
@@ -43,7 +43,7 @@ async function findCandidates(ownerSlug?: string) {
 
   const conditions: Array<SQL | undefined> = [
     eq(owners.availabilityImported, false),
-    or(sql`exists (${withAvailability})`, isNotNull(accommodations.staleAvailabilityWarnedAt)),
+    or(eq(accommodations.published, true), sql`exists (${withAvailability})`, isNotNull(accommodations.staleAvailabilityWarnedAt)),
     ownerSlug ? eq(owners.slug, ownerSlug) : undefined,
   ]
 
@@ -55,6 +55,7 @@ async function findCandidates(ownerSlug?: string) {
       createdAt: accommodations.createdAt,
       acceptsApplications: accommodations.acceptsApplications,
       warnedAt: accommodations.staleAvailabilityWarnedAt,
+      reminderExpiredAt: accommodations.availabilityReminderExpiredAt,
       ownerId: owners.id,
       ownerName: owners.name,
       contactMode: owners.contactMode,
@@ -67,6 +68,14 @@ async function findCandidates(ownerSlug?: string) {
     .where(and(...conditions))
 }
 
+const ACTIVITY_ACTIONS = {
+  warn: 'accommodation.availability_reset_warned',
+  reset: 'accommodation.availability_auto_reset',
+  expire: 'accommodation.availability_reminder_expired',
+} as const
+
+const withoutAvailability = sql`not exists (select 1 from ${accommodationTypologies} where ${accommodationTypologies.accommodationId} = ${accommodations.id} and ${accommodationTypologies.nbAvailable} is not null)`
+
 /** Renvoie `false` quand l'action n'a plus lieu d'être (disponibilités mises à jour entre-temps). */
 async function applyAction(residence: Candidate, action: Exclude<AvailabilityResetAction, null>, now: Date): Promise<boolean> {
   if (action === 'warn' || action === 'clear') {
@@ -75,6 +84,13 @@ async function applyAction(residence: Candidate, action: Exclude<AvailabilityRes
       .set({ staleAvailabilityWarnedAt: action === 'warn' ? now : null })
       .where(eq(accommodations.id, residence.id))
     if (action === 'clear') return true
+  } else if (action === 'expire') {
+    const [expired] = await db
+      .update(accommodations)
+      .set({ staleAvailabilityWarnedAt: null, availabilityReminderExpiredAt: now })
+      .where(and(eq(accommodations.id, residence.id), withoutAvailability))
+      .returning({ id: accommodations.id })
+    if (!expired) return false
   } else {
     const reset = await db.transaction(async (tx) => {
       // Le plan vient d'une lecture faite au début du passage. Si le gestionnaire a saisi ses
@@ -96,7 +112,10 @@ async function applyAction(residence: Candidate, action: Exclude<AvailabilityRes
         .set({ nbAvailable: null, availabilityUpdatedAt: null, availabilityUpdatedBy: null })
         .where(eq(accommodationTypologies.accommodationId, residence.id))
       await recomputeAndPersistAggregates(tx, residence.id)
-      await tx.update(accommodations).set({ availabilityResetAt: now }).where(eq(accommodations.id, residence.id))
+      await tx
+        .update(accommodations)
+        .set({ availabilityResetAt: now, availabilityReminderExpiredAt: now })
+        .where(eq(accommodations.id, residence.id))
       // Hors suivi des candidatures, plus rien à alerter ; sinon l'alerte porte la suspension en cours.
       if (!inInactivityScope(residence)) {
         await tx.update(accommodations).set({ staleAvailabilityWarnedAt: null }).where(eq(accommodations.id, residence.id))
@@ -107,7 +126,7 @@ async function applyAction(residence: Candidate, action: Exclude<AvailabilityRes
   }
 
   await logActivity({
-    action: action === 'warn' ? 'accommodation.availability_reset_warned' : 'accommodation.availability_auto_reset',
+    action: ACTIVITY_ACTIONS[action],
     entityType: 'accommodation',
     entityName: residence.name,
     ownerId: residence.ownerId,
@@ -129,6 +148,7 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
             lastAvailabilityAt: residence.lastAvailabilityAt,
             createdAt: residence.createdAt,
             trackedSince: residence.availabilityTrackedSince,
+            reminderExpiredAt: residence.reminderExpiredAt,
           }),
           warnedAt: residence.warnedAt,
           inInactivityScope: inInactivityScope(residence),
@@ -139,7 +159,13 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
     .flatMap(({ residence, action }) => (action ? [{ residence, action }] : []))
 
   const count = (action: AvailabilityResetAction) => plans.filter((p) => p.action === action).length
-  const result: StaleAvailabilityResetResult = { warned: count('warn'), reset: count('reset'), cleared: count('clear'), failures: [] }
+  const result: StaleAvailabilityResetResult = {
+    warned: count('warn'),
+    reset: count('reset'),
+    expired: count('expire'),
+    cleared: count('clear'),
+    failures: [],
+  }
 
   if (options.verbose) {
     for (const { residence, action } of plans) {
@@ -172,7 +198,10 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
   const delivery: TRecapDelivery = { addressed: new Set(), delivered: new Set() }
   await sendAvailabilityRecapEmails({
     type: EReminderType.AVAILABILITY_RESET_WARNING,
-    residences: await recapResidencesByIds(warned.map((r) => r.id)),
+    residences: await recapResidencesByIds(
+      warned.map((r) => r.id),
+      { includeUnset: true },
+    ),
     send: sendAvailabilityResetWarningEmail,
     onlyWarned: true,
     issuedAt: now,
