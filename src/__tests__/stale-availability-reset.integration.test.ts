@@ -505,7 +505,7 @@ describe('parcours des e-mails de disponibilités', () => {
     expect(await runStaleAvailabilityReset()).toMatchObject({ warned: 0 })
   })
 
-  it('le lien de l’e-mail ne confirme pas une résidence dont une typologie n’est pas renseignée', async () => {
+  it('le lien de l’e-mail d’une résidence partiellement renseignée passe les typologies vides à zéro', async () => {
     await stampAvailability(daysAgo(30))
     await getTestDb().update(accommodationTypologies).set({ nbAvailable: null }).where(eq(accommodationTypologies.type, 't2'))
     await runStaleAvailabilityReset()
@@ -515,12 +515,12 @@ describe('parcours des e-mails de disponibilités', () => {
       expect.objectContaining({ residences: [expect.objectContaining({ unset: false, incomplete: true })] }),
       { force: false },
     )
-    expect(await confirmFromEmail(tokenFromWarning())).toEqual({ ok: true, confirmed: 0, skipped: 0 })
+    expect(await confirmFromEmail(tokenFromWarning())).toEqual({ ok: true, confirmed: 1, skipped: 0 })
     expect((await readTypologies()).map((t) => [t.type, t.nbAvailable]).sort()).toEqual([
       ['t1', 2],
-      ['t2', null],
+      ['t2', 0],
     ])
-    expect((await readResidence()).staleAvailabilityWarnedAt).not.toBeNull()
+    expect((await readResidence()).staleAvailabilityWarnedAt).toBeNull()
   })
 
   it('une résidence passée en « non communiquée » sort du récap mensuel', async () => {
