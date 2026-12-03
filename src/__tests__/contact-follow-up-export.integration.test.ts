@@ -209,6 +209,15 @@ describe('GET /api/admin/residences/suivi-coordonnees/export', () => {
     })
   })
 
+  it('ne compte pas comme actif le dépôt d’une résidence dépubliée', async () => {
+    const owner = await createOwner({ name: 'Bailleur Hors Ligne', slug: 'bailleur-hors-ligne', contactMode: EOwnerContactMode.CONTACTS })
+    await createAccommodation({ name: 'Résidence Hors Ligne', slug: 'residence-hors-ligne', ownerId: owner.id, published: false })
+
+    const rows = await readCsv(await GET())
+
+    expect(rows.find((row) => row['Résidence'] === 'Résidence Hors Ligne')?.['Dépôt de coordonnées activé']).toBe('non')
+  })
+
   it('compte les attributions renseignées, refusées et à renseigner, anonymisées comprises', async () => {
     const owner = await createOwner({ name: 'Bailleur Attribution', slug: 'bailleur-attribution-export' })
     const residence = await createAccommodation({ name: 'Résidence Attribution', slug: 'residence-attribution-export', ownerId: owner.id })
