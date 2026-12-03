@@ -57,7 +57,6 @@ import {
   nextApplicationsPermissions,
   sanitizeGestionnairePermissions,
 } from '~/server/bailleur/permissions'
-import { applicationsPatchOnPublishChange } from '~/server/bailleur/publication-applications'
 import { nextManagerAssignment, type StoredScope } from '~/server/bailleur/reception-assignment'
 import {
   CONTACT_BIRTHDATE_SQL,
@@ -194,12 +193,13 @@ async function writeEligibleResidences(tx: DbTransaction, ownerId: number, scope
     }
   }
 
-  await tx.update(accommodations).set({ acceptsApplications: false }).where(inScope)
+  const publishedInScope = and(inScope, eq(accommodations.published, true))
+  await tx.update(accommodations).set({ acceptsApplications: false }).where(publishedInScope)
   if (ids.length > 0) {
     await tx
       .update(accommodations)
       .set({ acceptsApplications: true })
-      .where(and(inScope, inArray(accommodations.id, ids)))
+      .where(and(publishedInScope, inArray(accommodations.id, ids)))
   }
 }
 
@@ -699,8 +699,6 @@ export const bailleurRouter = createTRPCRouter({
       }
 
       const resolvedAddresses = inputAddresses === undefined ? undefined : await resolveResidenceAddresses(accommodationId, inputAddresses)
-
-      if (snapshot) Object.assign(parentSet, applicationsPatchOnPublishChange(snapshot.published, fields.published))
 
       parentSet.updatedAt = new Date()
 
