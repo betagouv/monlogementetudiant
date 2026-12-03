@@ -119,7 +119,7 @@ export const ResidencesGrid = ({ mode, isAdministrator, resolvedOwnerId }: Props
                 cityName={r.cityName}
                 departmentCode={r.departmentCode}
                 aRappelerCount={r.aRappelerCount}
-                applicationsSuspended={r.applicationsSuspended}
+                reception={r.reception}
                 applicationsSuspensionReason={r.applicationsSuspensionReason}
               />
             </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import Button from '@codegouvfr/react-dsfr/Button'
 import { createModal } from '@codegouvfr/react-dsfr/Modal'
 import ToggleSwitch from '@codegouvfr/react-dsfr/ToggleSwitch'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -22,7 +23,8 @@ export const ResidenceApplicationsToggle = ({ slug }: Props) => {
   const queryClient = useQueryClient()
 
   const { data } = useQuery(trpc.bailleur.listContactsByResidence.queryOptions({ slug }))
-  const suspended = data?.residence.applicationsSuspended ?? false
+  const reception = data?.residence.reception
+  const suspended = reception === 'suspended'
   const reason = data?.residence.applicationsSuspensionReason
   const suspendedHint = reason && reason !== 'manual' ? t(`autoSuspendedHint.${reason}`) : t('suspendedHint')
 
@@ -48,6 +50,23 @@ export const ResidenceApplicationsToggle = ({ slug }: Props) => {
       return
     }
     suspendApplicationsModal.open()
+  }
+
+  if (reception === 'unpublished') {
+    return <p className="fr-text--sm fr-mb-0">{t('unpublishedHint')}</p>
+  }
+
+  if (reception === 'excluded') {
+    return (
+      <div className="fr-flex fr-direction-column fr-align-items-start fr-flex-gap-2v">
+        <p className="fr-text--sm fr-mb-0">{t('excludedHint')}</p>
+        {data?.residence.canManageReception && (
+          <Button priority="secondary" size="small" iconId="ri-settings-3-line" linkProps={{ href: '/bailleur/contacts/parametres' }}>
+            {t('excludedAction')}
+          </Button>
+        )}
+      </div>
+    )
   }
 
   return (

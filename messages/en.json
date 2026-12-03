@@ -2638,8 +2638,13 @@
         "unprocessed_applications": "Suspended: unprocessed applications",
         "stale_availability": "Suspended: availability to update"
       },
+      "excludedBadge": "Not receiving applications",
+      "unpublishedBadge": "Unpublished residence",
       "applicationsToggle": {
         "label": "Receive applications",
+        "excludedHint": "This residence does not receive applications: it is not selected in the reception settings.",
+        "excludedAction": "Reception settings",
+        "unpublishedHint": "Reception stopped: the residence is unpublished. It will resume once republished.",
         "openHint": "Students can apply to this residence.",
         "suspendedHint": "Applications paused: the apply button is no longer shown to students.",
         "modalTitle": "Pause applications?",
