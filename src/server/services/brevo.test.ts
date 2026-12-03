@@ -500,7 +500,7 @@ describe('availabilityRecapParams', () => {
         { NAME: 'Res C', CITY: 'Lille', AVAILABLE: 0, AVAILABLE_LABEL: 'Aucune disponibilité', UPDATED_AT: '8 mars 2026', UNSET: false },
       ],
       CONFIRM_HIDDEN: false,
-      NOTHING_TO_RESET: false,
+      HAS_UNSET: false,
       RESIDENCES_COUNT: '3',
       CONFIRM_LINK: 'https://exemple.fr/confirmer',
       UPDATE_LINK: 'https://exemple.fr/residences',
@@ -508,7 +508,7 @@ describe('availabilityRecapParams', () => {
     })
   })
 
-  it('masque « Rien n’a changé » dès qu’une typologie n’est pas renseignée', async () => {
+  it('ne masque « Rien n’a changé » que si aucune résidence n’a de disponibilité renseignée', async () => {
     const { availabilityRecapParams } = await import('./brevo')
     const params = (residences: { unset: boolean; incomplete: boolean }[]) =>
       availabilityRecapParams({
@@ -520,13 +520,19 @@ describe('availabilityRecapParams', () => {
       })
 
     const mixed = params([
-      { unset: false, incomplete: true },
+      { unset: false, incomplete: false },
       { unset: true, incomplete: true },
     ])
-    expect(mixed).toMatchObject({ CONFIRM_HIDDEN: true, NOTHING_TO_RESET: false })
+    expect(mixed).toMatchObject({ CONFIRM_HIDDEN: false, HAS_UNSET: true })
     expect(mixed.RESIDENCES[1]).toMatchObject({ UNSET: true, AVAILABLE_LABEL: 'Non communiquée' })
-    expect(params([{ unset: true, incomplete: true }])).toMatchObject({ CONFIRM_HIDDEN: true, NOTHING_TO_RESET: true })
-    expect(params([{ unset: false, incomplete: false }])).toMatchObject({ CONFIRM_HIDDEN: false, NOTHING_TO_RESET: false })
+    expect(params([{ unset: false, incomplete: true }])).toMatchObject({ CONFIRM_HIDDEN: false, HAS_UNSET: true })
+    expect(
+      params([
+        { unset: true, incomplete: true },
+        { unset: true, incomplete: true },
+      ]),
+    ).toMatchObject({ CONFIRM_HIDDEN: true, HAS_UNSET: false })
+    expect(params([{ unset: false, incomplete: false }])).toMatchObject({ CONFIRM_HIDDEN: false, HAS_UNSET: false })
   })
 
   it('ajoute la date limite de l’alerte', async () => {

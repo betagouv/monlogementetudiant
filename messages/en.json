@@ -2701,7 +2701,7 @@
     "emailConfirmAvailability": {
       "pageTitle": "Confirm my availability",
       "intro": "Here is the availability provided for your residences, with the date of the last update.",
-      "confirmHint": "Nothing has changed? Confirm in one click: the update date becomes today, without changing the values.",
+      "confirmHint": "Nothing has changed? Confirm in one click: the update date becomes today, without changing the values. Availability that has not been filled in will be set to 0.",
       "available": "{count, plural, =0 {No availability} one {# available} other {# available}}",
       "lastUpdate": "Last update: {date}",
       "neverUpdated": "Last update: not provided",
@@ -2719,11 +2719,7 @@
       "error": "Confirmation failed, please try again.",
       "resend": "Get a new link",
       "resendSent": "If this link was meant for you, a new link has just been sent to your manager account’s email address.",
-      "resendError": "The new link could not be sent, please try again.",
-      "toFillTitle": "Some availability needs to be filled in",
-      "toFillDescription": "{count, plural, one {This residence does not have all its availability filled in: complete it from your manager area so students know whether places are left.} other {These residences do not have all their availability filled in: complete it from your manager area so students know whether places are left.}}",
-      "toFillBadge": "To fill in",
-      "fill": "Fill in availability"
+      "resendError": "The new link could not be sent, please try again."
     }
   },
   "map": {

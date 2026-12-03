@@ -150,7 +150,7 @@ describe('« Rien n’a changé » depuis l’e-mail', () => {
     const managerUpdate = new Date(issuedAt.getTime() + 1000)
     await stamp(resA.id, managerUpdate, GEST)
 
-    expect(await confirmFromEmail(tokenFor(ADMIN, issuedAt))).toEqual({ ok: true, confirmed: 1, skipped: 1 })
+    expect(await confirmFromEmail(tokenFor(ADMIN, issuedAt))).toEqual({ ok: true, confirmed: 2, skipped: 1 })
 
     const resATypologies = await readTypologies(resA.id)
     expect(
@@ -161,10 +161,10 @@ describe('« Rien n’a changé » depuis l’e-mail', () => {
     )
   })
 
-  it('laisse « non communiquées » les disponibilités non renseignées', async () => {
-    expect(await confirmFromEmail(tokenFor(ADMIN, new Date()))).toEqual({ ok: true, confirmed: 2, skipped: 0 })
+  it('passe à zéro les disponibilités non renseignées', async () => {
+    expect(await confirmFromEmail(tokenFor(ADMIN, new Date()))).toEqual({ ok: true, confirmed: 3, skipped: 0 })
 
-    expect(await readTypologies(resVide.id)).toEqual([expect.objectContaining({ nbAvailable: null, availabilityUpdatedAt: null })])
+    expect(await readTypologies(resVide.id)).toEqual([expect.objectContaining({ nbAvailable: 0, availabilityUpdatedBy: ADMIN })])
   })
 
   it('est idempotent : un second clic ne réécrit rien', async () => {
@@ -172,7 +172,7 @@ describe('« Rien n’a changé » depuis l’e-mail', () => {
     await confirmFromEmail(token)
     const [before] = await readTypologies(resA.id)
 
-    expect(await confirmFromEmail(token)).toEqual({ ok: true, confirmed: 0, skipped: 2 })
+    expect(await confirmFromEmail(token)).toEqual({ ok: true, confirmed: 0, skipped: 3 })
     expect((await readTypologies(resA.id))[0].availabilityUpdatedAt).toEqual(before.availabilityUpdatedAt)
   })
 
@@ -196,8 +196,8 @@ describe('« Rien n’a changé » depuis l’e-mail', () => {
       residences: [
         { name: 'Res A', nbAvailable: 3 },
         { name: 'Res B', nbAvailable: 4 },
+        { name: 'Res vide', nbAvailable: 0, lastUpdatedAt: null },
       ],
-      toFill: [{ name: 'Res vide', nbAvailable: 0, lastUpdatedAt: null }],
     })
     expect((await readTypologies(resA.id)).every((t) => t.availabilityUpdatedAt! < daysAgo(9))).toBe(true)
   })

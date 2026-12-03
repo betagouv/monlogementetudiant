@@ -371,7 +371,7 @@ export type AvailabilityRecapResidence = {
   lastUpdatedAt: Date | null
   /** Aucune typologie renseignée. */
   unset: boolean
-  /** Au moins une typologie non renseignée : « Rien n'a changé » ne s'applique pas. */
+  /** Au moins une typologie non renseignée : « Rien n'a changé » la passera à zéro. */
   incomplete: boolean
 }
 
@@ -389,24 +389,27 @@ const availabilityLabel = (count: number) => {
   return count === 1 ? '1 disponibilité' : `${count} disponibilités`
 }
 
-export const availabilityRecapParams = (params: AvailabilityRecapEmailParams) => ({
-  FIRSTNAME: params.firstname,
-  OWNER_NAME: params.ownerName,
-  RESIDENCES: params.residences.map((residence) => ({
-    NAME: residence.name,
-    CITY: residence.city ?? '',
-    AVAILABLE: residence.nbAvailable,
-    AVAILABLE_LABEL: residence.unset ? 'Non communiquée' : availabilityLabel(residence.nbAvailable),
-    UPDATED_AT: residence.lastUpdatedAt ? formatLongDay(residence.lastUpdatedAt) : 'non renseignée',
-    UNSET: residence.unset,
-  })),
-  CONFIRM_HIDDEN: params.residences.some((residence) => residence.incomplete),
-  NOTHING_TO_RESET: params.residences.every((residence) => residence.unset),
-  RESIDENCES_COUNT: String(params.residences.length),
-  CONFIRM_LINK: params.confirmUrl,
-  UPDATE_LINK: params.updateUrl,
-  DEADLINE: params.deadline ? formatLongDay(params.deadline) : '',
-})
+export const availabilityRecapParams = (params: AvailabilityRecapEmailParams) => {
+  const nothingFilled = params.residences.length > 0 && params.residences.every((residence) => residence.unset)
+  return {
+    FIRSTNAME: params.firstname,
+    OWNER_NAME: params.ownerName,
+    RESIDENCES: params.residences.map((residence) => ({
+      NAME: residence.name,
+      CITY: residence.city ?? '',
+      AVAILABLE: residence.nbAvailable,
+      AVAILABLE_LABEL: residence.unset ? 'Non communiquée' : availabilityLabel(residence.nbAvailable),
+      UPDATED_AT: residence.lastUpdatedAt ? formatLongDay(residence.lastUpdatedAt) : 'non renseignée',
+      UNSET: residence.unset,
+    })),
+    CONFIRM_HIDDEN: nothingFilled,
+    HAS_UNSET: !nothingFilled && params.residences.some((residence) => residence.incomplete),
+    RESIDENCES_COUNT: String(params.residences.length),
+    CONFIRM_LINK: params.confirmUrl,
+    UPDATE_LINK: params.updateUrl,
+    DEADLINE: params.deadline ? formatLongDay(params.deadline) : '',
+  }
+}
 
 export type SendAvailabilityRecapEmail = (
   email: string,
