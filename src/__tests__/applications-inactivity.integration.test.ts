@@ -277,6 +277,27 @@ describe('runInactivityCheck — candidatures non traitées', () => {
     expect(await runInactivityCheck()).toMatchObject({ warned: 0 })
   })
 
+  it('ignore les résidences dépubliées', async () => {
+    await addPendingContact(daysAgo(15))
+    await getTestDb().update(accommodations).set({ published: false }).where(eq(accommodations.id, res.id))
+
+    expect(await runInactivityCheck()).toMatchObject({ warned: 0, suspended: 0 })
+    expect((await readResidence()).unprocessedApplicationsWarnedAt).toBeNull()
+  })
+
+  it('lève une suspension automatique résolue même sur une résidence dépubliée', async () => {
+    const contact = await addPendingContact(daysAgo(22))
+    await runInactivityCheck({ now: daysAgo(7) })
+    await runInactivityCheck()
+    expect((await readResidence()).applicationsSuspendedAt).not.toBeNull()
+    await getTestDb().update(accommodations).set({ published: false }).where(eq(accommodations.id, res.id))
+
+    const gestCaller = gestionnaireCallerFactory({ id: GEST_IN, email: 'gest-in@a.com', permissions: ['manage_applications'] })
+    await gestCaller.bailleur.updateContactStatus({ id: contact.id, status: EContactStatus.CONTACTE, source: EContactSource.CONTACT })
+
+    expect((await readResidence()).applicationsSuspendedAt).toBeNull()
+  })
+
   it('--dry-run n’écrit rien', async () => {
     await addPendingContact(daysAgo(15))
 

@@ -58,6 +58,7 @@ import {
   sanitizeGestionnairePermissions,
 } from '~/server/bailleur/permissions'
 import { nextManagerAssignment, type StoredScope } from '~/server/bailleur/reception-assignment'
+import { inReceptionList } from '~/server/bailleur/reception-list'
 import {
   CONTACT_BIRTHDATE_SQL,
   CONTACT_SCHOLARSHIP_STATUS_SQL,
@@ -163,7 +164,7 @@ async function readEligibleResidences(ownerId: number, scope: AccommodationScope
   return db
     .select({ id: accommodations.id, name: accommodations.name })
     .from(accommodations)
-    .where(and(eq(accommodations.ownerId, ownerId), eq(accommodations.acceptsApplications, true), scopeAccommodationIdCondition(scope)))
+    .where(and(eq(accommodations.ownerId, ownerId), inReceptionList(), scopeAccommodationIdCondition(scope)))
     .orderBy(asc(accommodations.name))
 }
 
@@ -1457,7 +1458,7 @@ export const bailleurRouter = createTRPCRouter({
       // Une résidence fermée aux candidatures reste présentée tant qu'elle porte des demandes encore visibles.
       const conditions = [
         eq(accommodations.ownerId, owner.id),
-        or(eq(accommodations.acceptsApplications, true), hasVisibleRequestSql(owner.contactMode)),
+        or(inReceptionList(), hasVisibleRequestSql(owner.contactMode)),
         scopeAccommodationIdCondition(scope),
       ].filter(Boolean) as SQL[]
       if (input.search && input.search.length >= 2) {
@@ -1672,6 +1673,7 @@ export const bailleurRouter = createTRPCRouter({
           id: accommodations.id,
           name: accommodations.name,
           slug: accommodations.slug,
+          published: accommodations.published,
           acceptsApplications: accommodations.acceptsApplications,
           applicationsSuspendedAt: accommodations.applicationsSuspendedAt,
           ownerId: owners.id,
@@ -1683,7 +1685,7 @@ export const bailleurRouter = createTRPCRouter({
         .limit(1)
       if (!residence) throw new TRPCError({ code: 'NOT_FOUND', message: 'Accommodation not found' })
 
-      if (!residence.acceptsApplications) {
+      if (!residence.published || !residence.acceptsApplications) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: "Cette résidence n'est pas ouverte aux candidatures" })
       }
 
@@ -1843,7 +1845,7 @@ export const bailleurRouter = createTRPCRouter({
               and(
                 inArray(bailleurAccommodationScopes.userId, restrictedIds),
                 eq(accommodations.ownerId, owner.id),
-                eq(accommodations.acceptsApplications, true),
+                inReceptionList(),
               ),
             )
             .groupBy(bailleurAccommodationScopes.userId)
