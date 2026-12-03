@@ -54,6 +54,7 @@ async function findCandidates(ownerSlug?: string) {
       slug: accommodations.slug,
       createdAt: accommodations.createdAt,
       acceptsApplications: accommodations.acceptsApplications,
+      published: accommodations.published,
       warnedAt: accommodations.staleAvailabilityWarnedAt,
       ownerId: owners.id,
       ownerName: owners.name,

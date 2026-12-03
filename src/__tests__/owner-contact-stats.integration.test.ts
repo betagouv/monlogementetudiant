@@ -90,6 +90,15 @@ describe('bailleur.contactStats', () => {
     expect(res.rows[0]?.nonRetenu).toBe(1)
   })
 
+  it('masque une résidence dépubliée sans demande, même restée dans la liste de réception', async () => {
+    const db = getTestDb()
+    const { accommodations } = await import('../server/db/schema/accommodations')
+    await db.update(accommodations).set({ published: false, acceptsApplications: true }).where(eq(accommodations.id, resA.id))
+
+    const res = await ownerCaller.bailleur.contactStats({ period: '30d' })
+    expect(res.rows.map((r) => r.accommodationId)).not.toContain(resA.id)
+  })
+
   it('restreint un gestionnaire à son périmètre', async () => {
     const db = getTestDb()
     await createUser({ id: 'gest-1', email: 'g@a.com', role: 'owner' })

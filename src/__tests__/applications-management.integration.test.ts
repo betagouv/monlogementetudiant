@@ -187,6 +187,18 @@ describe('bailleur.setApplicationsSuspended', () => {
     )
   })
 
+  it('refuse de reprendre une résidence dépubliée', async () => {
+    await getTestDb()
+      .update(accommodations)
+      .set({ published: false, applicationsSuspendedAt: new Date(), applicationsSuspensionReason: 'manual' })
+      .where(eq(accommodations.id, resIn.id))
+
+    await expect(ownerCaller.bailleur.setApplicationsSuspended({ slug: 'res-in', suspended: false })).rejects.toThrow(
+      /pas ouverte aux candidatures/,
+    )
+    expect((await readResidence(resIn.id)).applicationsSuspendedAt).not.toBeNull()
+  })
+
   it('prévient les administrateurs du bailleur, sauf l’auteur', async () => {
     await gestCaller().bailleur.setApplicationsSuspended({ slug: 'res-in', suspended: true })
     expect(suspendedEmail.mock.calls.map(([to]) => to).sort()).toEqual(['admin-a2@test.com', 'owner@test.com'])

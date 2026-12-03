@@ -64,11 +64,15 @@ const CONTACTS_URL = `${env.BASE_URL}/bailleur/contacts`
 const RESIDENCES_URL = `${env.BASE_URL}/bailleur/residences`
 
 /** Résidences suivies par `decideInactivity` — miroir des deux premières conditions de `evaluateResidences`. */
-export const inInactivityScope = (residence: { contactMode: EOwnerContactMode; acceptsApplications: boolean }) =>
-  residence.contactMode !== EOwnerContactMode.NONE && residence.acceptsApplications
+export const inInactivityScope = (residence: { contactMode: EOwnerContactMode; acceptsApplications: boolean; published: boolean }) =>
+  residence.contactMode !== EOwnerContactMode.NONE && residence.acceptsApplications && residence.published
 
 /** Résidences ouvertes aux candidatures d'un bailleur ayant choisi un parcours, avec ce qu'il faut pour les juger. */
-export async function evaluateResidences({ accommodationIds, ownerSlug }: { accommodationIds?: number[]; ownerSlug?: string } = {}) {
+export async function evaluateResidences({
+  accommodationIds,
+  ownerSlug,
+  publishedOnly = false,
+}: { accommodationIds?: number[]; ownerSlug?: string; publishedOnly?: boolean } = {}) {
   const pendingContactsSince = db
     .select({ since: min(sql`coalesce(${contactRequests.reviewedAt}, ${contactRequests.confirmedAt}, ${contactRequests.createdAt})`) })
     .from(contactRequests)
@@ -102,6 +106,7 @@ export async function evaluateResidences({ accommodationIds, ownerSlug }: { acco
     eq(accommodations.acceptsApplications, true),
     accommodationIds ? inArray(accommodations.id, accommodationIds) : undefined,
     ownerSlug ? eq(owners.slug, ownerSlug) : undefined,
+    publishedOnly ? eq(accommodations.published, true) : undefined,
   ]
 
   return db
@@ -353,7 +358,7 @@ export type InactivityCheckResult = { warned: number; suspended: number; cleared
 
 export async function runInactivityCheck(options: InactivityCheckOptions = {}): Promise<InactivityCheckResult> {
   const now = options.now ?? new Date()
-  const plans = (await evaluateResidences({ ownerSlug: options.ownerSlug }))
+  const plans = (await evaluateResidences({ ownerSlug: options.ownerSlug, publishedOnly: true }))
     .map((residence) => ({ residence, decision: decideInactivity(toInactivityState(residence), now, { allowResume: false }) }))
     .filter(({ decision }) => hasAction(decision))
 

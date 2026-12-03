@@ -1,4 +1,5 @@
 import { and, asc, eq, ne } from 'drizzle-orm'
+import { inReceptionList } from '~/server/bailleur/reception-list'
 import { residenceLabel } from '~/server/bailleur/residence-label'
 import { db } from '~/server/db'
 import { accommodationAddresses } from '~/server/db/schema/accommodation-addresses'
@@ -38,7 +39,7 @@ export async function readManagedResidences(userId: string): Promise<ManagedResi
       .from(accommodations)
       .leftJoin(accommodationAddresses, mainAddressJoin)
       .leftJoin(cities, eq(accommodationAddresses.cityId, cities.id))
-      .where(and(eq(accommodations.ownerId, target.ownerId), eq(accommodations.acceptsApplications, true)))
+      .where(and(eq(accommodations.ownerId, target.ownerId), inReceptionList()))
       .orderBy(asc(accommodations.name))
     return { mode: 'all', residences }
   }
