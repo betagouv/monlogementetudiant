@@ -1534,7 +1534,6 @@ export const bailleurRouter = createTRPCRouter({
         residences: residencesRows.map(({ published, acceptsApplications, applicationsSuspendedAt, ...r }) => ({
           ...r,
           reception: receptionState({ published, acceptsApplications, applicationsSuspendedAt }),
-          applicationsSuspended: applicationsSuspendedAt !== null,
           aRappelerCount: countMap.get(r.slug) ?? 0,
         })),
       }
@@ -1634,7 +1633,6 @@ export const bailleurRouter = createTRPCRouter({
           cityName: residence.cityName,
           departmentCode: residence.departmentCode,
           disponibilites: residence.disponibilites,
-          applicationsSuspended: residence.applicationsSuspendedAt !== null,
           applicationsSuspensionReason: residence.applicationsSuspensionReason,
           reception: receptionState(residence),
           canManageReception: isBailleurAdministrator({
