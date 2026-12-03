@@ -67,18 +67,25 @@ export function decideInactivity(
   return { clearWarnings, warn, suspend, resume }
 }
 
-/** Point de départ du compteur de fraîcheur : dernière mise à jour, à défaut création, jamais avant le début du suivi. */
+/**
+ * Point de départ du compteur de fraîcheur : dernière mise à jour, à défaut création, jamais avant le début
+ * du suivi ni avant la fin du dernier préavis resté sans suite.
+ */
 export function availabilityClockStart({
   lastAvailabilityAt,
   createdAt,
   trackedSince,
+  reminderExpiredAt = null,
 }: {
   lastAvailabilityAt: Date | null
   createdAt: Date | null
   trackedSince: Date | null
+  reminderExpiredAt?: Date | null
 }): Date | null {
-  const since = lastAvailabilityAt ?? createdAt
-  return trackedSince && (since === null || trackedSince > since) ? trackedSince : since
+  return [lastAvailabilityAt ?? createdAt, trackedSince, reminderExpiredAt].reduce<Date | null>(
+    (latest, date) => (date && (latest === null || date > latest) ? date : latest),
+    null,
+  )
 }
 
 export type AvailabilityResetState = {
@@ -90,13 +97,20 @@ export type AvailabilityResetState = {
   inInactivityScope: boolean
 }
 
-export type AvailabilityResetAction = 'warn' | 'reset' | 'clear' | null
+export type AvailabilityResetAction = 'warn' | 'reset' | 'expire' | 'clear' | null
 
-/** Disponibilités périmées : alerte à 30 jours, puis « non communiquée » si rien n'est fait dans les 7 jours. */
+/**
+ * Disponibilités périmées ou jamais renseignées : alerte à 30 jours. Sans action dans les 7 jours, les
+ * disponibilités passent en « non communiquée » (`reset`) ; s'il n'y en a aucune, le préavis expire
+ * (`expire`) et le compteur repart pour une nouvelle alerte 30 jours plus tard.
+ */
 export function decideAvailabilityReset(state: AvailabilityResetState, now: Date): AvailabilityResetAction {
-  const stale = state.hasAvailability && isOverdue(state.availabilitySince, INACTIVITY_WARNING_DAYS.stale_availability, now)
+  const stale = isOverdue(state.availabilitySince, INACTIVITY_WARNING_DAYS.stale_availability, now)
 
-  if (stale && noticeElapsed(state.warnedAt, now)) return 'reset'
+  if (stale && noticeElapsed(state.warnedAt, now)) {
+    if (state.hasAvailability) return 'reset'
+    return state.inInactivityScope ? null : 'expire'
+  }
   if (state.inInactivityScope) return null
   if (stale && state.warnedAt === null) return 'warn'
   if (!stale && state.warnedAt !== null) return 'clear'

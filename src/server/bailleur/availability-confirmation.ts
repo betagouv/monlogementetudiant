@@ -91,6 +91,10 @@ export async function listAvailabilityToConfirm(ownerId: number, scope: Accommod
   })
 }
 
+/** Toutes les typologies sont renseignées : « Rien n'a changé » n'invente aucune valeur. */
+export const isFullyFilled = (residence: { typologies: { nbAvailable: number | null }[] }) =>
+  residence.typologies.length > 0 && residence.typologies.every((t) => t.nbAvailable !== null)
+
 type ConfirmAvailabilityInput = {
   owner: { id: number; name: string }
   scope: AccommodationScope
@@ -101,9 +105,13 @@ type ConfirmAvailabilityInput = {
   via?: 'email'
 }
 
-/** « Rien n'a changé » : horodate les disponibilités, passe les non renseignées à zéro et lève l'alerte. */
+/**
+ * « Rien n'a changé » : horodate les disponibilités, passe les non renseignées à zéro et lève l'alerte.
+ * Depuis un e-mail, les résidences dont une typologie n'est pas renseignée sont laissées de côté.
+ */
 export async function confirmAvailability({ owner, scope, user, onlyWarned = true, notUpdatedSince, via }: ConfirmAvailabilityInput) {
-  const residences = await listAvailabilityToConfirm(owner.id, scope, { onlyWarned })
+  const listed = await listAvailabilityToConfirm(owner.id, scope, { onlyWarned })
+  const residences = via === 'email' ? listed.filter(isFullyFilled) : listed
   if (residences.length === 0) return { confirmed: 0, skipped: 0 }
 
   const now = new Date()

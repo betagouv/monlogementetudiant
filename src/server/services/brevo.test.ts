@@ -17,7 +17,7 @@ const mockEnv = (overrides: Record<string, unknown>) => {
 const RECAP_PARAMS = {
   firstname: 'A',
   ownerName: 'B',
-  residences: [{ name: 'R', city: null, nbAvailable: 1, lastUpdatedAt: null }],
+  residences: [{ name: 'R', city: null, nbAvailable: 1, lastUpdatedAt: null, unset: false, incomplete: false }],
   confirmUrl: 'c',
   updateUrl: 'u',
 }
@@ -477,9 +477,16 @@ describe('availabilityRecapParams', () => {
         firstname: 'Alice',
         ownerName: 'Bailleur A',
         residences: [
-          { name: 'Res A', city: 'Lyon', nbAvailable: 3, lastUpdatedAt: new Date('2026-03-12T23:30:00Z') },
-          { name: 'Res B', city: null, nbAvailable: 1, lastUpdatedAt: null },
-          { name: 'Res C', city: 'Lille', nbAvailable: 0, lastUpdatedAt: new Date('2026-03-08T10:00:00Z') },
+          { name: 'Res A', city: 'Lyon', nbAvailable: 3, lastUpdatedAt: new Date('2026-03-12T23:30:00Z'), unset: false, incomplete: false },
+          { name: 'Res B', city: null, nbAvailable: 1, lastUpdatedAt: null, unset: false, incomplete: false },
+          {
+            name: 'Res C',
+            city: 'Lille',
+            nbAvailable: 0,
+            lastUpdatedAt: new Date('2026-03-08T10:00:00Z'),
+            unset: false,
+            incomplete: false,
+          },
         ],
         confirmUrl: 'https://exemple.fr/confirmer',
         updateUrl: 'https://exemple.fr/residences',
@@ -488,15 +495,38 @@ describe('availabilityRecapParams', () => {
       FIRSTNAME: 'Alice',
       OWNER_NAME: 'Bailleur A',
       RESIDENCES: [
-        { NAME: 'Res A', CITY: 'Lyon', AVAILABLE: 3, AVAILABLE_LABEL: '3 disponibilités', UPDATED_AT: '13 mars 2026' },
-        { NAME: 'Res B', CITY: '', AVAILABLE: 1, AVAILABLE_LABEL: '1 disponibilité', UPDATED_AT: 'non renseignée' },
-        { NAME: 'Res C', CITY: 'Lille', AVAILABLE: 0, AVAILABLE_LABEL: 'Aucune disponibilité', UPDATED_AT: '8 mars 2026' },
+        { NAME: 'Res A', CITY: 'Lyon', AVAILABLE: 3, AVAILABLE_LABEL: '3 disponibilités', UPDATED_AT: '13 mars 2026', UNSET: false },
+        { NAME: 'Res B', CITY: '', AVAILABLE: 1, AVAILABLE_LABEL: '1 disponibilité', UPDATED_AT: 'non renseignée', UNSET: false },
+        { NAME: 'Res C', CITY: 'Lille', AVAILABLE: 0, AVAILABLE_LABEL: 'Aucune disponibilité', UPDATED_AT: '8 mars 2026', UNSET: false },
       ],
+      CONFIRM_HIDDEN: false,
+      NOTHING_TO_RESET: false,
       RESIDENCES_COUNT: '3',
       CONFIRM_LINK: 'https://exemple.fr/confirmer',
       UPDATE_LINK: 'https://exemple.fr/residences',
       DEADLINE: '',
     })
+  })
+
+  it('masque « Rien n’a changé » dès qu’une typologie n’est pas renseignée', async () => {
+    const { availabilityRecapParams } = await import('./brevo')
+    const params = (residences: { unset: boolean; incomplete: boolean }[]) =>
+      availabilityRecapParams({
+        firstname: 'Alice',
+        ownerName: 'Bailleur A',
+        residences: residences.map((flags, i) => ({ name: `Res ${i}`, city: null, nbAvailable: 0, lastUpdatedAt: null, ...flags })),
+        confirmUrl: 'c',
+        updateUrl: 'u',
+      })
+
+    const mixed = params([
+      { unset: false, incomplete: true },
+      { unset: true, incomplete: true },
+    ])
+    expect(mixed).toMatchObject({ CONFIRM_HIDDEN: true, NOTHING_TO_RESET: false })
+    expect(mixed.RESIDENCES[1]).toMatchObject({ UNSET: true, AVAILABLE_LABEL: 'Non communiquée' })
+    expect(params([{ unset: true, incomplete: true }])).toMatchObject({ CONFIRM_HIDDEN: true, NOTHING_TO_RESET: true })
+    expect(params([{ unset: false, incomplete: false }])).toMatchObject({ CONFIRM_HIDDEN: false, NOTHING_TO_RESET: false })
   })
 
   it('ajoute la date limite de l’alerte', async () => {

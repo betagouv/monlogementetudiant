@@ -16,8 +16,17 @@ export const generateMetadata = async (): Promise<Metadata> => {
 }
 
 /** Toutes les résidences ont été confirmées ou mises à jour depuis l'envoi de l'e-mail. */
-const isUpToDate = ({ residences, issuedAt }: { residences: { lastUpdatedAt: Date | null }[]; issuedAt: Date }) =>
-  residences.every((r) => r.lastUpdatedAt !== null && r.lastUpdatedAt > issuedAt)
+const isUpToDate = ({
+  residences,
+  toFill,
+  issuedAt,
+}: {
+  residences: { lastUpdatedAt: Date | null }[]
+  toFill: unknown[]
+  issuedAt: Date
+}) => toFill.length === 0 && residences.every((r) => r.lastUpdatedAt !== null && r.lastUpdatedAt > issuedAt)
+
+type TListedResidence = { id: number; name: string; city: string | null }
 
 export default async function EmailConfirmAvailabilityPage({ searchParams }: { searchParams: Promise<{ lien?: string }> }) {
   const { lien } = await searchParams
@@ -36,6 +45,43 @@ export default async function EmailConfirmAvailabilityPage({ searchParams }: { s
           <Button priority="secondary" linkProps={{ href: '/bailleur/residences' }}>
             {t('update')}
           </Button>
+        </>
+      )
+    }
+
+    const toFillList = (residences: TListedResidence[]) => (
+      <ul className="fr-raw-list fr-mb-4w">
+        {residences.map((residence) => (
+          <li key={residence.id} className="fr-mb-2w">
+            <Card
+              border
+              size="small"
+              titleAs="h2"
+              title={residence.name}
+              desc={residence.city ?? undefined}
+              start={
+                <Badge severity="warning" small noIcon>
+                  {t('toFillBadge')}
+                </Badge>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+    )
+
+    const fillButton = (priority: 'primary' | 'secondary') => (
+      <Button priority={priority} linkProps={{ href: '/bailleur/residences' }}>
+        {t('fill')}
+      </Button>
+    )
+
+    if (confirmation.residences.length === 0) {
+      return (
+        <>
+          <p className="fr-text--lead">{t('toFillDescription', { count: confirmation.toFill.length })}</p>
+          {toFillList(confirmation.toFill)}
+          {fillButton('primary')}
         </>
       )
     }
@@ -68,13 +114,27 @@ export default async function EmailConfirmAvailabilityPage({ searchParams }: { s
           ))}
         </ul>
         <EmailConfirmAvailabilityForm />
+        {confirmation.toFill.length > 0 && (
+          <section className="fr-mt-6w">
+            <h2 className="fr-h4">{t('toFillTitle')}</h2>
+            <p>{t('toFillDescription', { count: confirmation.toFill.length })}</p>
+            {toFillList(confirmation.toFill)}
+            {fillButton('secondary')}
+          </section>
+        )}
       </>
     )
   }
 
   return (
     <div className="fr-container fr-py-6w">
-      <h1>{confirmation?.ok && isUpToDate(confirmation) ? t('upToDateTitle') : t('pageTitle')}</h1>
+      <h1>
+        {confirmation?.ok && isUpToDate(confirmation)
+          ? t('upToDateTitle')
+          : confirmation?.ok && confirmation.residences.length === 0
+            ? t('toFillTitle')
+            : t('pageTitle')}
+      </h1>
       {content()}
     </div>
   )

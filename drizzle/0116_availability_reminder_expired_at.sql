@@ -1,0 +1,1 @@
+ALTER TABLE "accommodation" ADD COLUMN "availability_reminder_expired_at" timestamp with time zone;

@@ -172,7 +172,7 @@ describe('remise à zéro automatique et suivi des disponibilités', () => {
     const firstReset = await resetResidence()
     await ownerCaller.bailleur.updateAvailability({ slug: res.slug, availability: [{ type: 't1', nbAvailable: 1 }] })
 
-    const secondReset = await resetResidence(daysAhead(30))
+    const secondReset = await resetResidence(daysAhead(37))
 
     expect(secondReset > firstReset).toBe(true)
     expect((await readResidence()).availabilityResetAt).toEqual(secondReset)

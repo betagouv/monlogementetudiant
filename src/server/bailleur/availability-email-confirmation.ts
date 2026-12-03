@@ -4,7 +4,7 @@ import { user } from '~/server/db/schema/auth'
 import { owners } from '~/server/db/schema/owners'
 import { getAccommodationScope } from './accommodation-scope'
 import { type TAvailabilityConfirmTokenResult, verifyAvailabilityConfirmToken } from './availability-confirm-token'
-import { confirmAvailability, listAvailabilityToConfirm } from './availability-confirmation'
+import { confirmAvailability, isFullyFilled, listAvailabilityToConfirm } from './availability-confirmation'
 import { hasPermission } from './permissions'
 
 export const AVAILABILITY_CONFIRM_COOKIE = 'mle_dispo_confirm'
@@ -46,10 +46,18 @@ export async function readEmailConfirmation(rawToken: string | undefined) {
   if (!resolved.ok) return resolved
 
   const residences = await listAvailabilityToConfirm(resolved.owner.id, resolved.scope, { onlyWarned: resolved.grant.onlyWarned })
+  const pick = ({ id, name, city, nbAvailable, lastUpdatedAt }: (typeof residences)[number]) => ({
+    id,
+    name,
+    city,
+    nbAvailable,
+    lastUpdatedAt,
+  })
   return {
     ok: true as const,
     issuedAt: resolved.grant.issuedAt,
-    residences: residences.map(({ id, name, city, nbAvailable, lastUpdatedAt }) => ({ id, name, city, nbAvailable, lastUpdatedAt })),
+    residences: residences.filter(isFullyFilled).map(pick),
+    toFill: residences.filter((residence) => !isFullyFilled(residence)).map(pick),
   }
 }
 

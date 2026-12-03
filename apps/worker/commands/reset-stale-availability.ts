@@ -37,7 +37,7 @@ export async function resetStaleAvailabilityCommand(options: ResetStaleAvailabil
   }
 
   try {
-    const { warned, reset, cleared, failures } = await runStaleAvailabilityReset({
+    const { warned, reset, expired, cleared, failures } = await runStaleAvailabilityReset({
       dryRun: options.dryRun,
       verbose: options.verbose,
       ownerSlug: options.owner,
@@ -47,6 +47,7 @@ export async function resetStaleAvailabilityCommand(options: ResetStaleAvailabil
 
     console.log(`\n  ${prefix}Résidences alertées : ${warned}`)
     console.log(`  ${prefix}Résidences repassées en « non communiquée » : ${reset}`)
+    console.log(`  ${prefix}Préavis expirés sans disponibilité à effacer : ${expired}`)
     console.log(`  ${prefix}Alertes levées : ${cleared}`)
     if (options.dryRun) return
 
@@ -57,7 +58,7 @@ export async function resetStaleAvailabilityCommand(options: ResetStaleAvailabil
           status: 'done',
           endedAt: new Date(),
           updatedAt: new Date(),
-          summary: { errors: failures, context: { warned, reset, cleared } },
+          summary: { errors: failures, context: { warned, reset, expired, cleared } },
         })
         .where(eq(importJobs.id, jobId))
     }

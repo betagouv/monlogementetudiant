@@ -27,7 +27,7 @@ interface TemplateEmailParams {
   templateId: number
   // Brevo accepte des valeurs imbriquées dans `params` (ex. liste d'objets parcourue
   // par un `{% for %}` dans le template).
-  params?: Record<string, string | string[] | Array<Record<string, string | number>>>
+  params?: Record<string, string | boolean | string[] | Array<Record<string, string | number | boolean>>>
 }
 
 const ZBrevoSendResponse = z.object({ messageId: z.string() })
@@ -364,7 +364,16 @@ export const sendApplicationsStaleAvailabilitySuspendedEmail = (
   options: InactivityEmailOptions = {},
 ) => sendAutoSuspendedEmail(env.BREVO_TEMPLATE_APPLICATIONS_STALE_AVAILABILITY_SUSPENDED, email, params, options)
 
-export type AvailabilityRecapResidence = { name: string; city: string | null; nbAvailable: number; lastUpdatedAt: Date | null }
+export type AvailabilityRecapResidence = {
+  name: string
+  city: string | null
+  nbAvailable: number
+  lastUpdatedAt: Date | null
+  /** Aucune typologie renseignée. */
+  unset: boolean
+  /** Au moins une typologie non renseignée : « Rien n'a changé » ne s'applique pas. */
+  incomplete: boolean
+}
 
 export type AvailabilityRecapEmailParams = {
   firstname: string
@@ -387,9 +396,12 @@ export const availabilityRecapParams = (params: AvailabilityRecapEmailParams) =>
     NAME: residence.name,
     CITY: residence.city ?? '',
     AVAILABLE: residence.nbAvailable,
-    AVAILABLE_LABEL: availabilityLabel(residence.nbAvailable),
+    AVAILABLE_LABEL: residence.unset ? 'Non communiquée' : availabilityLabel(residence.nbAvailable),
     UPDATED_AT: residence.lastUpdatedAt ? formatLongDay(residence.lastUpdatedAt) : 'non renseignée',
+    UNSET: residence.unset,
   })),
+  CONFIRM_HIDDEN: params.residences.some((residence) => residence.incomplete),
+  NOTHING_TO_RESET: params.residences.every((residence) => residence.unset),
   RESIDENCES_COUNT: String(params.residences.length),
   CONFIRM_LINK: params.confirmUrl,
   UPDATE_LINK: params.updateUrl,
