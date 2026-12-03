@@ -4,6 +4,7 @@ import Badge from '@codegouvfr/react-dsfr/Badge'
 import clsx from 'clsx'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
+import type { TReceptionState } from '~/server/bailleur/applications-open'
 import type { SuspensionReason } from '~/server/bailleur/inactivity-rules'
 import { buildHref } from '~/utils/preserve-query-params'
 import styles from './residence-contact-card.module.css'
@@ -14,7 +15,7 @@ interface Props {
   cityName: string | null
   departmentCode: string | null
   aRappelerCount: number
-  applicationsSuspended: boolean
+  reception: TReceptionState
   applicationsSuspensionReason: SuspensionReason | null
 }
 
@@ -24,7 +25,7 @@ export const ResidenceContactCard = ({
   cityName,
   departmentCode,
   aRappelerCount,
-  applicationsSuspended,
+  reception,
   applicationsSuspensionReason,
 }: Props) => {
   const t = useTranslations('bailleur.contacts')
@@ -50,11 +51,21 @@ export const ResidenceContactCard = ({
           {t('toBeCalledBack', { count: aRappelerCount })}
         </Badge>
       </span>
-      {applicationsSuspended && (
+      {reception === 'suspended' && (
         <Badge severity="warning" small>
           {applicationsSuspensionReason && applicationsSuspensionReason !== 'manual'
             ? t(`autoSuspendedBadge.${applicationsSuspensionReason}`)
             : t('applicationsSuspendedBadge')}
+        </Badge>
+      )}
+      {reception === 'excluded' && (
+        <Badge severity="info" small>
+          {t('excludedBadge')}
+        </Badge>
+      )}
+      {reception === 'unpublished' && (
+        <Badge severity="info" small>
+          {t('unpublishedBadge')}
         </Badge>
       )}
     </button>

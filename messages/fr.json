@@ -2638,8 +2638,13 @@
         "unprocessed_applications": "Suspendue : candidatures non traitées",
         "stale_availability": "Suspendue : disponibilités à mettre à jour"
       },
+      "excludedBadge": "Ne reçoit pas de candidatures",
+      "unpublishedBadge": "Résidence dépubliée",
       "applicationsToggle": {
         "label": "Recevoir des candidatures",
+        "excludedHint": "Cette résidence ne reçoit pas de candidatures : elle n'est pas cochée dans les paramètres de réception.",
+        "excludedAction": "Paramètres de réception",
+        "unpublishedHint": "Réception coupée : la résidence est dépubliée. Elle reprendra à sa republication.",
         "openHint": "Les étudiants peuvent candidater sur cette résidence.",
         "suspendedHint": "Candidatures suspendues : le bouton de candidature n'est plus affiché aux étudiants.",
         "modalTitle": "Suspendre les candidatures ?",
