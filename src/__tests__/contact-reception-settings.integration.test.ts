@@ -149,6 +149,17 @@ describe('bailleur.saveContactReceptionSettings', () => {
     )
   })
 
+  it('préserve le choix d’une résidence dépubliée à l’enregistrement', async () => {
+    await getTestDb().update(accommodations).set({ published: false, acceptsApplications: true }).where(eq(accommodations.id, resB.id))
+
+    await save([{ accommodationId: resA.id, managerIds: [MARINE] }])
+
+    const byId = new Map((await readResidences()).map((r) => [r.id, r.acceptsApplications]))
+    expect(byId.get(resA.id)).toBe(true)
+    expect(byId.get(resB.id)).toBe(true)
+    expect(byId.get(resC.id)).toBe(false)
+  })
+
   it('ouvre les résidences cochées, ferme les autres et écrit la liste d’attente', async () => {
     await save([
       { accommodationId: resA.id, managerIds: [MARINE], acceptWaitingList: true },

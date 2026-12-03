@@ -83,7 +83,7 @@ describe('bailleur.create', () => {
     expect(result.slug).toContain('residence-test')
   })
 
-  it('does not accept applications when created unpublished', async () => {
+  it('keeps a residence created unpublished in the reception list', async () => {
     const owner = await createOwner({ name: 'Owner Draft', slug: 'owner-draft', userId: 'test-owner-id' })
     const result = await ownerCaller.bailleur.create({
       name: 'Résidence Brouillon',
@@ -97,7 +97,8 @@ describe('bailleur.create', () => {
 
     const [row] = await getTestDb().select().from(accommodations).where(eq(accommodations.slug, result.slug))
     expect(row.ownerId).toBe(owner.id)
-    expect(row.acceptsApplications).toBe(false)
+    expect(row.published).toBe(false)
+    expect(row.acceptsApplications).toBe(true)
   })
 
   it('attaches the created residence to the linked owner and lists it', async () => {
@@ -644,7 +645,7 @@ describe('activity_log diff accuracy', () => {
     expect(logs[0].action).toBe('accommodation.published')
   })
 
-  it('turns off contact reception on unpublish and does not restore it on republish', async () => {
+  it('keeps the administrator choice across unpublish and republish', async () => {
     const db = getTestDb()
     const owner = await createOwner({ name: 'Owner Stop', slug: 'owner-stop', userId: 'test-owner-id' })
     await createAccommodation({
@@ -659,10 +660,34 @@ describe('activity_log diff accuracy', () => {
       (await db.select({ a: accommodations.acceptsApplications }).from(accommodations).where(eq(accommodations.slug, 'stop-test')))[0].a
 
     await ownerCaller.bailleur.update({ slug: 'stop-test', published: false })
-    expect(await read()).toBe(false)
+    expect(await read()).toBe(true)
 
     await ownerCaller.bailleur.update({ slug: 'stop-test', published: true })
-    expect(await read()).toBe(false)
+    expect(await read()).toBe(true)
+  })
+
+  it('keeps a suspension across unpublish and republish', async () => {
+    const db = getTestDb()
+    const owner = await createOwner({ name: 'Owner Pause', slug: 'owner-pause', userId: 'test-owner-id' })
+    const suspendedAt = new Date('2026-12-01T10:00:00Z')
+    await createAccommodation({
+      name: 'Pause Test',
+      slug: 'pause-test',
+      ownerId: owner.id,
+      published: true,
+      acceptsApplications: true,
+      applicationsSuspendedAt: suspendedAt,
+      applicationsSuspensionReason: 'manual',
+      geom: parisPoint,
+    })
+
+    await ownerCaller.bailleur.update({ slug: 'pause-test', published: false })
+    await ownerCaller.bailleur.update({ slug: 'pause-test', published: true })
+
+    const [row] = await db.select().from(accommodations).where(eq(accommodations.slug, 'pause-test'))
+    expect(row.acceptsApplications).toBe(true)
+    expect(row.applicationsSuspendedAt).toEqual(suspendedAt)
+    expect(row.applicationsSuspensionReason).toBe('manual')
   })
 
   it('classifies unpublish change as accommodation.unpublished', async () => {
