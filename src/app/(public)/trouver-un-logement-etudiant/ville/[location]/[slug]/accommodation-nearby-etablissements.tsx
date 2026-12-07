@@ -38,7 +38,7 @@ export const AccommodationNearbyEtablissements = ({ etablissements }: Accommodat
         {visible.map((etab) => (
           <li key={etab.numeroUai} className={styles.etablissementRow}>
             <span className={clsx(styles.markerIcon, 'ri-map-pin-2-line', 'fr-text-mention--grey')} aria-hidden="true" />
-            <span className={styles.etablissementName}>{etablissementLabel(etab)}</span>
+            <p className={clsx(styles.etablissementName, 'fr-mb-0')}>{etablissementLabel(etab)}</p>
             <span className={styles.leader} aria-hidden="true" />
             <span className={styles.distance}>
               {t('nearbyEtablissements.distance', { distance: distanceFormatter.format(etab.distanceKm) })}

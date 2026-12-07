@@ -74,5 +74,6 @@ export const ZImportJobSummary = z.object({
   dossiersPurged: z.number().optional(),
   // Purge RGPD des comptes étudiants inactifs (`purge-inactive-accounts`)
   purged: z.number().optional(),
+  warned: z.number().optional(),
 })
 export type TImportJobSummary = z.infer<typeof ZImportJobSummary>

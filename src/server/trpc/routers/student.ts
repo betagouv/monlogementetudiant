@@ -95,7 +95,7 @@ export const studentRouter = createTRPCRouter({
       throw new TRPCError({ code: 'FORBIDDEN', message: 'Seul un compte étudiant peut être supprimé ici' })
     }
 
-    await deleteUserAccount(ctx.session.user.id)
+    await deleteUserAccount(ctx.session.user.id, { notify: true })
     return { success: true }
   }),
 })

@@ -168,6 +168,10 @@
   }
 }
 
+.equipmentsGrid > li {
+  padding: 0;
+}
+
 .prepareStudentLifeSection {
   display: flex;
   justify-content: space-between;
@@ -195,8 +199,4 @@
 
 .descriptionSection > :last-child {
   margin-bottom: 0;
-}
-
-.equipmentsGrid > li {
-  padding: 0;
 }

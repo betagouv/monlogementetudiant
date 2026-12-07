@@ -263,6 +263,7 @@
     },
     "equipments": {
       "title": "Équipements",
+      "tabsLabel": "Onglets de navigation",
       "categories": {
         "collective": "Résidence",
         "individual": "Logement"
@@ -313,6 +314,8 @@
       "proposedByManager": "Logement étudiant proposé par <manager>{managerName}</manager>",
       "availableCount": "{count, plural, one {# logement disponible} other {# logements disponibles}}",
       "noneAvailable": "Aucun logement disponible",
+      "badgeAvailable": "Logements disponibles",
+      "badgeNoneAvailable": "Aucune disponibilité",
       "byPhone": "Par téléphone",
       "share": "Partager le logement",
       "emailSubject": "Logement étudiant {title} {locationFormatted}",
@@ -450,14 +453,14 @@
     "unknownAvailability": "Disponibilités non renseignées",
     "unknownAvailabilityTooltip": "Le gestionnaire ne nous a pas transmis les disponibilités de cette résidence.",
     "tooltip": {
-      "t1": "T1 : Une seule pièce + coin cuisine ouvert ou cuisine fermée + salle de bain.",
-      "t1bis": "T1bis : Grande pièce unique avec coin nuit semi-séparé et kitchenette ou cuisine séparée + salle de bain.",
-      "t2": "T2 : Séjour + cuisine (ouverte/fermée) + vraie chambre séparée + salle de bain.",
-      "t3": "T3 : Séjour + 2 chambres séparées + cuisine (ouverte/fermée) + salle de bain.",
-      "t4": "T4 : Séjour + 3 chambres séparées + cuisine (ouverte/fermée) + salle de bain.",
-      "t5": "T5 : Séjour + 4 chambres séparées + cuisine (ouverte/fermée) + plusieurs salles de bain possibles.",
-      "t6": "T6 : Séjour + 5 chambres séparées + cuisine (ouverte/fermée) + généralement 2 salles de bain minimum.",
-      "t7": "T7 : Séjour + 6 chambres séparées + cuisine (ouverte/fermée) + 2 à 3 salles de bain."
+      "t1": "T1 : une seule pièce avec un coin cuisine ouvert ou une cuisine fermée, et une salle de bain.",
+      "t1bis": "T1bis : une grande pièce unique avec un coin nuit semi-séparé, une kitchenette ou une cuisine séparée, et une salle de bain.",
+      "t2": "T2 : un séjour, une cuisine ouverte ou fermée, une vraie chambre séparée et une salle de bain.",
+      "t3": "T3 : un séjour, 2 chambres séparées, une cuisine ouverte ou fermée et une salle de bain.",
+      "t4": "T4 : un séjour, 3 chambres séparées, une cuisine ouverte ou fermée et une salle de bain.",
+      "t5": "T5 : un séjour, 4 chambres séparées, une cuisine ouverte ou fermée et parfois plusieurs salles de bain.",
+      "t6": "T6 : un séjour, 5 chambres séparées, une cuisine ouverte ou fermée et généralement au moins 2 salles de bain.",
+      "t7": "T7 : un séjour, 6 chambres séparées, une cuisine ouverte ou fermée et 2 à 3 salles de bain."
     },
     "virtualTour": {
       "title": "Visite virtuelle",
@@ -608,7 +611,7 @@
       },
       "typologies": {
         "question": "Comment comprendre les typologies de logement (T1, T2, studio, etc.) ?",
-        "answer": "Studio : une seule pièce à vivre avec une pièce d'eau (salle de bain/WC). T1 : une pièce à vivre + une cuisine séparée + salle de bain/WC. T2, T3... : chaque chiffre supplémentaire correspond à une pièce en plus (ex. : un T2 comprend un salon et une chambre)."
+        "answer": "Studio : une seule pièce à vivre avec une pièce d'eau (salle de bain et WC). T1 : une pièce à vivre, une cuisine séparée et une salle de bain avec WC. T2, T3, etc. : chaque chiffre supplémentaire correspond à une pièce en plus (ex. : un T2 comprend un salon et une chambre)."
       },
       "chargesIncluded": {
         "question": "Que signifie \"loyer charges comprises\" ?",
@@ -844,9 +847,9 @@
       },
       "typologies": {
         "question": "Comment comprendre les typologies de logement (T1, T2, studio, etc.) ?",
-        "studio": "<b>Studio</b> : une seule pièce à vivre avec une pièce d’eau (salle de bain/WC).",
-        "t1": "<b>T1</b> : une pièce à vivre + une cuisine séparée + salle de bain/WC.",
-        "t2t3": "<b>T2, T3...</b> : chaque chiffre supplémentaire correspond à une pièce en plus (ex. : un T2 comprend un salon et une chambre)."
+        "studio": "<b>Studio</b> : une seule pièce à vivre avec une pièce d’eau (salle de bain et WC).",
+        "t1": "<b>T1</b> : une pièce à vivre, une cuisine séparée et une salle de bain avec WC.",
+        "t2t3": "<b>T2, T3, etc.</b> : chaque chiffre supplémentaire correspond à une pièce en plus (ex. : un T2 comprend un salon et une chambre)."
       },
       "chargesIncluded": {
         "question": "Que signifie “loyer charges comprises” ?",
@@ -916,7 +919,7 @@
       "legalMentions": "Mentions légales",
       "personalData": "Données personnelles",
       "cookies": "Gestion des cookies",
-      "landing": "Landing - Mon Logement Étudiant",
+      "landing": "Devenir partenaire",
       "availabilityStatuses": "Comprendre les disponibilités"
     },
     "lastUpdate": "Mis à jour le"
@@ -1280,7 +1283,7 @@
         "localAidsInfo": "Des aides locales complémentaires peuvent exister pour les étudiants : <strong>{name}</strong>"
       },
       "aids": {
-        "tabsLabel": "Résultats de la simulation",
+        "tabsLabel": "Onglets de navigation",
         "eligibleCount": "Aides disponibles ({count})",
         "ineligibleCount": "Aides non disponibles ({count})",
         "disclaimerTitle": "Important : les montants indiqués sont des estimations.",
@@ -1775,7 +1778,28 @@
       "description": "Retrouvez les aides auxquelles vous êtes éligible d'après votre dernière simulation",
       "emptyState": "Vous n'avez pas encore conservé de simulation d'aides au logement.",
       "emptyCta": "Simuler mes aides",
-      "restartCta": "Recommencer la simulation d'aides"
+      "restartCta": "Recommencer la simulation d'aides",
+      "simulatedAt": "Simulation réalisée le {date}",
+      "recap": {
+        "title": "Rappel de vos réponses",
+        "city": "Ville",
+        "age": "Âge",
+        "ageValue": "{age} ans",
+        "status": "Statut",
+        "scholarship": "Bourse",
+        "scholarships": {
+          "bourseLycee": "Bourse de lycée",
+          "bourseCrous": "Bourse du Crous",
+          "allocationSpeciale": "Allocation spécifique annuelle",
+          "none": "Non boursier"
+        },
+        "monthlyIncome": "Revenus mensuels",
+        "monthlyRent": "Loyer mensuel (hors charges)",
+        "rentUnknown": "Logement pas encore trouvé",
+        "guarantor": "Garant",
+        "changingRegion": "Changement de région l'an prochain",
+        "internationalStudent": "Étudiant international extra-communautaire"
+      }
     },
     "budget": {
       "title": "Mon budget",

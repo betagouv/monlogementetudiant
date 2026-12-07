@@ -19,7 +19,6 @@
   iframe.title = 'Widget Mon Logement Étudiant'
   iframe.style.cssText = 'display:block;width:100%;border:none;transition:height 0.3s ease;'
   iframe.setAttribute('loading', 'lazy')
-  iframe.setAttribute('frameborder', '0')
 
   // Initial height based on width to avoid blank space before postMessage kicks in
   iframe.onload = function () {

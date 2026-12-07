@@ -263,6 +263,7 @@
     },
     "equipments": {
       "title": "Facilities",
+      "tabsLabel": "Navigation tabs",
       "categories": {
         "collective": "Residence",
         "individual": "Home"
@@ -313,6 +314,8 @@
       "proposedByManager": "Student accommodation offered by <manager>{managerName}</manager>",
       "availableCount": "{count, plural, one {# accommodation available} other {# accommodations available}}",
       "noneAvailable": "No accommodation available",
+      "badgeAvailable": "Available accommodation",
+      "badgeNoneAvailable": "No availability",
       "byPhone": "By phone",
       "share": "Share accommodation",
       "emailSubject": "Student accommodation {title} {locationFormatted}",
@@ -450,14 +453,14 @@
     "unknownAvailability": "Availability not provided",
     "unknownAvailabilityTooltip": "The manager has not sent us the availability for this residence.",
     "tooltip": {
-      "t1": "T1: One single room + open kitchenette or separate kitchen + bathroom.",
-      "t1bis": "T1bis: Large single room with semi-separated sleeping area and kitchenette or separate kitchen + bathroom.",
-      "t2": "T2: Living room + kitchen (open/separate) + real separate bedroom + bathroom.",
-      "t3": "T3: Living room + 2 separate bedrooms + kitchen (open/separate) + bathroom.",
-      "t4": "T4: Living room + 3 separate bedrooms + kitchen (open/separate) + bathroom.",
-      "t5": "T5: Living room + 4 separate bedrooms + kitchen (open/separate) + possibly several bathrooms.",
-      "t6": "T6: Living room + 5 separate bedrooms + kitchen (open/separate) + usually at least 2 bathrooms.",
-      "t7": "T7: Living room + 6 separate bedrooms + kitchen (open/separate) + 2 to 3 bathrooms."
+      "t1": "T1: one single room with an open kitchenette or a separate kitchen, and a bathroom.",
+      "t1bis": "T1bis: a large single room with a semi-separated sleeping area, a kitchenette or a separate kitchen, and a bathroom.",
+      "t2": "T2: a living room, an open or separate kitchen, a real separate bedroom and a bathroom.",
+      "t3": "T3: a living room, 2 separate bedrooms, an open or separate kitchen and a bathroom.",
+      "t4": "T4: a living room, 3 separate bedrooms, an open or separate kitchen and a bathroom.",
+      "t5": "T5: a living room, 4 separate bedrooms, an open or separate kitchen and possibly several bathrooms.",
+      "t6": "T6: a living room, 5 separate bedrooms, an open or separate kitchen and usually at least 2 bathrooms.",
+      "t7": "T7: a living room, 6 separate bedrooms, an open or separate kitchen and 2 to 3 bathrooms."
     },
     "virtualTour": {
       "title": "Virtual tour",
@@ -608,7 +611,7 @@
       },
       "typologies": {
         "question": "How do I understand housing types (T1, T2, studio, etc.)?",
-        "answer": "Studio: a single living space with a bathroom (bathroom/toilet). T1: a living space + a separate kitchen + bathroom/toilet. T2, T3...: each additional number means one more room (e.g. a T2 has a living room and a bedroom)."
+        "answer": "Studio: a single living space with a bathroom and toilet. T1: a living space, a separate kitchen and a bathroom with toilet. T2, T3, etc.: each additional number means one more room (e.g. a T2 has a living room and a bedroom)."
       },
       "chargesIncluded": {
         "question": "What does \"rent including charges\" mean?",
@@ -844,9 +847,9 @@
       },
       "typologies": {
         "question": "How do I understand housing types (T1, T2, studio, etc.)?",
-        "studio": "<b>Studio</b>: a single living space with a bathroom (bathroom/toilet).",
-        "t1": "<b>T1</b>: a living space + a separate kitchen + bathroom/toilet.",
-        "t2t3": "<b>T2, T3...</b>: each additional number means one more room (e.g. a T2 has a living room and a bedroom)."
+        "studio": "<b>Studio</b>: a single living space with a bathroom and toilet.",
+        "t1": "<b>T1</b>: a living space, a separate kitchen and a bathroom with toilet.",
+        "t2t3": "<b>T2, T3, etc.</b>: each additional number means one more room (e.g. a T2 has a living room and a bedroom)."
       },
       "chargesIncluded": {
         "question": "What does “rent including charges” mean?",
@@ -916,7 +919,7 @@
       "legalMentions": "Legal notice",
       "personalData": "Personal data",
       "cookies": "Cookie management",
-      "landing": "Landing page - Mon Logement Étudiant",
+      "landing": "Become a partner",
       "availabilityStatuses": "Understanding availability"
     },
     "lastUpdate": "Updated on"
@@ -1280,7 +1283,7 @@
         "localAidsInfo": "Additional local aid may be available for students: <strong>{name}</strong>"
       },
       "aids": {
-        "tabsLabel": "Simulation results",
+        "tabsLabel": "Navigation tabs",
         "eligibleCount": "Available aid ({count})",
         "ineligibleCount": "Unavailable aid ({count})",
         "disclaimerTitle": "Important: the amounts shown are estimates.",
@@ -1775,7 +1778,28 @@
       "description": "Find the aid you are eligible for based on your latest simulation",
       "emptyState": "You have not saved a housing aid simulation yet.",
       "emptyCta": "Simulate my aid",
-      "restartCta": "Restart the aid simulation"
+      "restartCta": "Restart the aid simulation",
+      "simulatedAt": "Simulation carried out on {date}",
+      "recap": {
+        "title": "Your answers",
+        "city": "City",
+        "age": "Age",
+        "ageValue": "{age} years old",
+        "status": "Status",
+        "scholarship": "Grant",
+        "scholarships": {
+          "bourseLycee": "High school grant",
+          "bourseCrous": "Crous grant",
+          "allocationSpeciale": "Annual specific allowance",
+          "none": "No grant"
+        },
+        "monthlyIncome": "Monthly income",
+        "monthlyRent": "Monthly rent (excluding charges)",
+        "rentUnknown": "Housing not found yet",
+        "guarantor": "Guarantor",
+        "changingRegion": "Changing region next year",
+        "internationalStudent": "Non-EU international student"
+      }
     },
     "budget": {
       "title": "My budget",

@@ -3,12 +3,13 @@
 import Badge from '@codegouvfr/react-dsfr/Badge'
 import Button from '@codegouvfr/react-dsfr/Button'
 import Card, { CardProps } from '@codegouvfr/react-dsfr/Card'
+import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
-import { tss } from 'tss-react'
 import { TAccomodationDetails } from '~/schemas/accommodations/accommodations'
 import { TGetAccomodationsResponse } from '~/schemas/accommodations/get-accommodations'
 import { getAccommodationPath } from '~/utils/get-accommodation-url'
+import styles from './nearby-accommodations.module.css'
 
 export const NearbyAccommodations = ({
   nearbyAccommodations,
@@ -17,7 +18,6 @@ export const NearbyAccommodations = ({
   nearbyAccommodations: TGetAccomodationsResponse
   accommodation: TAccomodationDetails
 }) => {
-  const { classes } = useStyles()
   const t = useTranslations('accomodation')
   const [currentIndex, setCurrentIndex] = useState(0)
   const id = useId()
@@ -60,11 +60,11 @@ export const NearbyAccommodations = ({
   return (
     // RGAA 7.1 : motif « carousel » ARIA — conteneur et diapositive restitués comme des groupes nommés.
     <div role="group" aria-roledescription="carousel" aria-labelledby={carouselTitleId}>
-      <div className={classes.nearbySection}>
-        <p id={carouselTitleId} className={classes.nearbyTitle}>
+      <div className="fr-flex fr-align-items-center fr-justify-content-space-between fr-my-2w">
+        <h3 id={carouselTitleId} className={clsx('fr-text--md fr-text--regular fr-mb-0', styles.title)}>
           {t('nearby.title')}
-        </p>
-        <div className={classes.buttonGroup}>
+        </h3>
+        <div className="fr-flex fr-flex-gap-4v">
           <Button
             size="small"
             onClick={handlePrevious}
@@ -83,19 +83,3 @@ export const NearbyAccommodations = ({
     </div>
   )
 }
-
-const useStyles = tss.create({
-  buttonGroup: {
-    display: 'flex',
-    gap: '1rem',
-  },
-  nearbySection: {
-    alignItems: 'center',
-    display: 'flex',
-    justifyContent: 'space-between',
-    margin: '1rem 0',
-  },
-  nearbyTitle: {
-    margin: 0,
-  },
-})

@@ -86,7 +86,8 @@ export const AccommodationResidence = async ({ accommodation }: AccommodationRes
                 >
                   <div className="fr-flex fr-flex-gap-2v">
                     <p className="fr-text--bold fr-mb-0">
-                      <span className="ri-user-line">{accommodation.title}</span>
+                      <span className="ri-user-line" aria-hidden="true" />
+                      {accommodation.title}
                     </p>
                     <TooltipHoverOnly id={`tooltip-residence-${accommodation.type}`} title={accommodation.tooltip} />
                   </div>

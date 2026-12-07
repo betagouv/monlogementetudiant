@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, date, index, integer, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { bigint, boolean, date, index, integer, pgEnum, pgTable, smallint, text, timestamp } from 'drizzle-orm/pg-core'
 
 export const scholarshipStatusEnum = pgEnum('scholarship_status', ['yes', 'no', 'unknown'])
 export const studyYearEnum = pgEnum('study_year', ['bac_1', 'bac_2', 'bac_3', 'bac_4', 'bac_5_plus'])
@@ -24,6 +24,8 @@ export const user = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
+    inactivityWarningStage: smallint('inactivity_warning_stage').notNull().default(0),
+    inactivityWarningSentAt: timestamp('inactivity_warning_sent_at', { withTimezone: true }),
     // Custom fields
     firstname: text().notNull().default(''),
     lastname: text().notNull().default(''),
