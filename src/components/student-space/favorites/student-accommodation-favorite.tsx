@@ -134,7 +134,7 @@ export const StudentAccommodationFavorite: FC<StudentAccommodationFavoriteProps>
 export const useStyles = tss.create({
   start: {
     position: 'relative',
-    zIndex: 1,
+    zIndex: 2,
   },
   footer: {
     paddingLeft: '0 !important',

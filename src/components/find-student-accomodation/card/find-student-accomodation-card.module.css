@@ -32,8 +32,9 @@
 }
 
 /* Le lien étiré recouvre la carte d'un pseudo-élément : les commandes de cette zone
-   (bouton favori, tag de ville) doivent repasser au-dessus pour rester cliquables. */
+   (bouton favori, tag de ville) doivent repasser au-dessus pour rester cliquables. À z-index égal,
+   Firefox ordonne selon `order` (zone placée avant le titre) et le lien reprendrait le dessus. */
 .start {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
