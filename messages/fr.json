@@ -1283,7 +1283,7 @@
         "localAidsInfo": "Des aides locales complémentaires peuvent exister pour les étudiants : <strong>{name}</strong>"
       },
       "aids": {
-        "tabsLabel": "Résultats de la simulation",
+        "tabsLabel": "Onglets de navigation",
         "eligibleCount": "Aides disponibles ({count})",
         "ineligibleCount": "Aides non disponibles ({count})",
         "disclaimerTitle": "Important : les montants indiqués sont des estimations.",

@@ -45,6 +45,7 @@ export const AidsResults: FC<AidsResultsViewProps> = ({ results, view, onViewCha
             <Button
               key={tab.value}
               priority={view === tab.value ? 'secondary' : 'tertiary'}
+              className={view === tab.value ? 'fr-text--bold' : undefined}
               onClick={() => onViewChange(tab.value)}
               nativeButtonProps={tabProps}
               ref={ref}
