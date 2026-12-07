@@ -313,6 +313,8 @@
       "proposedByManager": "Logement étudiant proposé par <manager>{managerName}</manager>",
       "availableCount": "{count, plural, one {# logement disponible} other {# logements disponibles}}",
       "noneAvailable": "Aucun logement disponible",
+      "badgeAvailable": "Logements disponibles",
+      "badgeNoneAvailable": "Aucune disponibilité",
       "byPhone": "Par téléphone",
       "share": "Partager le logement",
       "emailSubject": "Logement étudiant {title} {locationFormatted}",

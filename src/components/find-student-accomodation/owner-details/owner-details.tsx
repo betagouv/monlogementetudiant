@@ -1,3 +1,4 @@
+import { Badge } from '@codegouvfr/react-dsfr/Badge'
 import Button from '@codegouvfr/react-dsfr/Button'
 import clsx from 'clsx'
 import Image from 'next/image'
@@ -98,6 +99,13 @@ export const OwnerDetails = async ({
                 ),
             })}
           </span>
+        </div>
+      )}
+      {!isCrous && nbAvailable !== null && (
+        <div className="fr-flex fr-justify-content-center fr-mb-1w">
+          <Badge small noIcon severity={nbAvailable > 0 ? 'success' : 'error'}>
+            {nbAvailable > 0 ? t('sidebar.badgeAvailable') : t('sidebar.badgeNoneAvailable')}
+          </Badge>
         </div>
       )}
       <h3 className="fr-h6 fr-mb-0 fr-text--center">{availabilityTitle}</h3>
