@@ -13,7 +13,6 @@
   iframe.title = 'Widget calculatrice de budget Mon Logement Étudiant'
   iframe.style.cssText = 'display:block;width:100%;border:none;transition:height 0.3s ease;'
   iframe.setAttribute('loading', 'lazy')
-  iframe.setAttribute('frameborder', '0')
 
   iframe.onload = function () {
     var w = iframe.offsetWidth
