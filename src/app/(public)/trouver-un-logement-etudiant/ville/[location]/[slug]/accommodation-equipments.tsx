@@ -2,7 +2,7 @@
 
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import toggleStyles from '~/components/shared/equipments-toggle.module.css'
 import { EQUIPMENTS, getEquipmentLabelKey } from '~/helpers/equipments'
 import { useTabs } from '~/hooks/use-tabs'
@@ -20,7 +20,6 @@ type Category = 'collective' | 'individual'
 
 export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmentsProps) => {
   const t = useTranslations('accomodation')
-  const id = useId()
   const hasCollective = collectiveEquipments.some((e) => accommodation[e.key as keyof TAccomodationDetails])
   const hasIndividual = individualEquipments.some((e) => accommodation[e.key as keyof TAccomodationDetails])
 
@@ -34,7 +33,6 @@ export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmen
     { key: 'individual' as const, label: t('equipments.categories.individual'), visible: hasIndividual },
   ].filter((c) => c.visible)
 
-  const titleId = `${id}-title`
   const { getTabProps, getPanelProps } = useTabs({
     tabs: categories.map((category) => category.key),
     activeTab: activeCategory,
@@ -44,10 +42,8 @@ export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmen
   return (
     <div className={styles.section}>
       <div className="fr-flex fr-direction-column fr-flex-gap-2v fr-direction-sm-row fr-justify-content-md-space-between fr-align-items-md-center fr-mb-4w">
-        <h3 id={titleId} className="fr-mb-0 fr-h4">
-          {t('equipments.title')}
-        </h3>
-        <div className={toggleStyles.equipmentsToggle} role="tablist" aria-labelledby={titleId}>
+        <h3 className="fr-mb-0 fr-h4">{t('equipments.title')}</h3>
+        <div className={toggleStyles.equipmentsToggle} role="tablist" aria-label={t('equipments.tabsLabel')}>
           {categories.map((category) => {
             const isActive = activeCategory === category.key
             return (
@@ -82,8 +78,10 @@ export const AccommodationEquipments = ({ accommodation }: AccommodationEquipmen
 
                 return (
                   <li key={equipment.key}>
-                    <span className={clsx(equipment.icon, 'fr-mr-1v')} aria-hidden="true" />
-                    {label}
+                    <p className="fr-mb-0">
+                      <span className={clsx(equipment.icon, 'fr-mr-1v')} aria-hidden="true" />
+                      {label}
+                    </p>
                   </li>
                 )
               })}
