@@ -313,6 +313,8 @@
       "proposedByManager": "Student accommodation offered by <manager>{managerName}</manager>",
       "availableCount": "{count, plural, one {# accommodation available} other {# accommodations available}}",
       "noneAvailable": "No accommodation available",
+      "badgeAvailable": "Available accommodation",
+      "badgeNoneAvailable": "No availability",
       "byPhone": "By phone",
       "share": "Share accommodation",
       "emailSubject": "Student accommodation {title} {locationFormatted}",
