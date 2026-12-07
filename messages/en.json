@@ -1283,7 +1283,7 @@
         "localAidsInfo": "Additional local aid may be available for students: <strong>{name}</strong>"
       },
       "aids": {
-        "tabsLabel": "Simulation results",
+        "tabsLabel": "Navigation tabs",
         "eligibleCount": "Available aid ({count})",
         "ineligibleCount": "Unavailable aid ({count})",
         "disclaimerTitle": "Important: the amounts shown are estimates.",
