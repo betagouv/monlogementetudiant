@@ -103,8 +103,6 @@ export const ResidencesGrid = ({ mode, isAdministrator, resolvedOwnerId }: Props
         />
       )}
 
-      <ContactStatsTable ownerId={ownerId} />
-
       <ContactsExport ownerId={ownerId} />
 
       {residences.length === 0 ? (
@@ -126,6 +124,8 @@ export const ResidencesGrid = ({ mode, isAdministrator, resolvedOwnerId }: Props
           ))}
         </div>
       )}
+
+      <ContactStatsTable ownerId={ownerId} />
 
       {isAdministrator && <ContactModeSettingsModal currentMode={mode} ownerId={ownerId} />}
     </>

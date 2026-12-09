@@ -46,7 +46,7 @@ export const ContactStatsTable = ({ ownerId }: { ownerId?: number }) => {
   ]
 
   return (
-    <section className="fr-mb-6w" aria-labelledby="contact-stats-title">
+    <section className="fr-mt-6w" aria-labelledby="contact-stats-title">
       <div className="fr-flex fr-direction-column fr-direction-md-row fr-align-items-md-center fr-justify-content-md-space-between fr-flex-gap-4v fr-mb-2w">
         <h2 id="contact-stats-title" className="fr-h5 fr-mb-0">
           {t('title')}
