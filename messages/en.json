@@ -1032,7 +1032,7 @@
       "counter": "More than <strong>{count, number} accommodations</strong> already listed"
     },
     "cta": "Search for accommodation",
-    "title": "More than 1,300 student residences",
+    "title": "More than 1,600 student residences",
     "description": "listed throughout France",
     "mainSection": {
       "title": "Everything you need to know to find good accommodation",
@@ -1274,7 +1274,7 @@
     "cta": {
       "titleLine1": "Find your next",
       "titleLine2": "student accommodation",
-      "subtitle": "More than 1,300 student residences listed throughout France",
+      "subtitle": "More than 1,600 student residences listed throughout France",
       "button": "Find accommodation"
     },
     "results": {
