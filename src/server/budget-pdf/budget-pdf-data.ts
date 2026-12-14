@@ -19,7 +19,6 @@ export type TBudgetPdfData = {
   totalIncomes: number
   totalExpenses: number
   remainingBalance: number
-  savingsRate: number | null
   expenseShares: TBudgetPdfShare<TExpenseType>[]
 }
 
@@ -54,7 +53,6 @@ export const buildBudgetPdfData = (simulation: TBudgetSimulation): TBudgetPdfDat
     totalIncomes,
     totalExpenses,
     remainingBalance,
-    savingsRate: totalIncomes > 0 && remainingBalance >= 0 ? (remainingBalance / totalIncomes) * 100 : null,
     expenseShares,
   }
 }

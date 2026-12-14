@@ -8,7 +8,7 @@ export const CrousAlertSection = async () => {
   const tHome = await getTranslations('home')
 
   const linkRenderer = (chunks: React.ReactNode) => (
-    <a href={CROUS_HOUSING_URL} target="_blank" rel="noopener noreferrer" className="fr-link fr-text--xl">
+    <a href={CROUS_HOUSING_URL} target="_blank" rel="noopener noreferrer" className="fr-link">
       {chunks}
       <NewWindowHint />
     </a>

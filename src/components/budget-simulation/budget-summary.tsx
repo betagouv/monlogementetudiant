@@ -43,8 +43,6 @@ export function BudgetSummary({ ctaTarget = '_self' }: { ctaTarget?: TOutboundLi
 
   const formatAmount = formatBudgetAmount
 
-  const savingsRate = totalIncomes > 0 && remainingBalance >= 0 ? (remainingBalance / totalIncomes) * 100 : null
-
   return (
     <div className="fr-flex fr-direction-column fr-pt-4w fr-pb-6w fr-px-5w">
       <LiveRegion
@@ -89,11 +87,6 @@ export function BudgetSummary({ ctaTarget = '_self' }: { ctaTarget?: TOutboundLi
               {remainingBalance >= 0 ? '+' : ''}
               {formatAmount(remainingBalance)}
             </span>
-            {savingsRate !== null && (
-              <span className="fr-text--xs fr-text-mention--grey fr-mb-0">
-                {t('savingsRate', { rate: new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(savingsRate) })}
-              </span>
-            )}
           </div>
         </div>
       </div>

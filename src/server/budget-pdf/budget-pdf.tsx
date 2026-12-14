@@ -97,7 +97,6 @@ export type TBudgetPdfLabels = {
   totalExpenses: string
   annualTotal: string
   remainingBalance: string
-  savingsRate: string | null
   incomesTitle: string
   expensesTitle: string
   distributionTitle: string
@@ -248,7 +247,6 @@ export function BudgetPdf({ data, labels }: { data: TBudgetPdfData; labels: TBud
               {data.remainingBalance >= 0 ? '+' : ''}
               {formatPdfAmount(data.remainingBalance)}
             </Text>
-            {labels.savingsRate && <Text style={styles.kpiHint}>{labels.savingsRate}</Text>}
           </View>
         </View>
 

@@ -64,17 +64,6 @@ describe('buildBudgetPdfData', () => {
     expect(data.totalIncomes).toBe(900)
     expect(data.totalExpenses).toBe(700)
     expect(data.remainingBalance).toBe(200)
-    expect(data.savingsRate).toBeCloseTo(22.22, 2)
-  })
-
-  it('n’affiche pas de taux d’épargne quand le solde est négatif', () => {
-    const data = buildBudgetPdfData(simulation({ activeIncomeTypes: ['salary'] }))
-    expect(data.remainingBalance).toBe(-100)
-    expect(data.savingsRate).toBeNull()
-  })
-
-  it('n’affiche pas de taux d’épargne sans revenus', () => {
-    expect(buildBudgetPdfData(simulation({ monthlyIncomes: zeroIncomes })).savingsRate).toBeNull()
   })
 
   it('trie la répartition par montant décroissant et exclut les dépenses nulles', () => {
