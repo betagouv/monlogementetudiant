@@ -78,7 +78,7 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
     }
   }, [accommodations?.results.length])
 
-  const hasNoResults = !isFetching && !!accommodations && accommodations.count === 0
+  const hasNoResults = accommodations?.count === 0
   const { classes } = useStyles({ view: queryStates.vue, hasNoResults })
 
   const isMapView = queryStates.vue === 'carte'
@@ -119,7 +119,7 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
               </Fragment>
             ))}
           </ul>
-          {!accommodations?.results?.length && isFetching && (
+          {!accommodations && isFetching && (
             <div aria-hidden="true" className={classes.accommodationGrid}>
               {Array.from({ length: 24 }).map((_, index) => (
                 <CardSkeleton key={index} />
@@ -127,7 +127,7 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
             </div>
           )}
 
-          {!isFetching && accommodations?.count === 0 && (
+          {hasNoResults && (
             <div className="fr-col-md-11">
               <h2 className="fr-h3">{t('noResult')}</h2>
               <p className="fr-mb-0">{t('description')}</p>
