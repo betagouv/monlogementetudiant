@@ -9,7 +9,7 @@ import { useHelpSimulatorStep } from '~/components/helps-simulator/use-help-simu
 export const HelpSimulatorHeaderResults: FC = () => {
   const t = useTranslations('simulator.results')
   const [currentStep] = useHelpSimulatorStep()
-  const { results } = useHelpSimulatorData()
+  const { results, formData } = useHelpSimulatorData()
 
   if (currentStep !== 4 || !results) {
     return null
@@ -18,7 +18,7 @@ export const HelpSimulatorHeaderResults: FC = () => {
   return (
     <div className="boxShadow fr-py-3w fr-px-2w fr-px-md-8w">
       <h2 className="fr-h3 fr-mb-3w">{t('title')}</h2>
-      <AidsLocalisationInfo results={results} />
+      <AidsLocalisationInfo results={results} city={formData?.city} />
     </div>
   )
 }
