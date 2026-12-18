@@ -56,6 +56,7 @@ export const StudentAlertCountButton = ({ alert }: { alert: TAlert }) => {
       linkProps={{
         href: getHref(),
         target: '_blank',
+        rel: 'noopener noreferrer',
         'aria-label': tA11y('linkNewWindow', {
           label: t('countButtonLabel', { count: alert.count, pluralize: sPluriel(alert.count) }),
         }),

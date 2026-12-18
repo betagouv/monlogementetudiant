@@ -96,7 +96,11 @@ export const StudentTodoList = () => {
           linkProps={{
             href: definition.href,
             ...(definition.external
-              ? { target: '_blank', 'aria-label': tA11y('linkNewWindow', { label: t(`items.${definition.key}.ctaLabel`) }) }
+              ? {
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  'aria-label': tA11y('linkNewWindow', { label: t(`items.${definition.key}.ctaLabel`) }),
+                }
               : { 'aria-label': t(`items.${definition.key}.ctaLabel`) }),
           }}
         >
