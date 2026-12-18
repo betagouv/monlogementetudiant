@@ -1032,7 +1032,7 @@
       "counter": "More than <strong>{count, number} accommodations</strong> already listed"
     },
     "cta": "Search for accommodation",
-    "title": "More than 1,300 student residences",
+    "title": "More than 1,600 student residences",
     "description": "listed throughout France",
     "mainSection": {
       "title": "Everything you need to know to find good accommodation",
@@ -1076,9 +1076,9 @@
       "titleHighlight": "housing search easier",
       "items": {
         "offers": "Housing offers",
-        "offersDescription": "More than 600 student residences available",
+        "offersDescription": "More than 800 student residences available",
         "simulator": "Housing aid simulator",
-        "simulatorDescription": "More than 6 aid organizations listed",
+        "simulatorDescription": "6 listed aids",
         "calculator": "Student budget calculator",
         "calculatorDescription": "A few clicks to stay in control",
         "alerts": "Housing alerts",
@@ -1274,7 +1274,7 @@
     "cta": {
       "titleLine1": "Find your next",
       "titleLine2": "student accommodation",
-      "subtitle": "More than 1,300 student residences listed throughout France",
+      "subtitle": "More than 1,600 student residences listed throughout France",
       "button": "Find accommodation"
     },
     "results": {
@@ -1555,7 +1555,6 @@
       "totalIncome": "Total monthly income",
       "totalExpenses": "Total monthly expenses",
       "remainingBalance": "Remaining balance",
-      "savingsRate": "Savings rate: {rate}%",
       "expensesBreakdown": "Expense breakdown",
       "chartTooltipAmount": "Monthly amount",
       "saveCta": "Save my simulation results",

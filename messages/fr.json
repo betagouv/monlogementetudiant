@@ -1032,7 +1032,7 @@
       "counter": "Plus de <strong>{count, number} logements</strong> déjà référencés"
     },
     "cta": "Rechercher un logement",
-    "title": "Plus de 1300 résidences étudiantes",
+    "title": "Plus de 1600 résidences étudiantes",
     "description": "référencées partout en France",
     "mainSection": {
       "title": "Tout savoir pour bien se loger",
@@ -1076,9 +1076,9 @@
       "titleHighlight": "recherche de logement",
       "items": {
         "offers": "Offres de logement",
-        "offersDescription": "Plus de 600 résidences étudiantes disponibles",
+        "offersDescription": "Plus de 800 résidences étudiantes disponibles",
         "simulator": "Simulateur d'aides au logement",
-        "simulatorDescription": "Plus de 6 organismes d'aides référencés",
+        "simulatorDescription": "6 aides référencées",
         "calculator": "Calculatrice de budget étudiant",
         "calculatorDescription": "Quelques clics pour tout maîtriser",
         "alerts": "Alertes logement",
@@ -1274,7 +1274,7 @@
     "cta": {
       "titleLine1": "Trouvez votre prochain",
       "titleLine2": "logement étudiant",
-      "subtitle": "Plus de 1300 résidences étudiantes référencées partout en France",
+      "subtitle": "Plus de 1600 résidences étudiantes référencées partout en France",
       "button": "Trouver un logement"
     },
     "results": {
@@ -1555,7 +1555,6 @@
       "totalIncome": "Revenus totaux mensualisés",
       "totalExpenses": "Dépenses totales mensualisées",
       "remainingBalance": "Solde restant",
-      "savingsRate": "Taux d'épargne : {rate} %",
       "expensesBreakdown": "Répartition des dépenses",
       "chartTooltipAmount": "Montant mensuel",
       "saveCta": "Enregistrer le résultat de ma simulation",

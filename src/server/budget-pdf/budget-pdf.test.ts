@@ -16,7 +16,6 @@ const labels: TBudgetPdfLabels = {
   totalExpenses: fr.budgetSimulator.summary.totalExpenses,
   annualTotal: 'Soit 8 400,00 € par an',
   remainingBalance: fr.budgetSimulator.summary.remainingBalance,
-  savingsRate: 'Taux d’épargne : 22,2 %',
   incomesTitle: fr.budgetSimulator.pdf.incomesTitle,
   expensesTitle: fr.budgetSimulator.pdf.expensesTitle,
   distributionTitle: fr.budgetSimulator.pdf.distributionTitle,

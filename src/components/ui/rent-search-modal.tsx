@@ -137,6 +137,7 @@ export const RentSearchModal = ({ onApply, onCancel }: RentSearchModalProps) => 
                       <Link
                         href="https://www.data.gouv.fr/datasets/carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2024/"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >
                         {chunks}
                         <NewWindowHint />

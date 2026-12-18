@@ -29,10 +29,6 @@ export async function GET() {
   const [t, tHeader, locale] = await Promise.all([getTranslations('budgetSimulator'), getTranslations('header'), getLocale()])
   const data = buildBudgetPdfData(parsed.data)
   const now = new Date()
-  const savingsRate =
-    data.savingsRate === null
-      ? null
-      : t('summary.savingsRate', { rate: new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(data.savingsRate) })
 
   const labels: TBudgetPdfLabels = {
     republic: t('pdf.republic'),
@@ -45,7 +41,6 @@ export async function GET() {
     totalExpenses: t('summary.totalExpenses'),
     annualTotal: t('summary.annualTotal', { amount: formatPdfAmount(data.totalExpenses * 12) }),
     remainingBalance: t('summary.remainingBalance'),
-    savingsRate,
     incomesTitle: t('pdf.incomesTitle'),
     expensesTitle: t('pdf.expensesTitle'),
     distributionTitle: t('pdf.distributionTitle'),

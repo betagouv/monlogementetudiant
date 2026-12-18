@@ -446,7 +446,7 @@ const ContactRequestModal = ({ accommodationSlug, rejectsOverMaxAge }: { accommo
                   label: (
                     <>
                       {t('consentStart')}{' '}
-                      <Link href="/politique-de-confidentialite" target="_blank">
+                      <Link href="/politique-de-confidentialite" target="_blank" rel="noopener noreferrer">
                         {t('privacyPolicy')}
                         <NewWindowHint />
                       </Link>{' '}

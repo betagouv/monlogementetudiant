@@ -170,6 +170,7 @@ export function ExpenseForm() {
                   className="fr-link fr-text--xs"
                   href="https://www.ove-national.education.fr/wp-content/uploads/2024/03/OVE-BROCHURE-REPERES-CDV2023-1-1.pdf"
                   target="_blank"
+                  rel="noopener noreferrer"
                 >
                   {chunks}
                   <NewWindowHint />

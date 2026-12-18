@@ -520,7 +520,11 @@ function ResidencesTab({
                     <Button
                       priority="tertiary"
                       size="small"
-                      linkProps={{ href: `/trouver-un-logement-etudiant/ville/${acc.citySlug}/${acc.slug}`, target: '_blank' }}
+                      linkProps={{
+                        href: `/trouver-un-logement-etudiant/ville/${acc.citySlug}/${acc.slug}`,
+                        target: '_blank',
+                        rel: 'noopener noreferrer',
+                      }}
                     >
                       Voir
                     </Button>

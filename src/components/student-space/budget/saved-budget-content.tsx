@@ -22,7 +22,7 @@ export function SavedBudgetContent({ initialState }: SavedBudgetContentProps) {
   return (
     <BudgetSimulatorProvider initialState={initialState ?? undefined} trackStart={false}>
       <BudgetAutosave />
-      <div className="fr-flex fr-justify-content-end fr-mb-2w">
+      <div className="fr-flex fr-justify-content-end fr-mt-2w fr-mb-2w fr-pr-2w">
         <ResetBudgetButton />
       </div>
       <BudgetSummaryCard />

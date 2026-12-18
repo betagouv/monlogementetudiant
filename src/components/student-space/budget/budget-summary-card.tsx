@@ -48,7 +48,6 @@ export function BudgetSummaryCard() {
       setIsDownloading(false)
     }
   }
-  const savingsRate = totalIncomes > 0 && remainingBalance >= 0 ? (remainingBalance / totalIncomes) * 100 : null
 
   return (
     <div className={clsx(styles.summaryCard, 'fr-p-4w')}>
@@ -105,11 +104,6 @@ export function BudgetSummaryCard() {
                 {remainingBalance >= 0 ? '+' : ''}
                 {formatBudgetAmount(remainingBalance)}
               </span>
-              {savingsRate !== null && (
-                <span className="fr-text--xs fr-text-mention--grey fr-mb-0">
-                  {t('savingsRate', { rate: new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(savingsRate) })}
-                </span>
-              )}
             </div>
           </div>
         </div>
