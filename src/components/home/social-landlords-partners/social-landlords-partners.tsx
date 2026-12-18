@@ -59,6 +59,7 @@ export const SocialLandlordsPartnersSection = async () => {
           linkProps={{
             href: wpUrl('/partenariat/'),
             target: '_blank',
+            rel: 'noopener noreferrer',
             'aria-label': t('accessibility.linkNewWindow', { label: tHome('partners.buttonLabel') }),
           }}
         >

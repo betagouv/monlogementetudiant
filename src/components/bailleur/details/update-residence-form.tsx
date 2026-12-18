@@ -134,6 +134,7 @@ export const UpdateResidenceForm = ({ accommodation }: { accommodation: TAccomod
                 linkProps={{
                   href: redirectUri,
                   target: '_blank',
+                  rel: 'noopener noreferrer',
                   onClick: () => trackEvent({ category: 'Espace Gestionnaire', action: 'decouvrir-offre', name: accommodation.slug }),
                 }}
               >

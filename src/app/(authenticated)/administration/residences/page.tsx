@@ -98,7 +98,11 @@ const columns: ColumnDef<ResidenceRow, unknown>[] = [
         <Button
           priority="tertiary"
           size="small"
-          linkProps={{ href: `/trouver-un-logement-etudiant/ville/${row.original.citySlug}/${row.original.slug}`, target: '_blank' }}
+          linkProps={{
+            href: `/trouver-un-logement-etudiant/ville/${row.original.citySlug}/${row.original.slug}`,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          }}
         >
           Voir
         </Button>

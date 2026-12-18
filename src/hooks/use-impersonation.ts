@@ -25,11 +25,14 @@ const rememberOrigin = (url: string) => {
   }
 }
 
+export const isInternalPath = (url: string | null): url is string =>
+  !!url && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')
+
 const takeOrigin = () => {
   try {
     const url = sessionStorage.getItem(ORIGIN_KEY)
     sessionStorage.removeItem(ORIGIN_KEY)
-    return url
+    return isInternalPath(url) ? url : null
   } catch {
     return null
   }

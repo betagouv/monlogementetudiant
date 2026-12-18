@@ -1167,9 +1167,7 @@ public/
     embed.js                          # Script d'embed — widget logements
     embed-simulateur-aides.js         # Script d'embed — widget simulateur d'aides
     embed-calculatrice.js             # Script d'embed — widget calculatrice de budget
-    test.html                         # Page de test — widget logements
-    test-simulateur-aides.html        # Page de test — widget simulateur d'aides
-    test-calculatrice.html            # Page de test — widget calculatrice de budget
+docs/widget/                    # Pages de test des widgets (hors public/ : non publiées)
 ```
 
 ## API publique v1
@@ -1314,7 +1312,7 @@ Les filtres sont **tous visibles par défaut**. Pour n'en afficher que certains,
 
 ```bash
 pnpm dev
-open /tmp/widget-test.html   # ou copier public/widget/test.html en dehors du projet
+open docs/widget/test.html
 ```
 
 Ouvrir le fichier test en `file://` (pas via localhost) pour simuler un vrai contexte cross-origin.
@@ -1381,7 +1379,7 @@ La calculatrice gère son propre state interne, aucun paramètre de configuratio
 
 ### Test local (simulateur d'aides et calculatrice)
 
-Même procédure que pour le widget logements : lancer `pnpm dev` puis ouvrir `public/widget/test-simulateur-aides.html` ou `public/widget/test-calculatrice.html` en `file://`.
+Même procédure que pour le widget logements : lancer `pnpm dev` puis ouvrir `docs/widget/test-simulateur-aides.html` ou `docs/widget/test-calculatrice.html` en `file://`.
 
 ## Maintainers
 

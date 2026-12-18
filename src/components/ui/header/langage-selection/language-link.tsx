@@ -15,7 +15,7 @@ export const LanguageLink: FC<LanguageLinkProps> = ({ activeLocale, fullNameByLa
   const router = useRouter()
 
   const handleLocale = (locale: AvailableLocales) => {
-    document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000`
+    document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`
     router.refresh()
   }
 

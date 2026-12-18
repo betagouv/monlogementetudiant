@@ -9,7 +9,7 @@ type TFaqContentsTranslator = Awaited<ReturnType<typeof getTranslations<'faq.con
 const bold = (chunks: ReactNode) => <span className="fr-text--bold">{chunks}</span>
 
 const externalLink = (href: string) => () => (
-  <Link target="_blank" href={href} className="fr-link">
+  <Link target="_blank" rel="noopener noreferrer" href={href} className="fr-link">
     {href}
     <NewWindowHint />
   </Link>
@@ -76,7 +76,12 @@ export const getFaqContents = (t: TFaqContentsTranslator): TFaqQuestionsAnswers[
         </p>
         <p className={'fr-text--italic'}>
           {t('chargesIncluded.legal')}
-          <Link target="_blank" href="https://www.service-public.fr/particuliers/vosdroits/F947" className="fr-link">
+          <Link
+            target="_blank"
+            rel="noopener noreferrer"
+            href="https://www.service-public.fr/particuliers/vosdroits/F947"
+            className="fr-link"
+          >
             &nbsp;https://www.service-public.fr/particuliers/vosdroits/F947
             <NewWindowHint />
           </Link>
