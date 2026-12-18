@@ -67,7 +67,6 @@ const navSections: NavSection[] = [
       { label: 'Relances e-mail', icon: 'fr-icon-mail-send-line', href: '/administration/relances-email' },
       { label: 'Feedback', icon: 'fr-icon-questionnaire-line', href: '/administration/feedback' },
       { label: 'Tickets', icon: 'fr-icon-mail-line', href: '/administration/tickets', badgeKey: 'tickets' },
-      { label: 'Changelog', icon: 'fr-icon-git-commit-line', href: '/administration/changelog' },
     ],
   },
 ]

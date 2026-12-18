@@ -48,7 +48,6 @@ import { findAvailableSlug } from '~/server/utils/slug'
 import { adminProcedure, createTRPCRouter } from '../init'
 import { adminAvailabilityRouter } from './admin-availability'
 import { adminCandidaturesRouter } from './admin-candidatures'
-import { adminChangelogRouter } from './admin-changelog'
 import { adminConnectionsRouter } from './admin-connections'
 import { consumersRouter } from './admin-consumers'
 import { adminMetricsRouter } from './admin-metrics'
@@ -1584,7 +1583,6 @@ export const adminRouter = createTRPCRouter({
   connections: adminConnectionsRouter,
   reminders: adminRemindersRouter,
   simulations: adminSimulationsRouter,
-  changelog: adminChangelogRouter,
   metrics: adminMetricsRouter,
   availability: adminAvailabilityRouter,
 })
