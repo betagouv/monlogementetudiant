@@ -10,6 +10,7 @@ type UpdateConsumerInput = {
   enabled?: boolean
   contact?: string
   description?: string
+  trackingCampaign?: string
   rateLimitEnabled?: boolean
   rateLimitMax?: number
   rateLimitWindowSeconds?: number

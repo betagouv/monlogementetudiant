@@ -371,6 +371,88 @@ describe("API v1 — statistiques d'usage", () => {
   })
 })
 
+describe('API v1 — liens de candidature redirigés vers la fiche MLE (campagne de suivi)', () => {
+  const setup = async () => {
+    const owner = await createOwner({
+      name: 'Gestionnaire Redirect',
+      slug: 'gestionnaire-redirect',
+      url: 'https://gestionnaire.example.fr',
+    })
+    await createAccommodation({
+      slug: 'avec-lien',
+      ownerId: owner.id,
+      externalUrl: 'https://gestionnaire.example.fr/candidater',
+      geom: { type: 'Point', coordinates: PARIS },
+    })
+    await createAccommodation({ slug: 'sans-lien', geom: { type: 'Point', coordinates: LYON } })
+  }
+
+  type Item = { slug: string; city: string; externalUrl?: string; ownerUrl: string | null }
+  const bySlug = (res: { body: Record<string, unknown> }, slug: string) => (res.body.results as Item[]).find((r) => r.slug === slug)
+
+  it('laisse les liens du gestionnaire pour une clé sans campagne', async () => {
+    await setup()
+    const { key } = await makeKey()
+
+    const res = await req('/accommodations?page_size=50', key)
+    const item = bySlug(res, 'avec-lien')
+    expect(item?.externalUrl).toBe('https://gestionnaire.example.fr/candidater')
+    expect(item?.ownerUrl).toBe('https://gestionnaire.example.fr')
+  })
+
+  it('réécrit externalUrl et ownerUrl vers la fiche MLE pour la clé dotée de la campagne, et seulement elle', async () => {
+    await setup()
+    const partner = await makeKey()
+    const other = await makeKey()
+    await adminCaller.admin.consumers.update({ keyId: partner.id, trackingCampaign: 'info-jeunes' })
+
+    const res = await req('/accommodations?page_size=50', partner.key)
+    const item = bySlug(res, 'avec-lien')
+    const expected = new URL(`/trouver-un-logement-etudiant/ville/${encodeURIComponent(item?.city ?? '')}/avec-lien`, env.BASE_URL)
+    expected.searchParams.set('mtm_campaign', 'info-jeunes')
+    expected.searchParams.set('mtm_medium', 'api')
+    expect(item?.externalUrl).toBe(expected.toString())
+    expect(item?.ownerUrl).toBe(expected.toString())
+
+    // Une résidence sans lien de candidature n'en gagne pas un.
+    const withoutLink = bySlug(res, 'sans-lien')
+    expect(withoutLink?.externalUrl).toBeUndefined()
+
+    // Une autre clé n'est pas concernée.
+    const otherRes = await req('/accommodations?page_size=50', other.key)
+    expect(bySlug(otherRes, 'avec-lien')?.externalUrl).toBe('https://gestionnaire.example.fr/candidater')
+  })
+
+  it('réécrit aussi les liens du détail (owner.url compris)', async () => {
+    await setup()
+    const { key, id } = await makeKey()
+    await adminCaller.admin.consumers.update({ keyId: id, trackingCampaign: 'info-jeunes' })
+
+    const res = await req('/accommodations/avec-lien', key)
+    expect(res.status).toBe(200)
+    const owner = res.body.owner as { url: string; landingUrl: string | null }
+    for (const url of [res.body.externalUrl as string, res.body.ownerUrl as string, owner.url]) {
+      expect(url).toContain('/trouver-un-logement-etudiant/ville/')
+      expect(url).toContain('mtm_campaign=info-jeunes')
+    }
+  })
+
+  it('revient aux liens du gestionnaire quand la campagne est retirée', async () => {
+    await setup()
+    const { key, id } = await makeKey()
+    await adminCaller.admin.consumers.update({ keyId: id, trackingCampaign: 'info-jeunes' })
+    await adminCaller.admin.consumers.update({ keyId: id, trackingCampaign: '' })
+
+    const res = await req('/accommodations/avec-lien', key)
+    expect(res.body.externalUrl).toBe('https://gestionnaire.example.fr/candidater')
+  })
+
+  it('refuse une campagne mal formée', async () => {
+    const { id } = await makeKey()
+    await expect(adminCaller.admin.consumers.update({ keyId: id, trackingCampaign: 'Info Jeunes' })).rejects.toThrow()
+  })
+})
+
 describe('API v1 — admin consumers update', () => {
   it('ne modifie que les champs fournis (les autres restent inchangés)', async () => {
     const { id } = await makeKey({ rateLimitMax: 50, rateLimitTimeWindow: 60_000 })

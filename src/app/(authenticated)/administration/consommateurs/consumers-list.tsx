@@ -36,7 +36,7 @@ type ConsumerRow = {
   remaining: number | null
   lastRequest: Date | string | null
   createdAt: Date | string
-  metadata: { contact?: string; description?: string }
+  metadata: { contact?: string; description?: string; trackingCampaign?: string }
   usage30d: number
   owner: { id: number; name: string; contactMode: EOwnerContactMode } | null
 }
@@ -45,6 +45,7 @@ type FormState = {
   name: string
   contact: string
   description: string
+  trackingCampaign: string
   rateLimitMax: string
   rateLimitWindowSeconds: string
   enabled: boolean
@@ -56,6 +57,7 @@ const emptyForm: FormState = {
   name: '',
   contact: '',
   description: '',
+  trackingCampaign: '',
   rateLimitMax: '',
   rateLimitWindowSeconds: '',
   enabled: true,
@@ -117,6 +119,7 @@ export function ConsumersList() {
       name: row.name ?? '',
       contact: row.metadata.contact ?? '',
       description: row.metadata.description ?? '',
+      trackingCampaign: row.metadata.trackingCampaign ?? '',
       rateLimitMax: row.rateLimitMax != null ? String(row.rateLimitMax) : '',
       rateLimitWindowSeconds: row.rateLimitTimeWindow != null ? String(Math.round(row.rateLimitTimeWindow / 1000)) : '',
       enabled: row.enabled,
@@ -141,6 +144,7 @@ export function ConsumersList() {
       name: form.name.trim(),
       contact: form.contact.trim() || undefined,
       description: form.description.trim() || undefined,
+      trackingCampaign: form.trackingCampaign.trim() || undefined,
       rateLimitMax: toNumberOrUndefined(form.rateLimitMax),
       rateLimitWindowSeconds: toNumberOrUndefined(form.rateLimitWindowSeconds),
       ownerId: form.owner?.id,
@@ -157,6 +161,7 @@ export function ConsumersList() {
       name: form.name.trim(),
       contact: form.contact.trim(),
       description: form.description.trim(),
+      trackingCampaign: form.trackingCampaign.trim(),
       enabled: form.enabled,
       rateLimitEnabled: form.rateLimitEnabled,
       rateLimitMax: toNumberOrUndefined(form.rateLimitMax),
@@ -181,6 +186,11 @@ export function ConsumersList() {
         <div>
           <div className="fr-text--bold">{row.original.name || '—'}</div>
           {row.original.metadata.contact && <div className="fr-text--xs fr-text-mention--grey">{row.original.metadata.contact}</div>}
+          {row.original.metadata.trackingCampaign && (
+            <span className="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon fr-mt-1v">
+              Redirigé vers MLE · {row.original.metadata.trackingCampaign}
+            </span>
+          )}
         </div>
       ),
     },
@@ -430,6 +440,15 @@ function ConsumerFormFields({
           value: form.description,
           placeholder: "Usage prévu de l'API",
           onChange: (e) => setForm((prev) => ({ ...prev, description: e.target.value })),
+        }}
+      />
+      <Input
+        label="Campagne de suivi (optionnel)"
+        hintText="Si renseignée, les liens de candidature renvoyés par l'API pointent vers la fiche résidence Mon Logement Étudiant (au lieu du site du gestionnaire), avec ce nom de campagne Matomo. Minuscules, chiffres et tirets."
+        nativeInputProps={{
+          value: form.trackingCampaign,
+          placeholder: 'Ex : info-jeunes',
+          onChange: (e) => setForm((prev) => ({ ...prev, trackingCampaign: e.target.value })),
         }}
       />
       <OwnerPicker
