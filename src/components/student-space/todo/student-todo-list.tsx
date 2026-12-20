@@ -9,8 +9,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { type ReactNode, useState } from 'react'
-import { useLocalStorage } from 'usehooks-ts'
 import type { EStudentGoalDueDelay } from '~/enums/student-goal'
+import { type TStudentTodoId, useStudentTodos } from '~/hooks/use-student-todos'
 import { trackEvent } from '~/lib/tracking'
 import { useTRPC } from '~/server/trpc/client'
 import { StudentGoalListCard } from './student-goal-list-card'
@@ -53,11 +53,8 @@ const TODO_DEFINITIONS = [
   },
 ] as const
 
-/** Identifiants des tâches, exportés pour le décompte affiché dans la navigation. */
-export const ALL_TODO_IDS = TODO_DEFINITIONS.map((definition) => definition.id)
-
 type TTodoItem = {
-  id: string
+  id: TStudentTodoId
   label: string
   description: string
   duration: string
@@ -68,7 +65,7 @@ type TTodoItem = {
 export const StudentTodoList = () => {
   const t = useTranslations('student.todo')
   const tA11y = useTranslations('accessibility')
-  const [completedTodos, setCompletedTodos] = useLocalStorage<string[]>('student-completed-todos', [])
+  const { isCompleted, isAutoCompleted, markAsCompleted: completeTodo, markAsTodo: uncompleteTodo } = useStudentTodos()
   const trpc = useTRPC()
   const queryClient = useQueryClient()
   const [editingList, setEditingList] = useState<TEditableGoalList | null>(null)
@@ -110,19 +107,19 @@ export const StudentTodoList = () => {
     }
   })
 
-  const itemsTodo = items.filter((todo) => !completedTodos.includes(todo.id))
-  const itemsDone = items.filter((todo) => completedTodos.includes(todo.id))
+  const itemsTodo = items.filter((todo) => !isCompleted(todo.id))
+  const itemsDone = items.filter((todo) => isCompleted(todo.id))
 
-  const markAsCompleted = (todoId: string) => {
-    if (!completedTodos.includes(todoId)) {
+  const markAsCompleted = (todoId: TStudentTodoId) => {
+    if (!isCompleted(todoId)) {
       trackEvent({ category: 'Espace Etudiant', action: 'todo fait', name: todoId })
-      setCompletedTodos((previous) => [...previous, todoId])
+      completeTodo(todoId)
     }
   }
 
-  const markAsTodo = (todoId: string) => {
+  const markAsTodo = (todoId: TStudentTodoId) => {
     trackEvent({ category: 'Espace Etudiant', action: 'todo remis', name: todoId })
-    setCompletedTodos((previous) => previous.filter((id) => id !== todoId))
+    uncompleteTodo(todoId)
   }
 
   const numberedGoalLists = (goalLists ?? []).map((list, index) => ({ ...list, number: index + 1 }))
@@ -200,7 +197,8 @@ export const StudentTodoList = () => {
                   onClick={() => markAsCompleted(item.id)}
                 />
               )}
-              {action === 'undo' && (
+              {/* Une tâche validée par une donnée enregistrée (simulation, budget, alerte) ne se remet pas « à faire ». */}
+              {action === 'undo' && !isAutoCompleted(item.id) && (
                 <Button
                   title={t('markTodo')}
                   size="small"

@@ -3,21 +3,13 @@
 import Button from '@codegouvfr/react-dsfr/Button'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
-import { useLocalStorage } from 'usehooks-ts'
-import { ALL_TODO_IDS } from '~/components/student-space/todo/student-todo-list'
+import { ALL_TODO_IDS, useStudentTodos } from '~/hooks/use-student-todos'
 import styles from './student-maximize-chances.module.css'
 
 export const StudentMaximizeChances = () => {
   const t = useTranslations('student.maximizeChances')
-  const [completedTodos] = useLocalStorage<string[]>('student-completed-todos', [])
-  const [isHydrated, setIsHydrated] = useState(false)
-
-  useEffect(() => {
-    setIsHydrated(true)
-  }, [])
-
-  const isTodoListComplete = isHydrated && completedTodos.length === ALL_TODO_IDS.length
+  const { completedIds } = useStudentTodos()
+  const isTodoListComplete = completedIds.length === ALL_TODO_IDS.length
 
   const items = [
     {

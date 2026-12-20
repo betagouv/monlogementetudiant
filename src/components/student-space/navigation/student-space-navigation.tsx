@@ -5,8 +5,7 @@ import SideMenu, { type SideMenuProps } from '@codegouvfr/react-dsfr/SideMenu'
 import clsx from 'clsx'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useLocalStorage } from 'usehooks-ts'
-import { ALL_TODO_IDS } from '~/components/student-space/todo/student-todo-list'
+import { ALL_TODO_IDS, useStudentTodos } from '~/hooks/use-student-todos'
 import styles from './student-space-navigation.module.css'
 
 type NavLink = { href: string; labelKey: string; iconClass?: string }
@@ -38,14 +37,12 @@ const NAV_ITEMS: NavItem[] = [
 export const StudentSpaceNavigation = () => {
   const t = useTranslations('student.navigation')
   const pathname = usePathname()
-  // initializeWithValue: false → renvoie [] au SSR et au 1er rendu client (évite le mismatch d'hydratation),
-  // puis lit le localStorage après montage.
-  const [completedTodos] = useLocalStorage<string[]>('student-completed-todos', [], { initializeWithValue: false })
+  const { completedIds } = useStudentTodos()
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
 
   const label = (labelKey: string) =>
-    labelKey === 'todoList' ? t('todoList', { done: completedTodos.length, total: ALL_TODO_IDS.length }) : t(labelKey)
+    labelKey === 'todoList' ? t('todoList', { done: completedIds.length, total: ALL_TODO_IDS.length }) : t(labelKey)
 
   const text = ({ labelKey, iconClass }: { labelKey: string; iconClass?: string }) => (
     <>

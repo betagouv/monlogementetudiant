@@ -3,11 +3,28 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { ZUpdateStudentProfileInput } from '~/schemas/student/update-profile'
 import { db } from '~/server/db'
+import { budgetSimulations, housingAidSimulations, studentAlerts } from '~/server/db/schema'
 import { user } from '~/server/db/schema/auth'
 import { deleteUserAccount } from '~/server/users/delete-account'
 import { createTRPCRouter, userProcedure } from '../init'
 
 export const studentRouter = createTRPCRouter({
+  /** Tâches de la to-do déduites des données enregistrées : elles passent en « terminé » sans action manuelle. */
+  todoStatus: userProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id
+    const [aidSimulation, budgetSimulation, alert] = await Promise.all([
+      db.select({ id: housingAidSimulations.id }).from(housingAidSimulations).where(eq(housingAidSimulations.userId, userId)).limit(1),
+      db.select({ id: budgetSimulations.id }).from(budgetSimulations).where(eq(budgetSimulations.userId, userId)).limit(1),
+      db.select({ id: studentAlerts.id }).from(studentAlerts).where(eq(studentAlerts.userId, userId)).limit(1),
+    ])
+
+    return {
+      hasHousingAidSimulation: aidSimulation.length > 0,
+      hasBudgetSimulation: budgetSimulation.length > 0,
+      hasHousingAlert: alert.length > 0,
+    }
+  }),
+
   getProfile: userProcedure.query(async ({ ctx }) => {
     const [row] = await db
       .select({
