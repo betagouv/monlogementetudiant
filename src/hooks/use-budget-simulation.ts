@@ -18,6 +18,7 @@ export const useSaveBudgetSimulation = (options?: UseSaveBudgetSimulationOptions
         await queryClient.invalidateQueries({
           queryKey: trpc.budgetSimulation.get.queryKey(),
         })
+        await queryClient.invalidateQueries({ queryKey: trpc.student.todoStatus.queryKey() })
         if (!options?.silent) {
           createToast({
             priority: 'success',

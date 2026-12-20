@@ -19,6 +19,7 @@ export const useSaveHousingAidSimulation = (options?: UseSaveHousingAidSimulatio
         await queryClient.invalidateQueries({
           queryKey: trpc.housingAidSimulation.get.queryKey(),
         })
+        await queryClient.invalidateQueries({ queryKey: trpc.student.todoStatus.queryKey() })
         if (!options?.silent) {
           createToast({
             priority: 'success',
