@@ -4,6 +4,7 @@ import type { queryPublicAccommodations } from '~/server/accommodations/list-que
 import { createCallerFactory } from '~/server/trpc/init'
 import { appRouter } from '~/server/trpc/router'
 import type { ApiV1Env } from './middlewares'
+import { redirectApplyLinksToResidencePage } from './residence-redirect'
 
 /** Fabrique un OpenAPIHono partageant la gestion d'erreur de validation (query invalide → 400 JSON lisible). */
 export const createApiHono = () =>
@@ -45,18 +46,24 @@ export type SerializableList = {
   results: ListItem[]
 }
 
-/** Sérialise une résidence (Date → string ISO) pour une sortie JSON conforme au schéma OpenAPI. */
-const serializeAccommodation = (a: ListItem): z.infer<typeof ZApiAccommodationsResponse>['results'][number] => ({
-  ...a,
+/**
+ * Sérialise une résidence (Date → string ISO) pour une sortie JSON conforme au schéma OpenAPI.
+ * `trackingCampaign` : campagne du consommateur, qui redirige ses liens de candidature vers la fiche MLE.
+ */
+const serializeAccommodation = (
+  a: ListItem,
+  trackingCampaign: string | null,
+): z.infer<typeof ZApiAccommodationsResponse>['results'][number] => ({
+  ...redirectApplyLinksToResidencePage(a, trackingCampaign),
   updatedAt: a.updatedAt instanceof Date ? a.updatedAt.toISOString() : String(a.updatedAt ?? ''),
 })
 
-export const serializeList = (r: SerializableList): z.infer<typeof ZApiAccommodationsResponse> => ({
+export const serializeList = (r: SerializableList, trackingCampaign: string | null): z.infer<typeof ZApiAccommodationsResponse> => ({
   count: r.count,
   next: r.next,
   previous: r.previous,
   minPrice: r.minPrice,
   maxPrice: r.maxPrice,
   pageSize: r.pageSize,
-  results: r.results.map(serializeAccommodation),
+  results: r.results.map((a) => serializeAccommodation(a, trackingCampaign)),
 })

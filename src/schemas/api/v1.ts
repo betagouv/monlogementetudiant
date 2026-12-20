@@ -199,9 +199,25 @@ export const ZApiContactIdParam = z.object({
 
 // --- Réponses ---
 
+const applyLinkNote =
+  ' Pour les partenaires diffuseurs convenus avec Mon Logement Étudiant, ce lien pointe vers la fiche de la résidence sur Mon Logement Étudiant.'
+
+/** Liens de candidature : documentés ici car leur cible dépend de la clé d'API (voir `residence-redirect.ts`). */
+const applyLinks = {
+  externalUrl: z
+    .string()
+    .optional()
+    .openapi({ description: `Lien de candidature propre à la résidence (site du gestionnaire).${applyLinkNote}` }),
+  ownerUrl: z
+    .string()
+    .nullable()
+    .openapi({ description: `Site du gestionnaire.${applyLinkNote}` }),
+}
+
 /** Résidence (objet plat camelCase, `updatedAt` en string ISO pour le JSON). */
 export const ZApiAccommodation = ZAccomodation.extend({
   updatedAt: z.string().openapi({ description: 'Date de dernière mise à jour (ISO 8601).' }),
+  ...applyLinks,
 }).openapi('Accommodation')
 
 export const ZApiAccommodationsResponse = z
@@ -218,6 +234,7 @@ export const ZApiAccommodationsResponse = z
 
 export const ZApiAccommodationDetail = ZAccomodationDetails.extend({
   updatedAt: z.string().openapi({ description: 'Date de dernière mise à jour (ISO 8601).' }),
+  ...applyLinks,
   addresses: z
     .array(
       z.object({

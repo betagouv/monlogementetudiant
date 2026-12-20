@@ -8,6 +8,7 @@ type CreateConsumerInput = {
   name: string
   contact?: string
   description?: string
+  trackingCampaign?: string
   rateLimitMax?: number
   rateLimitWindowSeconds?: number
   ownerId?: number
