@@ -1,6 +1,8 @@
 import Table from '@codegouvfr/react-dsfr/Table'
 import clsx from 'clsx'
+import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
+import type { AmountStats, BudgetCategoryRow, BudgetOverview } from '~/server/admin/budget-simulations'
 import type { SimulationMetrics, SimulationStatusRow } from '~/server/admin/simulations-by-city'
 import styles from '../administration.module.css'
 
@@ -47,30 +49,39 @@ export function SimulationSection({
   )
 }
 
-type BudgetMetrics = { count: number; averageIncomes: number | null; averageExpenses: number | null; averageBalance: number | null }
+const averageHint = (stats: AmountStats | undefined) => `Moyenne : ${amount(stats?.average ?? null)}`
 
-/** Cartes d'indicateurs du simulateur de budget. */
-export function BudgetMetricCards({ budget, isLoading }: { budget: BudgetMetrics | undefined; isLoading: boolean }) {
+/** Cartes d'indicateurs du simulateur de budget : la médiane en valeur principale, la moyenne en complément. */
+export function BudgetMetricCards({ budget, isLoading }: { budget: BudgetOverview | undefined; isLoading: boolean }) {
   return (
     <MetricCards
       isLoading={isLoading}
       cards={[
-        { label: 'Simulations', value: budget ? fmt(budget.count) : '-', icon: 'fr-icon-calculator-line', color: styles.statCardBlue },
         {
-          label: 'Revenus moyens / mois',
-          value: amount(budget?.averageIncomes ?? null),
+          label: 'Simulations',
+          value: budget ? fmt(budget.simulations) : '-',
+          hint: budget ? `${fmt(budget.students)} étudiant${budget.students > 1 ? 's' : ''}` : undefined,
+          icon: 'fr-icon-calculator-line',
+          color: styles.statCardBlue,
+        },
+        {
+          label: 'Revenus médians / mois',
+          value: amount(budget?.incomes.median ?? null),
+          hint: averageHint(budget?.incomes),
           icon: 'fr-icon-arrow-up-line',
           color: styles.statCardGreen,
         },
         {
-          label: 'Dépenses moyennes / mois',
-          value: amount(budget?.averageExpenses ?? null),
+          label: 'Dépenses médianes / mois',
+          value: amount(budget?.expenses.median ?? null),
+          hint: averageHint(budget?.expenses),
           icon: 'fr-icon-arrow-down-line',
           color: styles.statCardOrange,
         },
         {
-          label: 'Solde moyen / mois',
-          value: amount(budget?.averageBalance ?? null),
+          label: 'Solde médian / mois',
+          value: amount(budget?.balance.median ?? null),
+          hint: averageHint(budget?.balance),
           icon: 'fr-icon-money-euro-circle-line',
           color: styles.statCardPurple,
         },
@@ -79,7 +90,28 @@ export function BudgetMetricCards({ budget, isLoading }: { budget: BudgetMetrics
   )
 }
 
-type MetricCard = { label: string; value: string; icon: string; color: string }
+/** Détail par catégorie de revenus ou de dépenses : qui la renseigne, et pour quel montant mensuel. */
+export function BudgetCategoryTable({
+  rows,
+  kind,
+  caption,
+}: {
+  rows: BudgetCategoryRow<string>[]
+  kind: 'income' | 'expenses'
+  caption: string
+}) {
+  const t = useTranslations(`budgetSimulator.${kind}.types`)
+  return (
+    <Table
+      noCaption
+      caption={caption}
+      headers={['Catégorie', 'Simulations concernées', 'Montant médian / mois', 'Montant moyen / mois']}
+      data={rows.map((row) => [t(row.type), `${fmt(row.simulations)} (${row.share} %)`, amount(row.median), amount(row.average)])}
+    />
+  )
+}
+
+type MetricCard = { label: string; value: string; hint?: string; icon: string; color: string }
 
 function MetricCards({ cards, isLoading }: { cards: MetricCard[]; isLoading: boolean }) {
   return (
@@ -88,6 +120,7 @@ function MetricCards({ cards, isLoading }: { cards: MetricCard[]; isLoading: boo
         <div key={card.label} className={clsx(styles.statCard, card.color)}>
           <div className={styles.statLabel}>{card.label}</div>
           <div className={clsx(styles.statValue, 'fr-mt-1v')}>{isLoading ? '-' : card.value}</div>
+          {card.hint && !isLoading && <p className="fr-text--xs fr-text-mention--grey fr-mt-1v fr-mb-0">{card.hint}</p>}
           <span className={clsx(card.icon, styles.statIcon)} aria-hidden="true" />
         </div>
       ))}
