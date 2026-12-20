@@ -307,7 +307,9 @@
     "availableAccommodations": "Logements de la résidence étudiante",
     "availableAccommodationsCount": "{count} logements dans la résidence étudiante",
     "location": {
-      "title": "Localisation"
+      "title": "Localisation",
+      "cityGuideTitle": "Préparez sa vie étudiante {cityFormatted}",
+      "cityGuideCta": "En savoir plus sur {city}"
     },
     "sidebar": {
       "updatedAt": "Mis à jour le {date}",
