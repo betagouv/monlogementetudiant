@@ -307,7 +307,9 @@
     "availableAccommodations": "Accommodation in the student residence",
     "availableAccommodationsCount": "{count} accommodations in the student residence",
     "location": {
-      "title": "Location"
+      "title": "Location",
+      "cityGuideTitle": "Prepare your student life {cityFormatted}",
+      "cityGuideCta": "Learn more about {city}"
     },
     "sidebar": {
       "updatedAt": "Updated on {date}",

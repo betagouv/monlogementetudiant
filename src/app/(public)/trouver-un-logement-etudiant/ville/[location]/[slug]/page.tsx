@@ -178,7 +178,7 @@ export default async function AccommodationPage({ params }: { params: Promise<{ 
             <AccommodationResidence accommodation={accommodation} />
             <AccommodationVirtualTour url={virtualTourUrl} />
             <AccommodationEquipments accommodation={accommodation} />
-            <AccommodationLocalisation addresses={addressList} positions={mapPositions} />
+            <AccommodationLocalisation addresses={addressList} positions={mapPositions} city={city} citySlug={accommodation.citySlug} />
             <Suspense fallback={null}>
               <NearbyEtablissementsSection codePostal={postalCode} lat={latitude} lng={longitude} />
             </Suspense>

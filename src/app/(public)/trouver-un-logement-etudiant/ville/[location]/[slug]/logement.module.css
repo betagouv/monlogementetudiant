@@ -172,12 +172,6 @@
   padding: 0;
 }
 
-.prepareStudentLifeSection {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
 .accommodationType {
   color: #313178;
 }
