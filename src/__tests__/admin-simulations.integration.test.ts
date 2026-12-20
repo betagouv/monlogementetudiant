@@ -106,10 +106,10 @@ describe('admin.simulations.overview', () => {
 
     const overview = await adminCaller.admin.simulations.overview()
 
-    expect(overview.budget.count).toBe(3)
-    expect(overview.budget.averageIncomes).toBe(Math.round((1200 + 800 + 1000) / 3))
-    expect(overview.budget.averageExpenses).toBe(Math.round((700 + 300 + 500) / 3))
-    expect(overview.budget.averageBalance).toBe(Math.round((500 + 500 + 500) / 3))
+    expect(overview.budget).toMatchObject({ simulations: 3, students: 2, emptySimulations: 0 })
+    expect(overview.budget.incomes).toEqual({ average: Math.round((1200 + 800 + 1000) / 3), median: 1000 })
+    expect(overview.budget.expenses).toEqual({ average: Math.round((700 + 300 + 500) / 3), median: 500 })
+    expect(overview.budget.balance).toEqual({ average: 500, median: 500 })
 
     expect(overview.housingAid).toMatchObject({ simulations: 3, students: 2 })
     const student = overview.housingAid.byStatus.find((row) => row.status === 'student')
