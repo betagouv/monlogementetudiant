@@ -1,11 +1,12 @@
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EContactStatus } from '~/enums/contact-status'
 import { ELoginAttemptStatus } from '~/enums/login-attempt-status'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
-import { activityLog, bailleurAccommodationScopes, contactRequests, loginAttempts } from '~/server/db/schema'
+import { accommodationTypologies, activityLog, bailleurAccommodationScopes, contactRequests, loginAttempts } from '~/server/db/schema'
+import { typologyDraft } from '~/server/lib/typologies'
 import { formatDay } from '~/utils/formatDate'
-import { createAccommodation, createOwner, createUser } from './fixtures/factories'
+import { createAcademy, createAccommodation, createCity, createDepartment, createOwner, createUser } from './fixtures/factories'
 import { getTestDb } from './helpers/test-db'
 import './helpers/setup-integration'
 
@@ -235,5 +236,43 @@ describe('GET /api/admin/residences/suivi-coordonnees/export', () => {
     const row = rows.find((item) => item['Résidence'] === 'Résidence Attribution')!
 
     expect([row['Attribution : oui'], row['Attribution : non'], row['Attribution : non renseigné']]).toEqual(['1', '1', '2'])
+  })
+
+  it('indique la ville, le nombre de logements disponibles et la dernière mise à jour de la disponibilité', async () => {
+    const db = getTestDb()
+    const academy = await createAcademy({ name: 'Académie Suivi Ville' })
+    const department = await createDepartment({ academyId: academy.id, name: 'Département Suivi Ville', code: '87' })
+    const city = await createCity({ departmentId: department.id, name: 'Limoges', slug: 'limoges-suivi', postalCodes: ['87000'] })
+    const owner = await createOwner({ name: 'Bailleur Dispo', slug: 'bailleur-dispo-export' })
+    const renseignee = await createAccommodation(
+      { name: 'Résidence Renseignée', slug: 'residence-renseignee', ownerId: owner.id, cityId: city.id },
+      [typologyDraft('t1', { nbTotal: 10, nbAvailable: 2 }), typologyDraft('t2', { nbTotal: 5, nbAvailable: 1 })],
+    )
+    await createAccommodation({ name: 'Résidence Inconnue', slug: 'residence-inconnue', ownerId: owner.id }, [
+      typologyDraft('t1', { nbTotal: 4 }),
+    ])
+
+    const olderUpdate = daysAgo(20)
+    const lastUpdate = daysAgo(6)
+    await db
+      .update(accommodationTypologies)
+      .set({ availabilityUpdatedAt: olderUpdate })
+      .where(and(eq(accommodationTypologies.accommodationId, renseignee.id), eq(accommodationTypologies.type, 't1')))
+    await db
+      .update(accommodationTypologies)
+      .set({ availabilityUpdatedAt: lastUpdate })
+      .where(and(eq(accommodationTypologies.accommodationId, renseignee.id), eq(accommodationTypologies.type, 't2')))
+
+    const rows = await readCsv(await GET())
+
+    expect(rows.find((row) => row['Résidence'] === 'Résidence Renseignée')).toMatchObject({
+      Ville: 'Limoges',
+      'Logements disponibles': '3',
+      'Dernière mise à jour de la disponibilité': formatDay(lastUpdate),
+    })
+    expect(rows.find((row) => row['Résidence'] === 'Résidence Inconnue')).toMatchObject({
+      'Logements disponibles': '',
+      'Dernière mise à jour de la disponibilité': '',
+    })
   })
 })

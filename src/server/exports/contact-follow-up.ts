@@ -11,6 +11,7 @@ import type { TCsvColumn } from '~/utils/csv'
 export type TContactFollowUpRow = {
   id: number
   residence: string
+  ville: string | null
   gestionnaire: string | null
   administrateurs: string | null
   derniere_connexion: string | null
@@ -19,6 +20,8 @@ export type TContactFollowUpRow = {
   suspension: string | null
   date_suspension: string | null
   suspendue_par: string | null
+  nb_logements_disponibles: number | null
+  derniere_maj_disponibilite: string | null
   nb_recues: number
   derniere_reception: string | null
   nb_traitees: number
@@ -33,6 +36,7 @@ export type TContactFollowUpRow = {
 export const CONTACT_FOLLOW_UP_COLUMNS: TCsvColumn<TContactFollowUpRow>[] = [
   { key: 'id', header: 'ID' },
   { key: 'residence', header: 'Résidence' },
+  { key: 'ville', header: 'Ville' },
   { key: 'gestionnaire', header: 'Gestionnaire' },
   { key: 'administrateurs', header: 'Administrateurs (nom et email)' },
   { key: 'derniere_connexion', header: 'Dernière connexion d’un administrateur' },
@@ -41,6 +45,8 @@ export const CONTACT_FOLLOW_UP_COLUMNS: TCsvColumn<TContactFollowUpRow>[] = [
   { key: 'suspension', header: 'Pause ou suspension' },
   { key: 'date_suspension', header: 'Date de pause ou suspension' },
   { key: 'suspendue_par', header: 'Mise en pause par' },
+  { key: 'nb_logements_disponibles', header: 'Logements disponibles' },
+  { key: 'derniere_maj_disponibilite', header: 'Dernière mise à jour de la disponibilité' },
   { key: 'nb_recues', header: 'Coordonnées reçues' },
   { key: 'derniere_reception', header: 'Dernière réception' },
   { key: 'nb_traitees', header: 'Coordonnées traitées' },
@@ -121,8 +127,14 @@ export const getContactFollowUpRows = async () => {
       WHERE action = 'accommodation.applications_resumed' AND entity_type = 'accommodation'
       GROUP BY entity_id
     ),
+    -- Tamponnée par typologie quand un gestionnaire renseigne une disponibilité : on retient la plus récente.
+    availability_updates AS (
+      SELECT accommodation_id, max(availability_updated_at) AS at FROM accommodation_typology
+      GROUP BY accommodation_id
+    ),
     residences AS (
-      SELECT a.id, a.name, o.name AS owner_name,
+      SELECT a.id, a.name, o.name AS owner_name, ci.name AS city_name,
+        a.nb_available_apartments AS nb_available, au.at AS availability_updated_at,
         (o.contact_mode = ${EOwnerContactMode.CONTACTS} AND a.published AND a.accepts_applications AND a.applications_suspended_at IS NULL) AS active,
         greatest(me.at, r.at) AS activated_at,
         a.applications_suspended_at AS suspended_at,
@@ -133,12 +145,16 @@ export const getContactFollowUpRows = async () => {
       FROM accommodation a
       JOIN owner o ON o.id = a.owner_id
       LEFT JOIN "user" su ON su.id = a.applications_suspended_by_id
+      LEFT JOIN accommodation_address ad ON ad.accommodation_id = a.id AND ad.is_main
+      LEFT JOIN city ci ON ci.id = ad.city_id
+      LEFT JOIN availability_updates au ON au.accommodation_id = a.id
       LEFT JOIN mode_enabled me ON me.owner_id = a.owner_id
       LEFT JOIN resumed r ON r.entity_id = a.id::text
     )
     SELECT
       res.id::int AS id,
       res.name AS residence,
+      res.city_name AS ville,
       res.owner_name AS gestionnaire,
       mbr.labels AS administrateurs,
       ${formatDate('mbr.last_login')} AS derniere_connexion,
@@ -151,6 +167,8 @@ export const getContactFollowUpRows = async () => {
       END AS suspension,
       ${formatDate('res.suspended_at')} AS date_suspension,
       nullif(res.suspended_by, '') AS suspendue_par,
+      res.nb_available AS nb_logements_disponibles,
+      ${formatDate('res.availability_updated_at')} AS derniere_maj_disponibilite,
       coalesce(c.received, 0)::int AS nb_recues,
       ${formatDate('c.last_received')} AS derniere_reception,
       coalesce(c.treated, 0)::int AS nb_traitees,
