@@ -5,7 +5,7 @@ import { useIsModalOpen } from '@codegouvfr/react-dsfr/Modal/useIsModalOpen'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { FC, ReactNode } from 'react'
+import { FC, ReactNode, useEffect } from 'react'
 
 /**
  * Header DSFR, repris de `@codegouvfr/react-dsfr/Header` (v1.32) et réduit à nos usages, pour
@@ -13,6 +13,8 @@ import { FC, ReactNode } from 'react'
  * - RGAA 7.1 : le bouton « Menu » (mobile) expose son état via `aria-expanded` ;
  * - RGAA 9.2 : les liens d'outils sont regroupés dans un `<nav>` nommé, en version bureau
  *   (« Outils ») comme dans le menu mobile (« Menu mobile »).
+ * - HTML valide : `aria-labelledby` du menu est posé au montage, le `div` ne recevant le rôle
+ *   `dialog` du DSFR qu'à l'ouverture.
  */
 type DsfrHeaderProps = {
   brandTop: ReactNode
@@ -42,6 +44,10 @@ export const DsfrHeader: FC<DsfrHeaderProps> = ({
   const menuButtonId = `${id}-menu-button`
   const isMenuOpen = useIsModalOpen({ id: menuModalId, isOpenedByDefault: false })
   const hasMenu = navigation !== undefined || quickAccessItems.length > 0
+
+  useEffect(() => {
+    document.getElementById(menuModalId)?.setAttribute('aria-labelledby', menuButtonId)
+  }, [menuModalId, menuButtonId])
 
   const quickAccessNav = (usecase: 'desktop' | 'mobile') => (
     <nav aria-label={usecase === 'desktop' ? t('toolsNavigation') : t('mobileNavigation')}>
@@ -101,7 +107,7 @@ export const DsfrHeader: FC<DsfrHeaderProps> = ({
           </div>
         </div>
         {hasMenu && (
-          <div className="fr-header__menu fr-modal" id={menuModalId} aria-labelledby={menuButtonId}>
+          <div className="fr-header__menu fr-modal" id={menuModalId}>
             <div className="fr-container">
               <button
                 type="button"

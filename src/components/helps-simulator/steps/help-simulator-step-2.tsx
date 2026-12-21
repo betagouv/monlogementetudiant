@@ -2,11 +2,11 @@
 
 import Checkbox from '@codegouvfr/react-dsfr/Checkbox'
 import { Input } from '@codegouvfr/react-dsfr/Input'
-import { Range } from '@codegouvfr/react-dsfr/Range'
 import { useTranslations } from 'next-intl'
 import { FC } from 'react'
 import { useFormContext } from 'react-hook-form'
 import { type HelpSimulatorFormData } from '~/components/helps-simulator/help-simulator-schema'
+import { Range } from '~/components/ui/range'
 import { RequiredLabel } from '~/components/ui/required-mark'
 
 export const HelpSimulatorStep2: FC = () => {
