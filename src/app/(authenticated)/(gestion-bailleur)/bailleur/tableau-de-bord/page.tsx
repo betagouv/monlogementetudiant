@@ -73,16 +73,8 @@ export default async function TableauDeBordPage({ searchParams }: TableauDeBordP
           >
             <span className="fr-text--center fr-text--xl fr-mb-0">{t('dashboard.testimonial.quote')}</span>
             <div className="fr-flex fr-align-items-center fr-direction-md-row fr-direction-column fr-flex-gap-4v fr-mt-6w fr-position-relative">
-              <Image src={avatarCecilia.src} alt={t('dashboard.testimonial.altText')} priority quality={100} width={56} height={56} />
-              <Image
-                className={styles.avatarYasmine}
-                src={avatarYasmine.src}
-                alt={t('dashboard.testimonial.yasmineAltText')}
-                priority
-                quality={100}
-                width={56}
-                height={56}
-              />
+              <Image src={avatarCecilia.src} alt="" priority quality={100} width={56} height={56} />
+              <Image className={styles.avatarYasmine} src={avatarYasmine.src} alt="" priority quality={100} width={56} height={56} />
               <div>
                 <p className="fr-text--bold fr-mb-0">{t('dashboard.testimonial.author')}</p>
                 <p className="fr-mb-0">{t('dashboard.testimonial.organization')}</p>

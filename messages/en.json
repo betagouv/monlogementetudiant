@@ -1141,7 +1141,7 @@
       },
       "button": "Frequently asked questions"
     },
-    "logoAlt": "{name} logo"
+    "logoAlt": "{name}"
   },
   "notFound": {
     "title": "Page not found",
@@ -1627,8 +1627,7 @@
     "testimonial": {
       "quote": "“Welcome to your Manager Area. Together, we are making the student housing search simpler. 🙂”",
       "author": "Cécilia and Yasmine",
-      "organization": "from Mon Logement Etudiant",
-      "altText": "Profile image of Cécilia and Yasmine, Deployment managers"
+      "organization": "from Mon Logement Etudiant"
     },
     "richTextEditor": {
       "bold": "Bold",
@@ -2272,9 +2271,7 @@
       "testimonial": {
         "quote": "“Welcome to your Manager Area. Together, we are making the student housing search simpler. 🙂”",
         "author": "Cécilia and Yasmine",
-        "organization": "from Mon Logement Etudiant",
-        "altText": "Profile image of Cécilia and Yasmine - Deployment manager",
-        "yasmineAltText": "Yasmine logo"
+        "organization": "from Mon Logement Etudiant"
       },
       "helpSection": {
         "faq": {
@@ -2684,7 +2681,7 @@
         "contactsTitle": "Receive contact details for students to contact back",
         "contactsDescription": "Access the contact details of applicants interested in accommodation and contact them directly by email or phone.",
         "contactsCta": "Receive contacts",
-        "dossierFacileLogoAlt": "Dossier Facile Logo",
+        "dossierFacileLogoAlt": "DossierFacile",
         "dossierFacileTitle": "Enable DossierFacile to be more responsive",
         "dossierFacileDescription": "Receive a complete applicant file: identity document, tax notice, proof of income, etc.",
         "dossierFacileCta": "Receive files with DossierFacile",

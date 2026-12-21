@@ -1141,7 +1141,7 @@
       },
       "button": "Foire aux questions"
     },
-    "logoAlt": "Logo {name}"
+    "logoAlt": "{name}"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -1627,8 +1627,7 @@
     "testimonial": {
       "quote": "« Bienvenue sur votre Espace Gestionnaire. Ensemble, nous rendons la recherche de logement étudiant plus simple. 🙂 »",
       "author": "Cécilia et Yasmine",
-      "organization": "de Mon Logement Etudiant",
-      "altText": "Image de profil de Cécilia et Yasmine Chargées de déploiement"
+      "organization": "de Mon Logement Etudiant"
     },
     "richTextEditor": {
       "bold": "Gras",
@@ -2272,9 +2271,7 @@
       "testimonial": {
         "quote": "« Bienvenue sur votre Espace Gestionnaire. Ensemble, nous rendons la recherche de logement étudiant plus simple. 🙂 »",
         "author": "Cécilia et Yasmine",
-        "organization": "de Mon Logement Etudiant",
-        "altText": "Image de profil de Cécilia et Yasmine - Chargé de déploiement",
-        "yasmineAltText": "Logo Yasmine"
+        "organization": "de Mon Logement Etudiant"
       },
       "helpSection": {
         "faq": {
@@ -2684,7 +2681,7 @@
         "contactsTitle": "Recevez les coordonnées d'étudiants à recontacter",
         "contactsDescription": "Accédez aux coordonnées des candidats intéressés par un logement et recontactez-les directement par e-mail ou par téléphone.",
         "contactsCta": "Recevoir les contacts",
-        "dossierFacileLogoAlt": "Dossier Facile Logo",
+        "dossierFacileLogoAlt": "DossierFacile",
         "dossierFacileTitle": "Activez DossierFacile pour gagner en réactivité",
         "dossierFacileDescription": "Recevez un dossier complet des candidats : pièce d'identité, avis d'imposition, justificatifs de ressources, etc.",
         "dossierFacileCta": "Recevoir les dossiers avec DossierFacile",

@@ -12,18 +12,20 @@ export const HeroSection = async () => {
       <div className="fr-container">
         <div className={clsx('fr-pt-4w fr-pt-md-8w fr-pb-md-8w', styles.heroContent)}>
           <h1 className={styles.heroTitle}>
-            {tHome('hero.title')}
+            <span className={styles.textBackdrop}>{tHome('hero.title')}</span>
             <br />
-            {tHome('hero.titleHighlight')}
+            <span className={styles.textBackdrop}>{tHome('hero.titleHighlight')}</span>
           </h1>
           <div className={styles.heroSearchContainer}>
             <HeroSearchBar />
           </div>
           <p className="fr-mb-0 fr-text-default--grey">
-            {tHome.rich('hero.counter', {
-              count: stats.logements,
-              strong: (chunks) => <strong className="fr-text-title--grey fr-text--bold">{chunks}</strong>,
-            })}
+            <span className={styles.textBackdrop}>
+              {tHome.rich('hero.counter', {
+                count: stats.logements,
+                strong: (chunks) => <strong className="fr-text-title--grey fr-text--bold">{chunks}</strong>,
+              })}
+            </span>
           </p>
         </div>
       </div>
