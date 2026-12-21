@@ -19,7 +19,9 @@ import { AccommodationVirtualTour } from '~/app/(public)/trouver-un-logement-etu
 import { AccommodationCrousAlert } from '~/components/accommodation/accommodation-crous-alert'
 import { AccommodationImages } from '~/components/accommodation/accommodation-images'
 import { NearbyAccommodations } from '~/components/accommodation/nearby-accommodations'
+import { AccommodationStickyBar } from '~/components/accommodation/sticky-bar/accommodation-sticky-bar'
 import { SaveAccommodationFavoriteButton } from '~/components/favorites/save-accommodation-favorite-button'
+import { getAvailabilityTitle } from '~/components/find-student-accomodation/owner-details/get-availability-title'
 import { OwnerDetails } from '~/components/find-student-accomodation/owner-details/owner-details'
 import { OwnerLandingLink } from '~/components/find-student-accomodation/owner-landing-link'
 import { JsonLd } from '~/components/seo/json-ld'
@@ -35,6 +37,9 @@ import { getAccommodationBreadcrumbItems, getAccommodationLodgingData } from './
 import { getAccommodationPageContext } from './get-accommodation-page-context'
 import styles from './logement.module.css'
 import { NearbyEtablissementsSection } from './nearby-etablissements-section'
+
+const STICKY_BAR_GALLERY_END_ID = 'fin-galerie'
+const OFFER_BLOCK_ID = 'offre-residence'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
@@ -83,6 +88,19 @@ export default async function AccommodationPage({ params }: { params: Promise<{ 
   // ne sont pas affichées.
   const displayedNbAvailable = accommodation.isCrous ? null : nbAvailable
   const ownerLandingUrl = owner?.landingUrl ?? null
+  const contactMode = owner?.contactMode ?? EOwnerContactMode.NONE
+  const ownerUrl = externalUrl || owner?.url
+  const stickyBarTitle = await getAvailabilityTitle({
+    isCrous: accommodation.isCrous ?? false,
+    nbAvailable: displayedNbAvailable,
+    nbTotalApartments: accommodation.nbTotalApartments ?? null,
+  })
+  const stickyBarAction =
+    displayedNbAvailable === 0
+      ? ({ type: 'createAlert' } as const)
+      : ownerUrl && contactMode === EOwnerContactMode.NONE
+        ? ({ type: 'externalOffer', href: ownerUrl } as const)
+        : ({ type: 'offerAnchor' } as const)
   const cityFormatted = formatCityWithPreposition(locale, 'à', city)
   const breadCrumbTitle = commonT('breadcrumbs.accommodationTitle', { name, cityFormatted })
   const isRSJAorFJT =
@@ -146,6 +164,7 @@ export default async function AccommodationPage({ params }: { params: Promise<{ 
         <div className={styles.container}>
           <div className={styles.infosContainer}>
             {imagesUrls && imagesUrls.length > 0 && <AccommodationImages images={imagesUrls} title={name} />}
+            <div id={STICKY_BAR_GALLERY_END_ID} />
             <div className={styles.section}>
               {accommodation.residenceType && isRSJAorFJT && (
                 <span className={clsx(styles.accommodationType, 'fr-text--bold fr-text--uppercase')}>
@@ -194,29 +213,40 @@ export default async function AccommodationPage({ params }: { params: Promise<{ 
           </div>
           <div className="fr-hidden-sm">{<AccommodationMap positions={mapPositions} />}</div>
           <div className={clsx('fr-mt-2w fr-mt-md-0 fr-px-2w fr-px-md-0', styles.stickyColumn)}>
-            <OwnerDetails
-              updatedAt={getDisplayedUpdateDate(accommodation.typologies, updatedAt)}
-              phoneNumber={accommodation.phoneNumber}
-              isCrous={accommodation.isCrous ?? false}
-              acceptWaitingList={acceptWaitingList}
-              rejectsOverMaxAge={accommodation.rejectsOverMaxAge ?? false}
-              owner={owner}
-              nbAvailable={displayedNbAvailable}
-              nbTotalApartments={accommodation.nbTotalApartments ?? null}
-              externalUrl={externalUrl}
-              title={name}
-              location={city}
-              slug={slug}
-              isAuthenticated={!!user}
-              user={user}
-              accommodationSlug={slug}
-              availableApartmentTypes={getAvailableApartmentTypes(accommodation.typologies)}
-              contactMode={owner?.contactMode ?? EOwnerContactMode.NONE}
-            />
+            <div id={OFFER_BLOCK_ID} className={styles.offerBlock}>
+              <OwnerDetails
+                updatedAt={getDisplayedUpdateDate(accommodation.typologies, updatedAt)}
+                phoneNumber={accommodation.phoneNumber}
+                isCrous={accommodation.isCrous ?? false}
+                acceptWaitingList={acceptWaitingList}
+                rejectsOverMaxAge={accommodation.rejectsOverMaxAge ?? false}
+                owner={owner}
+                nbAvailable={displayedNbAvailable}
+                nbTotalApartments={accommodation.nbTotalApartments ?? null}
+                externalUrl={externalUrl}
+                title={name}
+                location={city}
+                slug={slug}
+                isAuthenticated={!!user}
+                user={user}
+                accommodationSlug={slug}
+                availableApartmentTypes={getAvailableApartmentTypes(accommodation.typologies)}
+                contactMode={contactMode}
+              />
+            </div>
             <NearbyAccommodations nearbyAccommodations={nearbyAccommodations} accommodation={accommodation} />
           </div>
         </div>
       </div>
+      <AccommodationStickyBar
+        title={stickyBarTitle}
+        managerName={owner?.name}
+        action={stickyBarAction}
+        isAuthenticated={!!user}
+        slug={slug}
+        galleryEndId={STICKY_BAR_GALLERY_END_ID}
+        offerBlockId={OFFER_BLOCK_ID}
+      />
     </HydrationBoundary>
   )
 }

@@ -7,6 +7,7 @@ import { getLocale, getTranslations } from 'next-intl/server'
 import { SaveAccommodationFavoriteButton } from '~/components/favorites/save-accommodation-favorite-button'
 import { ConsultOfferButton } from '~/components/find-student-accomodation/owner-details/consult-offer-button'
 import { DossierFacileLinkButton } from '~/components/find-student-accomodation/owner-details/dossier-facile-candidate-button'
+import { getAvailabilityTitle } from '~/components/find-student-accomodation/owner-details/get-availability-title'
 import { OwnerDetailsActions } from '~/components/find-student-accomodation/owner-details/owner-details-actions'
 import { OwnerDetailsAlert } from '~/components/find-student-accomodation/owner-details/owner-details-alert'
 import { ReportErrorButton } from '~/components/find-student-accomodation/owner-details/report-error-modal'
@@ -68,15 +69,7 @@ export const OwnerDetails = async ({
     contactMode === EOwnerContactMode.CONTACTS && acceptsContactRequests({ nbAvailableApartments: nbAvailable, acceptWaitingList })
   const consultOfferPriority = showContactRequest ? 'secondary' : !isAuthenticated || !isDossierFacile ? 'primary' : 'tertiary'
 
-  // Crous : les disponibilités ne sont publiées que sur trouverunlogement.lescrous.fr, on affiche la taille du parc.
-  const availabilityTitle =
-    isCrous && nbTotalApartments
-      ? t('sidebar.totalCount', { count: nbTotalApartments })
-      : nbAvailable === null
-        ? t('unknownAvailability')
-        : nbAvailable === 0
-          ? t('sidebar.noneAvailable')
-          : t('sidebar.availableCount', { count: nbAvailable })
+  const availabilityTitle = await getAvailabilityTitle({ isCrous, nbAvailable, nbTotalApartments })
 
   return (
     <div className={styles.sidebarCard}>

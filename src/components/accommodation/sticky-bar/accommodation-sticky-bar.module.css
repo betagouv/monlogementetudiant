@@ -1,0 +1,47 @@
+.bar {
+  align-items: center;
+  animation: slide-up 0.2s ease-out;
+  background-color: var(--background-default-grey);
+  bottom: 0;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.12);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  left: 0;
+  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+  position: fixed;
+  right: 0;
+  z-index: 750;
+}
+
+.infos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.manager {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.button {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}

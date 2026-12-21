@@ -194,3 +194,7 @@
 .descriptionSection > :last-child {
   margin-bottom: 0;
 }
+
+.offerBlock {
+  scroll-margin-top: 1rem;
+}
