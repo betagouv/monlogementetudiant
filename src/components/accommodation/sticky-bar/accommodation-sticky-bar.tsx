@@ -64,7 +64,9 @@ export const AccommodationStickyBar = ({
     <div className={clsx(styles.bar, 'fr-hidden-md')}>
       <div className={styles.infos}>
         <span className="fr-text--sm fr-text--bold fr-mb-0">{title}</span>
-        {managerName && <span className={clsx(styles.manager, 'fr-text--xs fr-text-mention--grey fr-mb-0')}>{t('proposedBy', { managerName })}</span>}
+        {managerName && (
+          <span className={clsx(styles.manager, 'fr-text--xs fr-text-mention--grey fr-mb-0')}>{t('proposedBy', { managerName })}</span>
+        )}
       </div>
       {action.type === 'createAlert' &&
         (isAuthenticated ? (
