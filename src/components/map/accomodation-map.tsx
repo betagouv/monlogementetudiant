@@ -64,6 +64,7 @@ const useStyles = tss.create({
       height: '300px',
     },
     height: '300px',
+    isolation: 'isolate',
     width: '100%',
   },
 })
