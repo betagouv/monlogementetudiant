@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { confirmFromEmail } from '~/server/bailleur/availability-email-confirmation'
 import { runAvailabilityMonthlyRecap } from '~/server/bailleur/availability-recap'
-import { runInactivityCheck } from '~/server/bailleur/inactivity-suspension'
+import { resumeIfResolved, runInactivityCheck } from '~/server/bailleur/inactivity-suspension'
 import { runStaleAvailabilityReset } from '~/server/bailleur/stale-availability-reset'
 import { reminderEmails } from '~/server/db/schema/reminder-emails'
 import { DAY_MS } from '~/utils/time'
@@ -272,6 +272,23 @@ describe('runStaleAvailabilityReset — bailleurs avec parcours', () => {
     expect(row.nbAvailableApartments).toBeNull()
     expect(row.staleAvailabilityWarnedAt).toBeNull()
     expect(row.applicationsSuspensionReason).toBe(reason)
+  })
+
+  it('la levée automatique d’une suspension relance le cycle alerte → suspension sur les disponibilités', async () => {
+    await getTestDb()
+      .update(accommodations)
+      .set({ applicationsSuspendedAt: daysAgo(20), applicationsSuspensionReason: 'unprocessed_applications' })
+      .where(eq(accommodations.id, res.id))
+    await stampAvailability(daysAgo(30))
+    await runStaleAvailabilityReset()
+
+    await resumeIfResolved(res.id, daysAhead(2))
+    expect((await readResidence()).applicationsSuspendedAt).toBeNull()
+
+    await runInactivityCheck({ now: daysAhead(7) })
+    const row = await readResidence()
+    expect(row.applicationsSuspendedAt).toBeNull()
+    expect(row.staleAvailabilityWarnedAt).not.toBeNull()
   })
 })
 
