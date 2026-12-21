@@ -40,6 +40,7 @@ export default async function ScholarshipSurveyPage({ searchParams }: PageProps)
       <Alert severity="info" small={false} title={t('whyTitle')} description={t('whyDescription')} className="fr-mb-4w" />
 
       <ScholarshipSurveyForm
+        key={awaitedSearchParams.ownerId ?? 'self'}
         ownerId={awaitedSearchParams.ownerId ? Number(awaitedSearchParams.ownerId) : undefined}
         schoolYear={SCHOLARSHIP_SURVEY_SCHOOL_YEAR}
       />

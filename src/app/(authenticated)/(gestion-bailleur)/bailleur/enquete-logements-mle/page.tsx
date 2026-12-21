@@ -51,6 +51,7 @@ export default async function PlacementSurveyPage({ searchParams }: PageProps) {
       <Alert severity="info" small={false} title={t('whyTitle')} description={t('whyDescription')} className="fr-mb-4w" />
 
       <PlacementSurveyForm
+        key={awaitedSearchParams.ownerId ?? 'self'}
         ownerId={awaitedSearchParams.ownerId ? Number(awaitedSearchParams.ownerId) : undefined}
         schoolYear={PLACEMENT_SURVEY_SCHOOL_YEAR}
       />
