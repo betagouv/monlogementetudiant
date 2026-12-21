@@ -311,6 +311,11 @@
       "cityGuideTitle": "Prepare your student life {cityFormatted}",
       "cityGuideCta": "Learn more about {city}"
     },
+    "stickyBar": {
+      "proposedBy": "Offered by {managerName}",
+      "seeOffer": "See the offer",
+      "createAlert": "Create an alert"
+    },
     "sidebar": {
       "updatedAt": "Updated on {date}",
       "proposedByManager": "Student accommodation offered by <manager>{managerName}</manager>",
