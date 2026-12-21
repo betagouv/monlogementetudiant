@@ -96,7 +96,7 @@ describe('budgetSimulation.save', () => {
     expect(result).toEqual(baseInputs)
   })
 
-  it('deux saves successifs mettent à jour la même version (autosave)', async () => {
+  it('chaque enregistrement volontaire ouvre une nouvelle version, la précédente reste en historique', async () => {
     await createUser({ id: 'test-user-id' })
 
     await authenticatedCaller.budgetSimulation.save(baseInputs)
@@ -105,43 +105,13 @@ describe('budgetSimulation.save', () => {
       monthlyExpenses: { ...baseInputs.monthlyExpenses, housing: 610 },
     })
 
+    const versions = await getTestDb().select().from(budgetSimulations).where(eq(budgetSimulations.userId, 'test-user-id'))
+    expect(versions).toHaveLength(2)
+    expect(versions.some((v) => v.inputs.monthlyExpenses.housing === baseInputs.monthlyExpenses.housing)).toBe(true)
+
+    // Le get renvoie la version la plus récente.
     const result = await authenticatedCaller.budgetSimulation.get()
     expect(result?.monthlyExpenses.housing).toBe(610)
-
-    const versions = await getTestDb().select().from(budgetSimulations).where(eq(budgetSimulations.userId, 'test-user-id'))
-    expect(versions).toHaveLength(1)
-  })
-
-  it('reset ouvre une nouvelle version, la précédente reste en historique', async () => {
-    await createUser({ id: 'test-user-id' })
-    const db = getTestDb()
-
-    await authenticatedCaller.budgetSimulation.save({
-      ...baseInputs,
-      monthlyExpenses: { ...baseInputs.monthlyExpenses, housing: 610 },
-    })
-    await authenticatedCaller.budgetSimulation.reset(baseInputs)
-
-    const versions = await db
-      .select()
-      .from(budgetSimulations)
-      .where(eq(budgetSimulations.userId, 'test-user-id'))
-      .orderBy(desc(budgetSimulations.updatedAt))
-    expect(versions).toHaveLength(2)
-
-    // Le get renvoie la nouvelle version (vierge) ; l'ancienne valeur est conservée en base.
-    const result = await authenticatedCaller.budgetSimulation.get()
-    expect(result?.monthlyExpenses.housing).toBe(baseInputs.monthlyExpenses.housing)
-    expect(versions.some((v) => v.inputs.monthlyExpenses.housing === 610)).toBe(true)
-
-    // L'autosave qui suit met à jour la nouvelle version, pas l'ancienne.
-    await authenticatedCaller.budgetSimulation.save({
-      ...baseInputs,
-      monthlyExpenses: { ...baseInputs.monthlyExpenses, housing: 700 },
-    })
-    const after = await db.select().from(budgetSimulations).where(eq(budgetSimulations.userId, 'test-user-id'))
-    expect(after).toHaveLength(2)
-    expect((await authenticatedCaller.budgetSimulation.get())?.monthlyExpenses.housing).toBe(700)
   })
 
   it('rejects a negative amount', async () => {
@@ -169,5 +139,62 @@ describe('budgetSimulation.save', () => {
     const second = await authenticatedCaller2.budgetSimulation.get()
     expect(first?.monthlyIncomes.salary).toBe(451)
     expect(second?.monthlyIncomes.salary).toBe(900)
+  })
+})
+
+describe('budgetSimulation.autosave', () => {
+  it('requires authentication', async () => {
+    await expect(caller.budgetSimulation.autosave(baseInputs)).rejects.toThrow('UNAUTHORIZED')
+  })
+
+  it('crée une première version quand aucune simulation n’existe', async () => {
+    await createUser({ id: 'test-user-id' })
+
+    await authenticatedCaller.budgetSimulation.autosave(baseInputs)
+
+    expect(await authenticatedCaller.budgetSimulation.get()).toEqual(baseInputs)
+  })
+
+  it('deux autosaves successifs mettent à jour la même version', async () => {
+    await createUser({ id: 'test-user-id' })
+
+    await authenticatedCaller.budgetSimulation.autosave(baseInputs)
+    await authenticatedCaller.budgetSimulation.autosave({
+      ...baseInputs,
+      monthlyExpenses: { ...baseInputs.monthlyExpenses, housing: 610 },
+    })
+
+    const result = await authenticatedCaller.budgetSimulation.get()
+    expect(result?.monthlyExpenses.housing).toBe(610)
+
+    const versions = await getTestDb().select().from(budgetSimulations).where(eq(budgetSimulations.userId, 'test-user-id'))
+    expect(versions).toHaveLength(1)
+  })
+
+  it('après un enregistrement (ou une réinitialisation), l’autosave met à jour la nouvelle version, pas l’ancienne', async () => {
+    await createUser({ id: 'test-user-id' })
+    const db = getTestDb()
+
+    await authenticatedCaller.budgetSimulation.autosave({
+      ...baseInputs,
+      monthlyExpenses: { ...baseInputs.monthlyExpenses, housing: 610 },
+    })
+    await authenticatedCaller.budgetSimulation.save(baseInputs)
+
+    const versions = await db
+      .select()
+      .from(budgetSimulations)
+      .where(eq(budgetSimulations.userId, 'test-user-id'))
+      .orderBy(desc(budgetSimulations.updatedAt))
+    expect(versions).toHaveLength(2)
+
+    await authenticatedCaller.budgetSimulation.autosave({
+      ...baseInputs,
+      monthlyExpenses: { ...baseInputs.monthlyExpenses, housing: 700 },
+    })
+    const after = await db.select().from(budgetSimulations).where(eq(budgetSimulations.userId, 'test-user-id'))
+    expect(after).toHaveLength(2)
+    expect(after.some((v) => v.inputs.monthlyExpenses.housing === 610)).toBe(true)
+    expect((await authenticatedCaller.budgetSimulation.get())?.monthlyExpenses.housing).toBe(700)
   })
 })

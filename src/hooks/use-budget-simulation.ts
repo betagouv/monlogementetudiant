@@ -7,18 +7,26 @@ interface UseSaveBudgetSimulationOptions {
   silent?: boolean
 }
 
-export const useSaveBudgetSimulation = (options?: UseSaveBudgetSimulationOptions) => {
-  const t = useTranslations('budgetSimulator.summary')
+const useInvalidateBudgetSimulation = () => {
   const queryClient = useQueryClient()
   const trpc = useTRPC()
+
+  return async () => {
+    await queryClient.invalidateQueries({ queryKey: trpc.budgetSimulation.get.queryKey() })
+    await queryClient.invalidateQueries({ queryKey: trpc.student.todoStatus.queryKey() })
+  }
+}
+
+/** Enregistrement volontaire : ouvre une nouvelle version, la précédente reste en historique. */
+export const useSaveBudgetSimulation = (options?: UseSaveBudgetSimulationOptions) => {
+  const t = useTranslations('budgetSimulator.summary')
+  const trpc = useTRPC()
+  const invalidate = useInvalidateBudgetSimulation()
 
   const { mutateAsync, isPending } = useMutation(
     trpc.budgetSimulation.save.mutationOptions({
       onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.budgetSimulation.get.queryKey(),
-        })
-        await queryClient.invalidateQueries({ queryKey: trpc.student.todoStatus.queryKey() })
+        await invalidate()
         if (!options?.silent) {
           createToast({
             priority: 'success',
@@ -39,4 +47,25 @@ export const useSaveBudgetSimulation = (options?: UseSaveBudgetSimulationOptions
     mutateAsync,
     isLoading: isPending,
   }
+}
+
+/** Sauvegarde automatique de l'espace étudiant : met à jour la version courante. */
+export const useAutosaveBudgetSimulation = () => {
+  const t = useTranslations('budgetSimulator.summary')
+  const trpc = useTRPC()
+  const invalidate = useInvalidateBudgetSimulation()
+
+  const { mutateAsync } = useMutation(
+    trpc.budgetSimulation.autosave.mutationOptions({
+      onSuccess: invalidate,
+      onError: (error) => {
+        createToast({
+          priority: 'error',
+          message: error.message || t('saveErrorToast'),
+        })
+      },
+    }),
+  )
+
+  return { mutateAsync }
 }

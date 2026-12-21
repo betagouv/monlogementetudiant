@@ -14,7 +14,7 @@ export function ResetBudgetButton() {
   const queryClient = useQueryClient()
 
   const { mutate, isPending } = useMutation(
-    trpc.budgetSimulation.reset.mutationOptions({
+    trpc.budgetSimulation.save.mutationOptions({
       onSuccess: async () => {
         setState(DEFAULT_BUDGET_SIMULATOR_STATE)
         await queryClient.invalidateQueries({ queryKey: trpc.budgetSimulation.get.queryKey() })
