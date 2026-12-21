@@ -55,6 +55,8 @@ async function findCandidates(ownerSlug?: string) {
       createdAt: accommodations.createdAt,
       acceptsApplications: accommodations.acceptsApplications,
       published: accommodations.published,
+      suspendedAt: accommodations.applicationsSuspendedAt,
+      suspensionReason: accommodations.applicationsSuspensionReason,
       warnedAt: accommodations.staleAvailabilityWarnedAt,
       reminderExpiredAt: accommodations.availabilityReminderExpiredAt,
       ownerId: owners.id,
@@ -68,6 +70,10 @@ async function findCandidates(ownerSlug?: string) {
     .innerJoin(owners, eq(owners.id, accommodations.ownerId))
     .where(and(...conditions))
 }
+
+/** Une résidence suspendue pour une autre raison n'est plus alertée par le suivi des candidatures. */
+const warnedByInactivityCheck = (residence: Candidate) =>
+  inInactivityScope(residence) && (residence.suspendedAt === null || residence.suspensionReason === 'stale_availability')
 
 const ACTIVITY_ACTIONS = {
   warn: 'accommodation.availability_reset_warned',
@@ -118,7 +124,7 @@ async function applyAction(residence: Candidate, action: Exclude<AvailabilityRes
         .set({ availabilityResetAt: now, availabilityReminderExpiredAt: now })
         .where(eq(accommodations.id, residence.id))
       // Hors suivi des candidatures, plus rien à alerter ; sinon l'alerte porte la suspension en cours.
-      if (!inInactivityScope(residence)) {
+      if (!warnedByInactivityCheck(residence)) {
         await tx.update(accommodations).set({ staleAvailabilityWarnedAt: null }).where(eq(accommodations.id, residence.id))
       }
       return true
@@ -152,7 +158,7 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
             reminderExpiredAt: residence.reminderExpiredAt,
           }),
           warnedAt: residence.warnedAt,
-          inInactivityScope: inInactivityScope(residence),
+          inInactivityScope: warnedByInactivityCheck(residence),
         },
         now,
       ),
@@ -177,7 +183,9 @@ export async function runStaleAvailabilityReset(options: StaleAvailabilityResetO
   }
   if (options.dryRun) return result
 
-  const toNotifyReset = plans.filter(({ residence, action }) => action === 'reset' && !inInactivityScope(residence)).map((p) => p.residence)
+  const toNotifyReset = plans
+    .filter(({ residence, action }) => action === 'reset' && !warnedByInactivityCheck(residence))
+    .map((p) => p.residence)
   const resetNotices = await recapResidencesByIds(toNotifyReset.map((r) => r.id))
 
   const warned: Candidate[] = []

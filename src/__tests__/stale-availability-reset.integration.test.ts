@@ -252,6 +252,27 @@ describe('runStaleAvailabilityReset — bailleurs avec parcours', () => {
     await runInactivityCheck({ now: daysAhead(8) })
     expect((await readResidence()).applicationsSuspendedAt).not.toBeNull()
   })
+
+  it.each(['manual', 'unprocessed_applications'] as const)('alerte puis réinitialise une résidence suspendue (%s)', async (reason) => {
+    await getTestDb()
+      .update(accommodations)
+      .set({ applicationsSuspendedAt: daysAgo(20), applicationsSuspensionReason: reason })
+      .where(eq(accommodations.id, res.id))
+    await stampAvailability(daysAgo(30))
+
+    await runInactivityCheck()
+    expect(await runStaleAvailabilityReset()).toMatchObject({ warned: 1 })
+    expect(resetWarningEmail).toHaveBeenCalledOnce()
+
+    await runInactivityCheck({ now: daysAhead(7) })
+    expect(await runStaleAvailabilityReset({ now: daysAhead(7) })).toMatchObject({ reset: 1 })
+    expect(resetDoneEmail).toHaveBeenCalledOnce()
+
+    const row = await readResidence()
+    expect(row.nbAvailableApartments).toBeNull()
+    expect(row.staleAvailabilityWarnedAt).toBeNull()
+    expect(row.applicationsSuspensionReason).toBe(reason)
+  })
 })
 
 describe('confirmation des disponibilités depuis l’e-mail', () => {
