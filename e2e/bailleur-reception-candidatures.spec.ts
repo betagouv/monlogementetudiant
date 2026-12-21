@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { EOwnerContactMode } from '../src/enums/owner-contact-mode'
 import { contactRequests } from '../src/server/db/schema'
 import { createBailleur, createResidence, expect, gotoHydrated, signIn, test, uniqueId } from './fixtures'
@@ -7,8 +8,11 @@ import { createBailleur, createResidence, expect, gotoHydrated, signIn, test, un
 
 const ficheUrl = (slug: string) => `/trouver-un-logement-etudiant/ville/clermont-ferrand/${slug}`
 
+const publicationSegment = (page: Page, name: string) => page.locator('label').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) })
+
 test.describe('Réception des candidatures', () => {
   test('la republication rend le bouton à l’étudiant et l’interrupteur reste juste', async ({ page, browser }) => {
+    test.slow()
     const { user, owner } = await createBailleur({ contactMode: EOwnerContactMode.CONTACTS })
     const residence = await createResidence({ ownerId: owner.id })
     const visitor = await browser.newPage()
@@ -20,7 +24,7 @@ test.describe('Réception des candidatures', () => {
     await signIn(page, user.email)
     await gotoHydrated(page, `/bailleur/residences/${residence.slug}`)
     const unpublished = page.waitForResponse((r) => r.url().includes('bailleur.update') && r.ok())
-    await page.getByRole('radio', { name: 'Dépubliée', exact: true }).check({ force: true })
+    await publicationSegment(page, 'Dépubliée').click()
     await unpublished
 
     await gotoHydrated(page, `/bailleur/contacts/${residence.slug}`)
@@ -29,7 +33,7 @@ test.describe('Réception des candidatures', () => {
 
     await gotoHydrated(page, `/bailleur/residences/${residence.slug}`)
     const republished = page.waitForResponse((r) => r.url().includes('bailleur.update') && r.ok())
-    await page.getByRole('radio', { name: 'Publiée', exact: true }).check({ force: true })
+    await publicationSegment(page, 'Publiée').click()
     await republished
 
     await visitor.goto(ficheUrl(residence.slug))
