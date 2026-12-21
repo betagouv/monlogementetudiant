@@ -1,0 +1,11 @@
+import { env } from '~/server/env'
+
+/** Templates Brevo des relances gestionnaires : seuls leurs événements sont conservés. */
+export const REMINDER_TEMPLATE_IDS: readonly number[] = [
+  env.BREVO_TEMPLATE_AVAILABILITY_MONTHLY_RECAP,
+  env.BREVO_TEMPLATE_AVAILABILITY_RESET_WARNING,
+  env.BREVO_TEMPLATE_AVAILABILITY_RESET_DONE,
+  env.BREVO_TEMPLATE_APPLICATIONS_INACTIVITY_WARNING,
+  env.BREVO_TEMPLATE_APPLICATIONS_AUTO_SUSPENDED,
+  env.BREVO_TEMPLATE_APPLICATIONS_STALE_AVAILABILITY_SUSPENDED,
+].map(Number)

@@ -10,7 +10,7 @@ import { AdminClientPagination } from '~/components/administration/admin-client-
 import { AdminDataTable } from '~/components/administration/admin-data-table'
 import { EReminderType, REMINDER_TYPE_LABELS } from '~/enums/reminder-email'
 import { useAdminReminderEmails } from '~/hooks/use-admin-reminders'
-import type { TBrevoEmailStatus } from '~/server/services/brevo-reminders'
+import type { TBrevoEmailStatus } from '~/server/reminders/email-status'
 import { formatDateTime, formatDelay } from '~/utils/format-admin'
 import styles from '../../../app/(authenticated)/administration/administration.module.css'
 import { EfficacyHelpModal } from './efficacy-help-modal'
@@ -158,7 +158,8 @@ export const SentEmailsTab = ({ from, to, page, type, search, onTypeChange, onPa
       </div>
       <div className="fr-mb-3w">
         <p className="fr-text--sm fr-text-mention--grey fr-mb-1v">
-          L&apos;efficacité n&apos;est mesurée que pour les relances envoyées depuis la mise en ligne de cet écran.
+          Seules les relances envoyées depuis la mise en ligne de cet écran sont listées. Leur statut (délivré, ouvert…) est transmis par
+          Brevo au fil de l&apos;eau.
         </p>
         <EfficacyHelpModal />
       </div>

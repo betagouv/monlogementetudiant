@@ -10,6 +10,7 @@ import { backfillBrevoContacts } from './commands/backfill-brevo-contacts'
 import { backfillBrevoOwners } from './commands/backfill-brevo-owners'
 import { backfillCacheControl } from './commands/backfill-cache-control'
 import { backfillGeocoding } from './commands/backfill-geocoding'
+import { backfillReminderEventsCommand } from './commands/backfill-reminder-events'
 import { backupDb } from './commands/backup-db'
 import { captureAvailabilitySnapshotCommand } from './commands/capture-availability-snapshot'
 import { captureMonthlyMetrics } from './commands/capture-monthly-metrics'
@@ -259,6 +260,17 @@ program
   .option('--dry-run', 'Simuler sans enfiler de jobs')
   .option('--verbose', 'Afficher le nombre de jobs candidats')
   .action((opts) => backfillAlertJobsCommand(opts))
+
+program
+  .command('backfill-reminder-events')
+  .description(
+    'Rattrape depuis l’API Brevo les statuts (remis, ouvert…) des relances envoyées avant le webhook ; lent : 5 requêtes Brevo par minute',
+  )
+  .option('--from <date>', 'Début AAAA-MM-JJ (défaut : première relance enregistrée)')
+  .option('--to <date>', 'Fin AAAA-MM-JJ (défaut : aujourd’hui)')
+  .option('--dry-run', 'Lire Brevo sans écrire en base')
+  .option('--verbose', 'Afficher chaque page lue')
+  .action((opts) => backfillReminderEventsCommand(opts))
 
 program
   .command('detect-alert-jobs')

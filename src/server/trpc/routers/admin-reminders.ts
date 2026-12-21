@@ -1,35 +1,23 @@
 import { TRPCError } from '@trpc/server'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { EReminderType, ZReminderType } from '~/enums/reminder-email'
+import { type EReminderType, ZReminderType } from '~/enums/reminder-email'
 import { db } from '~/server/db'
 import { user } from '~/server/db/schema/auth'
 import { brevoUnblockEvents } from '~/server/db/schema/brevo-unblock'
 import { owners } from '~/server/db/schema/owners'
-import { env } from '~/server/env'
+import { reminderEmailEvents, reminderEmails } from '~/server/db/schema/reminder-emails'
+import { emailStatus, type TBrevoEmailStatus } from '~/server/reminders/email-status'
 import { loadReminderEfficacy } from '~/server/reminders/load-reminder-efficacy'
 import type { TReminderEfficacyStatus } from '~/server/reminders/reminder-efficacy'
-import {
-  BLOCKED_REASONS,
-  fetchBlockedContacts,
-  fetchReminderMessages,
-  isBlockedReason,
-  type TBrevoEmailStatus,
-} from '~/server/services/brevo-reminders'
+import { BLOCKED_REASONS, fetchBlockedContacts, isBlockedReason } from '~/server/services/brevo-reminders'
 import { adminProcedure, createTRPCRouter } from '../init'
 
 const PAGE_SIZE = 25
 
 const BREVO_ERROR_MESSAGE = 'Impossible de joindre Brevo, réessayez plus tard.'
 
-const TEMPLATE_TYPES: [number, EReminderType][] = [
-  [Number(env.BREVO_TEMPLATE_AVAILABILITY_MONTHLY_RECAP), EReminderType.AVAILABILITY_MONTHLY_RECAP],
-  [Number(env.BREVO_TEMPLATE_AVAILABILITY_RESET_WARNING), EReminderType.AVAILABILITY_RESET_WARNING],
-  [Number(env.BREVO_TEMPLATE_AVAILABILITY_RESET_DONE), EReminderType.AVAILABILITY_RESET_DONE],
-  [Number(env.BREVO_TEMPLATE_APPLICATIONS_INACTIVITY_WARNING), EReminderType.APPLICATIONS_INACTIVITY_WARNING],
-  [Number(env.BREVO_TEMPLATE_APPLICATIONS_AUTO_SUSPENDED), EReminderType.APPLICATIONS_AUTO_SUSPENDED],
-  [Number(env.BREVO_TEMPLATE_APPLICATIONS_STALE_AVAILABILITY_SUSPENDED), EReminderType.APPLICATIONS_AUTO_SUSPENDED],
-]
+const DAY_MS = 86_400_000
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -70,6 +58,38 @@ const loadRecipients = async (emails: string[]): Promise<Map<string, TRecipient>
   return recipients
 }
 
+/**
+ * Relances enregistrées à l'envoi (`reminder_email`) et leurs événements Brevo reçus par webhook
+ * (`reminder_email_event`). Aucune requête vers Brevo : l'API d'événements est limitée à quelques
+ * requêtes par minute, qu'un affichage de cet écran suffisait à épuiser.
+ */
+const loadSentReminders = async ({ from, to, type }: { from: string; to: string; type?: EReminderType }) => {
+  const start = new Date(`${from}T00:00:00.000Z`)
+  const end = new Date(new Date(`${to}T00:00:00.000Z`).getTime() + DAY_MS)
+  const rows = await db
+    .select({
+      messageId: reminderEmails.messageId,
+      type: reminderEmails.type,
+      email: sql<string>`lower(${reminderEmails.recipientEmail})`,
+      sentAt: reminderEmails.sentAt,
+      userName: sql<string | null>`coalesce(nullif(trim(concat_ws(' ', ${user.firstname}, ${user.lastname})), ''), ${user.name})`,
+      ownerId: owners.id,
+      ownerName: owners.name,
+      events: sql<
+        string[]
+      >`coalesce(array_agg(${reminderEmailEvents.event}) filter (where ${reminderEmailEvents.event} is not null), '{}')`,
+    })
+    .from(reminderEmails)
+    .leftJoin(user, eq(user.id, reminderEmails.userId))
+    .leftJoin(owners, eq(owners.id, reminderEmails.ownerId))
+    .leftJoin(reminderEmailEvents, eq(reminderEmailEvents.messageId, reminderEmails.messageId))
+    .where(and(gte(reminderEmails.sentAt, start), lt(reminderEmails.sentAt, end), type ? eq(reminderEmails.type, type) : undefined))
+    .groupBy(reminderEmails.id, user.id, owners.id)
+    .orderBy(desc(reminderEmails.sentAt), desc(reminderEmails.id))
+
+  return rows.map(({ events, ...row }) => ({ ...row, status: emailStatus(events) }))
+}
+
 const paginate = <T>(items: T[], page: number) => ({
   rows: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
   total: items.length,
@@ -88,45 +108,25 @@ export const adminRemindersRouter = createTRPCRouter({
     .input(
       z.object({
         page: z.number().default(1),
-        from: z.string(),
-        to: z.string(),
+        from: z.iso.date({ message: 'Date de début invalide' }),
+        to: z.iso.date({ message: 'Date de fin invalide' }),
         type: ZReminderType.optional(),
         search: z.string().optional(),
       }),
     )
     .query(async ({ input }) => {
-      const templates = TEMPLATE_TYPES.filter(([, type]) => !input.type || type === input.type)
-      const messages = await withBrevo(() =>
-        fetchReminderMessages({ templateIds: templates.map(([id]) => id), from: input.from, to: input.to }),
-      )
-
-      const recipients = await loadRecipients(messages.map((m) => m.email))
-      const typeByTemplate = new Map(templates)
       const term = input.search && input.search.length >= 2 ? input.search.toLowerCase() : null
+      const entries = (await loadSentReminders(input)).filter((entry) => {
+        if (!term) return true
+        return [entry.email, entry.userName, entry.ownerName].some((value) => value?.toLowerCase().includes(term))
+      })
 
-      const entries = messages
-        .flatMap((message) => {
-          const type = typeByTemplate.get(message.templateId)
-          if (!type) return []
-          return [{ message, type, recipient: recipients.get(message.email) ?? EMPTY_RECIPIENT }]
-        })
-        .filter(({ message, recipient }) => {
-          if (!term) return true
-          return [message.email, recipient.userName, recipient.ownerName].some((value) => value?.toLowerCase().includes(term))
-        })
-        .sort((a, b) => b.message.sentAt.getTime() - a.message.sentAt.getTime())
+      const efficacy = await loadReminderEfficacy(entries.map((entry) => entry.messageId))
 
-      const efficacy = await loadReminderEfficacy(entries.map((e) => e.message.messageId))
-
-      const resolved = entries.map(({ message, type, recipient }) => {
-        const found = efficacy.get(message.messageId)
+      const resolved = entries.map((entry) => {
+        const found = efficacy.get(entry.messageId)
         return {
-          messageId: message.messageId,
-          sentAt: message.sentAt,
-          type,
-          email: message.email,
-          ...recipient,
-          status: message.status,
+          ...entry,
           efficacy: (found?.status ?? 'not_measured') as TReminderEfficacyStatus,
           reactionMs: found?.reactionMs ?? null,
           residencesCount: found?.residencesCount ?? null,
