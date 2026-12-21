@@ -8,7 +8,7 @@ import { getSurveyResidences, isOwnerSurveyCompleted, saveSurveyAnswers, submitS
 import { bailleurProcedure, createTRPCRouter } from '../init'
 
 const surveyProcedure = bailleurProcedure('manage_residences').use(async ({ next }) => {
-  if (!isScholarshipSurveyActive()) {
+  if (!(await isScholarshipSurveyActive())) {
     throw new TRPCError({ code: 'FORBIDDEN', message: 'L’enquête est terminée' })
   }
   return next()

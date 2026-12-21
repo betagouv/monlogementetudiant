@@ -240,6 +240,7 @@
     "faq": "Foire aux questions",
     "workspace": {
       "scholarshipSurvey": "Enquête flash",
+      "placementSurvey": "Enquête logements MLE",
       "dashboard": "Tableau de bord",
       "helpCenter": "Centre d'aide",
       "residences": "Résidences",
@@ -2078,6 +2079,86 @@
         "later": "Plus tard"
       }
     },
+    "placementSurvey": {
+      "breadcrumbDashboard": "Tableau de bord",
+      "breadcrumbCurrent": "Enquête flash",
+      "title": "Enquête flash : logements obtenus grâce à Mon Logement Étudiant",
+      "subtitle": "Pour l'année scolaire {year}, combien d'étudiants venus de Mon Logement Étudiant ont obtenu un logement dans chacune de vos résidences ?",
+      "statusBadge": "En cours",
+      "endDate": "Fin de l'enquête le <strong>{date}</strong>",
+      "whyTitle": "Pourquoi cette enquête ?",
+      "whyDescription": "Elle nous aide à mesurer ce que Mon Logement Étudiant apporte à vos résidences. Vos réponses ne seront pas communiquées.",
+      "globalTitle": "Pour l'ensemble de vos résidences",
+      "globalDescription": "Vous n'avez pas le détail par résidence ? Une estimation globale suffit.",
+      "globalAllocatedLabel": "Logements attribués au total",
+      "globalAllocatedHint": "Année scolaire {year}, toutes résidences confondues",
+      "globalMleLabel": "Dont à des étudiants venus de MLE",
+      "globalMleHint": "Toutes résidences confondues",
+      "globalRateLabel": "Ou part des logements attribués, en %",
+      "globalRateHint": "Moyenne sur l'ensemble de vos résidences",
+      "residencesTitle": "Vos résidences",
+      "progress": "{filled} {filled, plural, one {résidence} other {résidences}} sur {total} {filled, plural, one {renseignée} other {renseignées}}",
+      "sourceUnknown": "Nous ne savons pas quels étudiants viennent de Mon Logement Étudiant",
+      "capacity": "{count, plural, one {# logement} other {# logements}}",
+      "allocatedLabel": "Logements attribués au total",
+      "allocatedHint": "Année scolaire {year}",
+      "mleLabel": "Dont à des étudiants venus de MLE",
+      "mleHint": "Nombre de logements",
+      "notTracked": "Non suivi dans cette résidence",
+      "commentLabel": "Un commentaire ? (facultatif)",
+      "commentHint": "Une précision sur vos chiffres, une remarque sur l'enquête ou sur Mon Logement Étudiant",
+      "later": "Répondre plus tard",
+      "submit": "Envoyer mes réponses",
+      "noResidences": "Aucune résidence publiée n'est concernée par cette enquête.",
+      "successToast": "Merci, vos réponses ont bien été enregistrées.",
+      "draftSavedToast": "Vos réponses ont été enregistrées en brouillon.",
+      "errorToast": "Une erreur est survenue, veuillez réessayer.",
+      "missingModal": {
+        "title": "Il reste des résidences à compléter",
+        "description": "Vos réponses ont été enregistrées. Il reste {count, plural, one {# résidence} other {# résidences}} à compléter :",
+        "hint": "Vous pouvez aussi renseigner une estimation globale pour l'ensemble de vos résidences, ou revenir plus tard depuis le menu « Enquête logements MLE ».",
+        "continue": "Continuer à compléter",
+        "dashboard": "Retour au tableau de bord"
+      },
+      "loginModal": {
+        "title": "Enquête flash : logements obtenus grâce à Mon Logement Étudiant",
+        "description": "Pour l'année scolaire {year}, combien d'étudiants venus de Mon Logement Étudiant ont obtenu un logement dans vos résidences ? Cela ne prend que quelques minutes.",
+        "later": "Plus tard",
+        "answer": "Répondre à l'enquête"
+      }
+    },
+    "annualUpdate": {
+      "breadcrumbDashboard": "Tableau de bord",
+      "breadcrumbCurrent": "Mise à jour annuelle {year}",
+      "title": "Mise à jour annuelle de vos résidences",
+      "subtitle": "Les loyers sont réévalués en janvier. Profitez-en pour vérifier les infos clés de chaque résidence.",
+      "residencesTitle": "Vos résidences",
+      "progress": "{upToDate} {upToDate, plural, one {résidence} other {résidences}} sur {total} à jour",
+      "rentsLabel": "Loyers {year}",
+      "keyInfoLabel": "Infos clés",
+      "toUpdate": "À mettre à jour",
+      "rentsConfirmed": "Confirmés",
+      "keyInfoComplete": "Fiche complète",
+      "update": "Mettre à jour",
+      "view": "Voir la fiche",
+      "updateAriaLabel": "Mettre à jour {name}",
+      "viewAriaLabel": "Voir la fiche {name}",
+      "noResidences": "Aucune résidence publiée n'est concernée par cette mise à jour.",
+      "residenceAlert": {
+        "title": "Mise à jour annuelle {year}",
+        "rents": "Relisez vos loyers {year}, modifiez-les si besoin, puis cliquez sur Enregistrer. Même si rien n'a changé, enregistrez pour valider la fiche.",
+        "keyInfo": "Complétez aussi les infos clés manquantes :"
+      },
+      "keyInfo": {
+        "surfaces": "Surfaces des logements",
+        "residenceType": "Type de résidence",
+        "targetAudience": "Public accueilli",
+        "accessibleApartments": "Nombre de logements adaptés PMR",
+        "socialHousing": "Demande de logement social nécessaire (oui ou non)",
+        "scholarshipPriority": "Boursiers prioritaires (oui ou non)",
+        "photos": "Photos de la résidence"
+      }
+    },
     "users": {
       "pageTitle": "Gestion des utilisateurs",
       "newUser": "Nouvel utilisateur",
@@ -2203,6 +2284,22 @@
       "priorityActions": {
         "title": "Actions prioritaires",
         "actions": {
+          "placementSurvey": {
+            "title": "Enquête flash : logements obtenus grâce à MLE pour l'année scolaire {year}",
+            "badge": "À FAIRE",
+            "endDate": "Fin de l'enquête le {date}"
+          },
+          "annualRents": {
+            "title": "Mettez à jour vos loyers pour {year}",
+            "badge": "EN COURS",
+            "progress": "{confirmed} {confirmed, plural, one {résidence} other {résidences}} sur {total}",
+            "progressWithDeadline": "{confirmed} {confirmed, plural, one {résidence} other {résidences}} sur {total}, avant le {date}"
+          },
+          "keyInfo": {
+            "title": "Vérifiez les infos clés de vos résidences",
+            "badge": "EN COURS",
+            "progress": "{incomplete} {incomplete, plural, one {résidence} other {résidences}} sur {total} à compléter"
+          },
           "scholarshipSurvey": {
             "title": "Répondre à l'enquête flash sur les boursiers",
             "badge": "ENQUÊTE FLASH"

@@ -22,6 +22,7 @@ type WorkspaceHeaderClientProps = {
   canManageUsers: boolean
   canManageResidences: boolean
   showScholarshipSurvey: boolean
+  showPlacementSurvey: boolean
   canManageApplications: boolean
   hasApplicationScope: boolean
   isAdmin: boolean
@@ -36,6 +37,7 @@ export function WorkspaceHeaderClient({
   canManageUsers,
   canManageResidences,
   showScholarshipSurvey,
+  showPlacementSurvey,
   canManageApplications,
   hasApplicationScope,
   isAdmin,
@@ -72,6 +74,7 @@ export function WorkspaceHeaderClient({
             canManageUsers={canManageUsers}
             canManageResidences={canManageResidences}
             showScholarshipSurvey={showScholarshipSurvey}
+            showPlacementSurvey={showPlacementSurvey}
             canManageApplications={canManageApplications}
             hasApplicationScope={hasApplicationScope}
             isAdmin={isAdmin}

@@ -46,14 +46,17 @@ import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { deleteUserAccount } from '~/server/users/delete-account'
 import { findAvailableSlug } from '~/server/utils/slug'
 import { adminProcedure, createTRPCRouter } from '../init'
+import { adminAnnualUpdateRouter } from './admin-annual-update'
 import { adminAvailabilityRouter } from './admin-availability'
 import { adminCandidaturesRouter } from './admin-candidatures'
 import { adminConnectionsRouter } from './admin-connections'
 import { consumersRouter } from './admin-consumers'
 import { adminMetricsRouter } from './admin-metrics'
+import { adminPlacementSurveyRouter } from './admin-placement-survey'
 import { adminRemindersRouter } from './admin-reminders'
 import { adminScholarshipSurveyRouter } from './admin-scholarship-survey'
 import { adminSimulationsRouter } from './admin-simulations'
+import { adminSurveySettingsRouter } from './admin-survey-settings'
 
 const PAGE_SIZE = 20
 
@@ -1578,6 +1581,9 @@ export const adminRouter = createTRPCRouter({
   jobRuns: jobRunsRouter,
   feedback: feedbackRouter,
   scholarshipSurvey: adminScholarshipSurveyRouter,
+  placementSurvey: adminPlacementSurveyRouter,
+  surveySettings: adminSurveySettingsRouter,
+  annualUpdate: adminAnnualUpdateRouter,
   consumers: consumersRouter,
   candidatures: adminCandidaturesRouter,
   connections: adminConnectionsRouter,

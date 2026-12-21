@@ -198,9 +198,6 @@ export const envSchema = z.object({
   // Rate-limit par défaut appliqué à chaque clé d'API (surchargable par clé).
   API_V1_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   API_V1_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
-
-  // Enquête flash boursiers : dernier jour d'ouverture (AAAA-MM-JJ, heure de Paris). Vide = enquête fermée.
-  SCHOLARSHIP_SURVEY_END_DATE: z.preprocess((v) => (v === '' ? undefined : v), z.iso.date().optional()),
 })
 
 type TEnvKey = keyof z.input<typeof envSchema>
@@ -227,7 +224,6 @@ export const WEB_ONLY_ENV = [
   'NEXT_PUBLIC_MATOMO_SITE_ID',
   'NEXT_PUBLIC_MATOMO_URL',
   'NEXT_PUBLIC_TALLY_URL',
-  'SCHOLARSHIP_SURVEY_END_DATE',
   'SENTRY_CSP_REPORT_URI',
   'SUPPORT_TICKET_EMAIL',
   'WP_FAQ_PAGE_ID',

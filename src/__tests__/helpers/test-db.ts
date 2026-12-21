@@ -126,6 +126,8 @@ export async function cleanTables() {
       tracking_rate_limit,
       dossier_facile_tenant,
       dossier_facile_application,
+      survey_setting,
+      key_info_snapshot,
       "user",
       "session",
       "account",

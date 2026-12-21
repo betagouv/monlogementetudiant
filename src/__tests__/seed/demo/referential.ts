@@ -12,6 +12,7 @@ import {
   adminOwnerLinks,
   bailleurAccommodationScopes,
   scholarshipSurveyOwners,
+  surveySettings,
 } from '../../../server/db/schema'
 import type { TypologyDraft } from '../../../server/lib/typologies'
 import {
@@ -314,6 +315,11 @@ export async function seedReferential(lyonAcademyId: number, random: Random, clo
   await db
     .insert(scholarshipSurveyOwners)
     .values({ ownerId: contactsOwner.id, completedAt: clock.daysAgo(20), completedByUserId: bailleur.id })
+  await db.insert(surveySettings).values([
+    { survey: 'scholarship', enabled: true, updatedByUserId: admin.id, updatedAt: clock.daysAgo(25) },
+    { survey: 'placement', enabled: true, endDate: '2027-03-05', updatedByUserId: admin.id, updatedAt: clock.daysAgo(3) },
+    { survey: 'annual_update', enabled: true, endDate: '2027-01-31', updatedByUserId: admin.id, updatedAt: clock.daysAgo(10) },
+  ])
 
   // L'admin référent suit deux bailleurs, dont un en binôme avec l'admin ; Campus Horizon reste non attribué
   // (filtre « suivi par » du suivi des disponibilités).

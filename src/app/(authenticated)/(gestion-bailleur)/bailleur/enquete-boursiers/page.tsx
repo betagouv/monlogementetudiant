@@ -15,7 +15,7 @@ type PageProps = {
 }
 
 export default async function ScholarshipSurveyPage({ searchParams }: PageProps) {
-  if (!isScholarshipSurveyActive()) notFound()
+  if (!(await isScholarshipSurveyActive())) notFound()
   const awaitedSearchParams = await searchParams
   const ctx = await getBailleurContext(awaitedSearchParams.ownerId)
   if (!ctx.hasPermission('manage_residences')) notFound()

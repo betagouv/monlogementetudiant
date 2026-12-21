@@ -20,6 +20,7 @@ import type { TImportJobType } from '../../../schemas/import-jobs'
 import {
   accommodationReports,
   activityLog,
+  annualRentConfirmations,
   apiKeyOwners,
   apiKeyUsageDaily,
   apikey,
@@ -32,8 +33,11 @@ import {
   favoriteAccommodations,
   housingAidSimulations,
   importJobs,
+  keyInfoSnapshots,
   loginAttempts,
   ownerFeedback,
+  placementSurveyAnswers,
+  placementSurveyOwners,
   scholarshipSurveyAnswers,
   stats,
   studentAlerts,
@@ -660,6 +664,69 @@ async function seedOwnerSide(db: Db, ref: DemoReferential, random: Random, clock
           : { accommodationId: r.id, scholarshipRate: random.int(15, 45), updatedByUserId: ref.owners.contacts.managerIds[0] },
       ),
     )
+
+  // Enquête logements MLE : estimation globale chez Habitat Démo (complétée), détail partiel chez
+  // DossierFacile Démo (brouillon), rien chez Campus Horizon (modale à la connexion).
+  await db.insert(placementSurveyOwners).values([
+    {
+      ownerId: ref.owners.contacts.id,
+      globalAllocatedCount: 420,
+      globalMleCount: 31,
+      globalMleRate: 7,
+      comment: 'Commentaire fictif : chiffres estimés à partir des dossiers reçus.',
+      completedAt: clock.daysAgo(2),
+      completedByUserId: ref.owners.contacts.managerIds[0],
+      updatedByUserId: ref.owners.contacts.managerIds[0],
+    },
+    { ownerId: ref.owners.dossierFacile.id, updatedByUserId: ref.owners.dossierFacile.managerIds[0] },
+  ])
+  const placementDrafts = ref.residences.filter((r) => r.ownerId === ref.owners.dossierFacile.id && r.published).slice(0, 3)
+  const placementUserId = ref.owners.dossierFacile.managerIds[0]
+  await db.insert(placementSurveyAnswers).values(
+    placementDrafts.map((r, index) => {
+      if (index === 0)
+        return { accommodationId: r.id, allocatedCount: random.int(60, 120), mleCount: random.int(3, 12), updatedByUserId: placementUserId }
+      if (index === 1)
+        return { accommodationId: r.id, allocatedCount: random.int(40, 90), mleCount: null, updatedByUserId: placementUserId }
+      return { accommodationId: r.id, notTracked: true, updatedByUserId: placementUserId }
+    }),
+  )
+
+  // Mise à jour annuelle 2027 : loyers confirmés sur une partie du parc d'Habitat Démo, et deux relevés
+  // de complétude (activation puis relevé manuel) pour la page d'administration.
+  const rentsConfirmed = ref.residences.filter((r) => r.ownerId === ref.owners.contacts.id && r.published).slice(0, 2)
+  await db.insert(annualRentConfirmations).values(
+    rentsConfirmed.map((r, index) => ({
+      accommodationId: r.id,
+      year: 2027,
+      confirmedAt: clock.daysAgo(8 - index * 3),
+      confirmedByUserId: ref.owners.contacts.managerIds[index % ref.owners.contacts.managerIds.length],
+    })),
+  )
+  await db.insert(keyInfoSnapshots).values([
+    {
+      year: 2027,
+      trigger: 'activation',
+      residencesTotal: 24,
+      residencesComplete: 9,
+      apartmentsTotal: 2380,
+      apartmentsComplete: 870,
+      rentsConfirmedResidences: 0,
+      rentsConfirmedApartments: 0,
+      takenAt: clock.daysAgo(10),
+    },
+    {
+      year: 2027,
+      trigger: 'manual',
+      residencesTotal: 24,
+      residencesComplete: 13,
+      apartmentsTotal: 2380,
+      apartmentsComplete: 1290,
+      rentsConfirmedResidences: 2,
+      rentsConfirmedApartments: 190,
+      takenAt: clock.daysAgo(1),
+    },
+  ])
 
   // Avis des gestionnaires sur l'outil.
   await db.insert(ownerFeedback).values([

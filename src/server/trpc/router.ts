@@ -10,6 +10,7 @@ import { favoritesRouter } from './routers/favorites'
 import { housingAidSimulationRouter } from './routers/housing-aid-simulation'
 import { ownerFeedbackRouter } from './routers/owner-feedback'
 import { ownerStatisticsRouter } from './routers/owner-statistics'
+import { placementSurveyRouter } from './routers/placement-survey'
 import { questionsAnswersRouter } from './routers/questions-answers'
 import { scholarshipSurveyRouter } from './routers/scholarship-survey'
 import { studentRouter } from './routers/student'
@@ -37,6 +38,7 @@ export const appRouter = createTRPCRouter({
   budgetSimulation: budgetSimulationRouter,
   supportTickets: supportTicketsRouter,
   scholarshipSurvey: scholarshipSurveyRouter,
+  placementSurvey: placementSurveyRouter,
 })
 
 export type AppRouter = typeof appRouter
