@@ -3,11 +3,11 @@
 import { useEffect, useRef } from 'react'
 import { useDebounce } from 'use-debounce'
 import { useBudgetSimulator } from '~/components/budget-simulation/budget-simulator-context'
-import { useSaveBudgetSimulation } from '~/hooks/use-budget-simulation'
+import { useAutosaveBudgetSimulation } from '~/hooks/use-budget-simulation'
 
 export function BudgetAutosave() {
   const { state } = useBudgetSimulator()
-  const { mutateAsync: saveSimulation } = useSaveBudgetSimulation({ silent: true })
+  const { mutateAsync: saveSimulation } = useAutosaveBudgetSimulation()
   const [debouncedState] = useDebounce(state, 1500)
   const lastSavedRef = useRef<string | null>(null)
 

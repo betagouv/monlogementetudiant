@@ -89,10 +89,10 @@ describe('admin.simulations.overview', () => {
     await createUser({ id: 'test-user-id-2' })
     await createUser({ id: 'test-admin-id', role: 'admin' })
 
-    // Budget : 2 versions pour le 1er étudiant (via reset), 1 pour le 2e → 3 versions.
+    // Budget : 2 versions pour le 1er étudiant (via réinitialisation), 1 pour le 2e → 3 versions.
     await authenticatedCaller.budgetSimulation.save(budgetInputs(500, 1000))
-    await authenticatedCaller.budgetSimulation.reset(budgetInputs(0, 0))
-    await authenticatedCaller.budgetSimulation.save(budgetInputs(700, 1200))
+    await authenticatedCaller.budgetSimulation.save(budgetInputs(0, 0))
+    await authenticatedCaller.budgetSimulation.autosave(budgetInputs(700, 1200))
     await authenticatedCaller2.budgetSimulation.save(budgetInputs(300, 800))
 
     // Aides : 2 versions étudiant (dont un boursier multi-statuts), 1 apprenti sans loyer.
