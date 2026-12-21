@@ -156,15 +156,25 @@ describe('deleteUserAccount', () => {
 })
 
 describe('admin.users.delete', () => {
-  it('supprime le compte et le contact Brevo via la même routine', async () => {
+  it('supprime le compte, le contact Brevo et notifie l’étudiant', async () => {
     const db = getTestDb()
-    await createUser({ id: 'student-to-delete', email: 'student-to-delete@test.com', role: 'user' })
+    await createUser({ id: 'student-to-delete', name: 'Camille Durand', email: 'student-to-delete@test.com', role: 'user' })
 
     const result = await adminCaller.admin.users.delete({ id: 'student-to-delete' })
     expect(result).toEqual({ id: 'student-to-delete' })
 
     expect(await db.query.user.findFirst({ where: eq(user.id, 'student-to-delete') })).toBeUndefined()
     expect(deleteBrevoContact).toHaveBeenCalledWith('student-to-delete@test.com')
+    expect(sendStudentAccountDeletedEmail).toHaveBeenCalledWith('student-to-delete@test.com', { fullName: 'Camille Durand' })
+  })
+
+  it('n’envoie pas l’e-mail étudiant pour un compte bailleur ou admin', async () => {
+    await createUser({ id: 'owner-to-delete', email: 'owner-to-delete@test.com', role: 'owner' })
+    await createUser({ id: 'admin-to-delete', email: 'admin-to-delete@test.com', role: 'admin' })
+
+    await adminCaller.admin.users.delete({ id: 'owner-to-delete' })
+    await adminCaller.admin.users.delete({ id: 'admin-to-delete' })
+
     expect(sendStudentAccountDeletedEmail).not.toHaveBeenCalled()
   })
 })
