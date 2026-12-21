@@ -1900,7 +1900,7 @@
     },
     "alerts": {
       "notificationToggle": "I want to increase the distance (+10 km) and budget (+25%) around my search cities.",
-      "notificationEmailPrefix": "You receive notifications at your email address",
+      "notificationHelper": "Your alerts will also include slightly more distant or more expensive housing. They are sent by email to <strong>{email}</strong>: turn sending on or off for each alert with its “Receive email alerts” switch.",
       "nameLabel": "Alert name",
       "maxPriceLabel": "Maximum budget",
       "colivingLabel": "Shared flat",
@@ -1940,7 +1940,7 @@
     },
     "favorites": {
       "notificationToggle": "I want availability alerts for my favorite residences",
-      "notificationEmailPrefix": "You receive notifications at your email address",
+      "notificationHelper": "You receive notifications at your email address <strong>{email}</strong>",
       "application": {
         "sent": "Application sent",
         "withDossierFacile": "With <b>DossierFacile</b>",

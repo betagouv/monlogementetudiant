@@ -1900,7 +1900,7 @@
     },
     "alerts": {
       "notificationToggle": "Je souhaite augmenter la distance (+10 km) et le budget (+25 %) autour de mes villes de recherche.",
-      "notificationEmailPrefix": "Vous recevez les notifications sur votre adresse e-mail",
+      "notificationHelper": "Vos alertes incluront aussi des logements un peu plus éloignés ou un peu plus chers. Elles vous sont envoyées par e-mail à <strong>{email}</strong> : activez ou désactivez l’envoi de chaque alerte avec son interrupteur « Recevoir des alertes mail ».",
       "nameLabel": "Nom de l'alerte",
       "maxPriceLabel": "Budget maximum",
       "colivingLabel": "En colocation",
@@ -1940,7 +1940,7 @@
     },
     "favorites": {
       "notificationToggle": "Je souhaite des alertes de disponibilité dans mes résidences favorites",
-      "notificationEmailPrefix": "Vous recevez les notifications sur votre adresse e-mail",
+      "notificationHelper": "Vous recevez les notifications sur votre adresse e-mail <strong>{email}</strong>",
       "application": {
         "sent": "Candidature envoyée",
         "withDossierFacile": "Avec <b>DossierFacile</b>",
