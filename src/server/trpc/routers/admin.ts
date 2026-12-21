@@ -275,7 +275,7 @@ const usersRouter = createTRPCRouter({
     }),
 
   delete: adminProcedure.input(z.object({ id: z.string() })).mutation(async ({ input }) => {
-    const deleted = await deleteUserAccount(input.id)
+    const deleted = await deleteUserAccount(input.id, { notify: true })
     if (!deleted) {
       throw new TRPCError({ code: 'NOT_FOUND', message: (await getAdminErrorTranslations())('userNotFound') })
     }

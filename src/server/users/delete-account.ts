@@ -12,10 +12,10 @@ export async function deleteUserAccount(
   const [deleted] = await db
     .delete(user)
     .where(eq(user.id, userId))
-    .returning({ id: user.id, email: user.email, name: user.name, firstname: user.firstname, lastname: user.lastname })
+    .returning({ id: user.id, email: user.email, role: user.role, name: user.name, firstname: user.firstname, lastname: user.lastname })
   if (!deleted) return null
 
-  if (notify) {
+  if (notify && deleted.role === 'user') {
     const fullName = `${deleted.firstname} ${deleted.lastname}`.trim() || deleted.name
     await sendDeletionConfirmation(deleted.email, fullName)
   }
