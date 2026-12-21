@@ -635,12 +635,9 @@
     "discoverCta": "Tout savoir sur {title}",
     "city": "Ville",
     "searchTitlePart": "Tout ce qu'il faut savoir sur sa prochaine ville étudiante",
-    "popularCities": "Villes étudiantes populaires",
     "title": "Préparer sa vie étudiante {titleFormatted}",
     "subTitle": "Être étudiant {titleFormatted}",
     "nearbyCities": "Villes à proximité {titleFormattedDe}",
-    "noResultTitle": "Aucun logement étudiant répertorié pour le moment",
-    "noResultDescription": "Il n'y a pas de logements pour les villes de ce département. Nous vous invitons à réessayer plus tard, de nouvelles résidences sont ajoutées régulièrement.",
     "residence": {
       "title": "Prix moyen des loyers étudiants à {location}",
       "studio": "STUDIO ({types})",
@@ -699,8 +696,6 @@
         "otherInsurance": "<b>Assurance habitation</b> : 10-20 € par mois."
       }
     },
-    "cityAccommodationsCount": "{count, plural, one {# logement étudiant} other {# logements étudiants}}",
-    "minimumBudget": "Budget minimum {price}€",
     "nearbyAccommodationsTitle": "Parmi les logements étudiants à {name}",
     "moreAccommodations": "Plus de logements"
   },
@@ -1071,8 +1066,7 @@
       },
       "findAccommodation": {
         "title": "Trouver son prochain logement étudiant",
-        "locationInput": "Etablissement, académie, ville ou département",
-        "searchButton": "Rechercher"
+        "locationInput": "Etablissement, académie, ville ou département"
       }
     },
     "cities": {

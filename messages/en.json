@@ -635,12 +635,9 @@
     "discoverCta": "Learn all about {title}",
     "city": "City",
     "searchTitlePart": "Everything you need to know about your next student city",
-    "popularCities": "Popular student cities",
     "title": "Prepare for student life {titleFormatted}",
     "subTitle": "Being a student {titleFormatted}",
     "nearbyCities": "Cities near {titleFormattedDe}",
-    "noResultTitle": "No student accommodation listed at the moment",
-    "noResultDescription": "There is no accommodation for the cities in this department. Please try again later; new residences are added regularly.",
     "residence": {
       "title": "Average student rent in {location}",
       "studio": "STUDIO ({types})",
@@ -699,8 +696,6 @@
         "otherInsurance": "<b>Home insurance</b>: 10-20 € per month."
       }
     },
-    "cityAccommodationsCount": "{count, plural, one {# student home} other {# student homes}}",
-    "minimumBudget": "Minimum budget €{price}",
     "nearbyAccommodationsTitle": "Some of the student homes in {name}",
     "moreAccommodations": "More homes"
   },
@@ -1071,8 +1066,7 @@
       },
       "findAccommodation": {
         "title": "Find your next student accommodation",
-        "locationInput": "Institution, academy, city or department",
-        "searchButton": "Search"
+        "locationInput": "Institution, academy, city or department"
       }
     },
     "cities": {
