@@ -2560,18 +2560,6 @@
         }
       }
     },
-    "feedback": {
-      "title": "What do you think of the manager area?",
-      "ratingQuestion": "On a scale of 1 to 5, how satisfied are you?",
-      "commentLabel": "Comments, suggestions or difficulties (optional)",
-      "submit": "Send",
-      "close": "Close",
-      "ariaBanner": "Give your feedback on the manager area",
-      "ariaRating": "Satisfaction rating",
-      "ratingRequired": "Please select a rating.",
-      "successToast": "Thank you for your feedback!",
-      "errorToast": "Error sending"
-    },
     "contacts": {
       "breadcrumbDashboard": "Dashboard",
       "breadcrumbContacts": "Contacts",

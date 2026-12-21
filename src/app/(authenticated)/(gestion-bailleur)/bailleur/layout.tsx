@@ -2,7 +2,6 @@ import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { ContactModePromoBanner } from '~/components/bailleur/contact-mode-promo-banner'
-import { OwnerFeedbackBanner } from '~/components/bailleur/owner-feedback-banner'
 import { PlacementSurveyLoginModal } from '~/components/bailleur/placement-survey/placement-survey-login-modal'
 import { ScholarshipSurveyLoginModal } from '~/components/bailleur/scholarship-survey/scholarship-survey-login-modal'
 import { ImpersonationBanner } from '~/components/impersonation/impersonation-banner'
@@ -50,10 +49,10 @@ export default async function WorkspaceLayout({
     return notFound()
   }
 
-  const showFeedbackBanner = session.user.role !== 'admin' && !!session.user.bailleurRole
+  const isBailleurUser = session.user.role !== 'admin' && !!session.user.bailleurRole
   const surveyOwnerId = session.user.owner?.id
   const canAnswerSurveys =
-    showFeedbackBanner &&
+    isBailleurUser &&
     !!surveyOwnerId &&
     hasPermission(
       {
@@ -74,7 +73,6 @@ export default async function WorkspaceLayout({
       <ImpersonationBanner />
       <ContactModePromoBanner />
       <main className={styles.container}>{children}</main>
-      {showFeedbackBanner && <OwnerFeedbackBanner />}
       {showPlacementSurveyModal && <PlacementSurveyLoginModal schoolYear={PLACEMENT_SURVEY_SCHOOL_YEAR} />}
       {showScholarshipSurveyModal && <ScholarshipSurveyLoginModal schoolYear={SCHOLARSHIP_SURVEY_SCHOOL_YEAR} />}
       <CommonFooter />
