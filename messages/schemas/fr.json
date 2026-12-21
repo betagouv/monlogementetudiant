@@ -64,7 +64,6 @@
     "studyInstitutionRequired": "Veuillez indiquer votre établissement d'études",
     "studyInstitutionTooLong": "Votre établissement d'études ne doit pas dépasser {max} caractères",
     "studyYearRequired": "Veuillez sélectionner votre année d'études",
-    "feedbackCommentMaxLength": "Votre commentaire ne doit pas dépasser {max} caractères",
     "nbAccessibleApartmentsPositive": "Le nombre de logements adaptés PMR doit être un entier positif",
     "nbColivingApartmentsPositive": "Le nombre de logements en colocation doit être un entier positif",
     "goalTitleRequired": "Veuillez saisir votre objectif",

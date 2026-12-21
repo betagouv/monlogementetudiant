@@ -1,9 +1,7 @@
 import type { Page } from '@playwright/test'
 import { eq } from 'drizzle-orm'
-import { getTestDb } from '../src/__tests__/helpers/test-db'
 import { EResidenceType } from '../src/enums/residence-type'
 import { accommodationTypologies } from '../src/server/db/schema/accommodation-typologies'
-import { ownerFeedback } from '../src/server/db/schema/owner-feedback'
 import { createBailleur, createResidence, expect, gotoHydrated, signIn, test } from './fixtures'
 
 // Parcours : dans la fiche d'une résidence, la disponibilité d'une typologie dont le total est renseigné ne peut pas rester vide,
@@ -25,16 +23,9 @@ const typology = (type: Typology['type'], fields: Partial<Typology> = {}): Typol
   ...fields,
 })
 
-/** Le bandeau d'avis, fixé en bas d'écran, recouvre le bouton « Enregistrer » : avis déjà donné. */
-async function createBailleurWithoutFeedbackBanner() {
-  const bailleur = await createBailleur()
-  await getTestDb().insert(ownerFeedback).values({ userId: bailleur.user.id, status: 'submitted' })
-  return bailleur
-}
-
 /** Fiche complète : seul le champ testé peut bloquer l'enregistrement. */
 async function openCompleteResidence(page: Page, typologies: Typology[] = [typology('t1')]) {
-  const { user, owner } = await createBailleurWithoutFeedbackBanner()
+  const { user, owner } = await createBailleur()
   const residence = await createResidence(
     {
       ownerId: owner.id,
@@ -162,7 +153,7 @@ test.describe('Disponibilité obligatoire dans la fiche résidence', () => {
   })
 
   test('signale la disponibilité manquante en même temps que les autres champs à corriger', async ({ page }) => {
-    const { user, owner } = await createBailleurWithoutFeedbackBanner()
+    const { user, owner } = await createBailleur()
     const residence = await createResidence({ ownerId: owner.id })
     await signIn(page, user.email)
     await gotoHydrated(page, `/bailleur/residences/${residence.slug}`)

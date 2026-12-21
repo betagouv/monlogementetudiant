@@ -8,7 +8,6 @@ import { contactsRouter } from './routers/contacts'
 import { dossierFacileRouter } from './routers/dossier-facile'
 import { favoritesRouter } from './routers/favorites'
 import { housingAidSimulationRouter } from './routers/housing-aid-simulation'
-import { ownerFeedbackRouter } from './routers/owner-feedback'
 import { ownerStatisticsRouter } from './routers/owner-statistics'
 import { placementSurveyRouter } from './routers/placement-survey'
 import { questionsAnswersRouter } from './routers/questions-answers'
@@ -31,7 +30,6 @@ export const appRouter = createTRPCRouter({
   contacts: contactsRouter,
   tracking: trackingRouter,
   ownerStatistics: ownerStatisticsRouter,
-  ownerFeedback: ownerFeedbackRouter,
   student: studentRouter,
   studentGoals: studentGoalsRouter,
   housingAidSimulation: housingAidSimulationRouter,
