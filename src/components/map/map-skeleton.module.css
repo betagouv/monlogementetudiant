@@ -1,0 +1,5 @@
+.mapSkeleton {
+  background-color: #e5e7eb;
+  height: var(--map-skeleton-height);
+  width: 100%;
+}

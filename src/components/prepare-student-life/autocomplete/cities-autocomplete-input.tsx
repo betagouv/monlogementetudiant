@@ -1,25 +1,24 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import Input from '@codegouvfr/react-dsfr/Input'
+import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { CitiesAutocompleteResults } from '~/components/prepare-student-life/autocomplete/cities-autocomplete-results'
 import { useSearchCities } from '~/hooks/use-search-cities'
+import styles from './cities-autocomplete-input.module.css'
 
 export const CitiesAutocompleteInput: FC = () => {
   const t = useTranslations('prepareStudentLife')
-  const { classes } = useStyles()
   const { data, isError, searchQuery, setSearchQuery } = useSearchCities()
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value)
   }
 
   return (
-    <div className={classes.container}>
+    <div className={clsx('fr-position-relative', styles.container)}>
       <Input
-        classes={{ root: classes.input }}
+        classes={{ root: 'fr-mb-0' }}
         label={t('city')}
         iconId="ri-search-line"
         nativeInputProps={{ onChange: handleInputChange, value: searchQuery }}
@@ -30,15 +29,3 @@ export const CitiesAutocompleteInput: FC = () => {
     </div>
   )
 }
-
-const useStyles = tss.create({
-  container: {
-    position: 'relative',
-    [fr.breakpoints.down('sm')]: {
-      width: '100%',
-    },
-  },
-  input: {
-    marginBottom: '0 !important',
-  },
-})

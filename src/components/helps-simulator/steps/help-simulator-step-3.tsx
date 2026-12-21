@@ -1,19 +1,18 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import { Input } from '@codegouvfr/react-dsfr/Input'
 import { RadioButtons } from '@codegouvfr/react-dsfr/RadioButtons'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { FC, useEffect, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { type HelpSimulatorFormData } from '~/components/helps-simulator/help-simulator-schema'
 import { LiveRegion } from '~/components/ui/live-region'
 import { RequiredLabel } from '~/components/ui/required-mark'
 import { useCombobox } from '~/hooks/use-combobox'
 import { useSearchCities } from '~/hooks/use-search-cities'
 import { TCity } from '~/schemas/territories'
+import styles from './help-simulator-step-3.module.css'
 
 export const HelpSimulatorStep3: FC = () => {
   const t = useTranslations('simulator.form.housing')
@@ -24,7 +23,6 @@ export const HelpSimulatorStep3: FC = () => {
     watch,
     formState: { errors },
   } = useFormContext<HelpSimulatorFormData>()
-  const { classes } = useStyles()
   const [showResults, setShowResults] = useState(false)
   const { data, isError, searchQuery, setSearchQuery } = useSearchCities()
   const cityValue = watch('city')
@@ -59,7 +57,7 @@ export const HelpSimulatorStep3: FC = () => {
 
   return (
     <>
-      <div className={classes.autocompleteContainer}>
+      <div className={styles.autocompleteContainer}>
         <Input
           label={<RequiredLabel>{t('cityLabel')}</RequiredLabel>}
           state={errors.city ? 'error' : isError ? 'error' : undefined}
@@ -75,12 +73,12 @@ export const HelpSimulatorStep3: FC = () => {
         />
         <LiveRegion message={announcement} />
         {isOpen && (
-          <div className={classes.resultsContainer}>
-            <ul className={classes.resultsList} {...listboxProps}>
+          <div className={styles.resultsContainer}>
+            <ul className={styles.resultsList} {...listboxProps}>
               {suggestions.map((city: TCity, index: number) => (
                 <li
                   key={city.id}
-                  className={clsx(classes.resultItem, index === activeIndex && classes.resultItemActive)}
+                  className={clsx(styles.resultItem, index === activeIndex && styles.resultItemActive)}
                   {...getOptionProps(index)}
                 >
                   {city.name} {city.departmentCode ? `(${city.departmentCode})` : ''}
@@ -126,40 +124,3 @@ export const HelpSimulatorStep3: FC = () => {
     </>
   )
 }
-
-const useStyles = tss.create({
-  autocompleteContainer: {
-    position: 'relative',
-    '> .fr-input-group': { marginBottom: 0 },
-    [fr.breakpoints.down('sm')]: {
-      width: '100%',
-    },
-  },
-  resultsContainer: {
-    backgroundColor: 'white',
-    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
-    left: 0,
-    position: 'absolute',
-    top: '100%',
-    width: '100%',
-    zIndex: 10,
-  },
-  resultsList: {
-    backgroundColor: 'white',
-    borderBottom: '1px solid #e0e0e0',
-    listStyle: 'none',
-    margin: 0,
-    padding: 0,
-  },
-  resultItem: {
-    '&:hover': {
-      backgroundColor: '#f0f0f0',
-    },
-    borderBottom: '1px solid #e0e0e0',
-    cursor: 'pointer',
-    padding: '8px',
-  },
-  resultItemActive: {
-    backgroundColor: '#f0f0f0',
-  },
-})

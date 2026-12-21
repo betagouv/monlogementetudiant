@@ -1,0 +1,22 @@
+.start {
+  position: relative;
+  z-index: 2;
+}
+
+.footer {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.hover:hover {
+  cursor: pointer;
+}
+
+.description {
+  color: #666666;
+}
+
+.unpublishedImage {
+  filter: grayscale(1);
+  opacity: 0.6;
+}

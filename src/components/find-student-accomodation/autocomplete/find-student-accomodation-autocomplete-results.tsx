@@ -1,15 +1,15 @@
 'use client'
 
-import { FrCxArg, fr } from '@codegouvfr/react-dsfr'
+import { FrCxArg } from '@codegouvfr/react-dsfr'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { LiveRegion } from '~/components/ui/live-region'
 import { TTerritories, TTerritory } from '~/schemas/territories'
 import { useTRPCClient } from '~/server/trpc/client'
+import styles from './find-student-accomodation-autocomplete-results.module.css'
 
 interface FindStudentAccomodationAutocompleteResults {
   data: TTerritories
@@ -27,7 +27,6 @@ const getCategoryKeySingular = (categoryKey: keyof TTerritories) => {
 
 export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodationAutocompleteResults> = ({ data, onSelect }) => {
   const t = useTranslations('findAccomodation')
-  const { classes } = useStyles()
   const currentSearchParams = useSearchParams()
   const trpcClient = useTRPCClient()
   const categories = ['cities', 'academies', 'departments']
@@ -59,9 +58,9 @@ export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodat
   )
 
   return (
-    <div className={classes.container} role="region" aria-label={t('autocomplete.suggestionsLabel')}>
+    <div className={styles.container} role="region" aria-label={t('autocomplete.suggestionsLabel')}>
       <LiveRegion message={suggestionsCount > 0 ? t('autocomplete.suggestionsCount', { count: suggestionsCount }) : ''} />
-      <ul className={classes.list}>
+      <ul className={styles.list}>
         {categories.map((category) => {
           const categoryKey = category as keyof TTerritories
           const items = data[categoryKey] as TTerritory[]
@@ -69,9 +68,9 @@ export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodat
           const { icon, label } = getCategoryLabelAndIcon(categoryKey)
 
           return (
-            <li className={classes.category} key={category}>
-              <span className={clsx(icon, classes.categoryItem)}>{label}</span>
-              <ul className={classes.list}>
+            <li className={styles.category} key={category}>
+              <span className={clsx(icon, styles.categoryItem)}>{label}</span>
+              <ul className={styles.list}>
                 {items.map((item: TTerritory) => {
                   const searchParams = new URLSearchParams()
                   const isAcademy = categoryKey === 'academies'
@@ -86,9 +85,9 @@ export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodat
                     searchParams.set('academie', item.id.toString())
                   }
                   return (
-                    <li className={classes.item} key={item.id}>
+                    <li className={styles.item} key={item.id}>
                       <Link
-                        className={classes.itemLink}
+                        className={styles.itemLink}
                         role="option"
                         href={{
                           pathname: `/trouver-un-logement-etudiant/${getCategoryKeySingular(categoryKey)}/${item.slug}`,
@@ -113,50 +112,3 @@ export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodat
     </div>
   )
 }
-
-const useStyles = tss.create({
-  category: {
-    backgroundColor: fr.colors.decisions.background.alt.beigeGrisGalet.default,
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    textAlign: 'start',
-  },
-  categoryItem: {
-    paddingBottom: '0.5rem',
-    paddingLeft: '0.5rem',
-    paddingTop: '0.5rem',
-  },
-  container: {
-    backgroundColor: 'white',
-    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
-    left: 0,
-    position: 'absolute',
-    top: '100%',
-    width: '100%',
-    zIndex: 10,
-  },
-  item: {
-    '&:hover': {
-      backgroundColor: '#f0f0f0',
-    },
-    borderBottom: '1px solid #e0e0e0',
-    borderTop: '1px solid #e0e0e0',
-    cursor: 'pointer',
-  },
-  itemLink: {
-    backgroundImage: 'none',
-    color: 'inherit',
-    display: 'block',
-    padding: '8px',
-    textDecoration: 'none',
-    width: '100%',
-  },
-  list: {
-    backgroundColor: 'white',
-    borderBottom: '1px solid #e0e0e0',
-    listStyle: 'none',
-    margin: 0,
-    padding: 0,
-  },
-})

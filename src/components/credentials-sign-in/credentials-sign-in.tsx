@@ -11,7 +11,6 @@ import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { FC, useMemo, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { resendVerificationEmail } from '~/components/credentials-sign-in/actions'
 import { createToast } from '~/components/ui/createToast'
 import { RequiredLabel } from '~/components/ui/required-mark'
@@ -25,7 +24,6 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZCredentialsSignInForm(tSchemas), [tSchemas])
   const router = useRouter()
-  const { classes } = useStyles()
   const [isLoading, setIsLoading] = useState(false)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [isResending, setIsResending] = useState(false)
@@ -114,13 +112,13 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
   return (
     <FormProvider {...loginForm}>
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className={classes.formContainer}>
+        <div className="fr-flex fr-direction-column fr-flex-gap-4v">
           {unverifiedEmail && (
             <Alert
               severity="error"
               title={t('unverified.title')}
               description={
-                <div className={classes.alertContent}>
+                <div className="fr-flex fr-direction-column fr-flex-gap-3v fr-align-items-start">
                   <p>{t('unverified.description')}</p>
                   <Button type="button" priority="secondary" disabled={isResending || resent} onClick={onResend}>
                     {isResending ? t('unverified.resending') : resent ? t('unverified.resendSuccess') : t('unverified.resendCta')}
@@ -129,7 +127,7 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
               }
             />
           )}
-          <div className={classes.inputContainer}>
+          <div className="fr-flex fr-direction-column fr-flex-gap-4v">
             <Input
               label={<RequiredLabel>{t('labels.email')}</RequiredLabel>}
               state={formState.errors.email ? 'error' : undefined}
@@ -163,22 +161,3 @@ export const CredentialsSignInForm: FC<{ callbackUrl?: string }> = ({ callbackUr
     </FormProvider>
   )
 }
-
-const useStyles = tss.create({
-  inputContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  formContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  alertContent: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem',
-    alignItems: 'flex-start',
-  },
-})

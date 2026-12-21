@@ -1,0 +1,32 @@
+@media (max-width: 47.996875em) {
+  .sideMenuContainer {
+    border-bottom: 1px solid var(--border-default-grey);
+  }
+}
+
+@media (min-width: 48em) {
+  .sideMenuContainer {
+    position: sticky;
+    top: 1rem;
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 47.996875em) {
+  .sideMenu {
+    box-shadow: none;
+  }
+}
+
+.sideMenu {
+  height: 100%;
+}
+
+.innerMenu {
+  height: 100%;
+}
+
+.title {
+  color: var(--text-mention-grey);
+  font-size: 14px;
+}

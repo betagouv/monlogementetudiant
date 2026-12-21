@@ -8,7 +8,6 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { FC, useMemo } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { RequiredLabel } from '~/components/ui/required-mark'
 import { usePasswordRuleMessages } from '~/hooks/use-password-rule-messages'
 import { useResetPassword } from '~/hooks/use-reset-password'
@@ -22,7 +21,6 @@ export const ResetPasswordForm: FC = () => {
   const t = useTranslations('resetPassword')
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZResetPasswordForm(tSchemas), [tSchemas])
-  const { classes } = useStyles()
   const { mutateAsync, isLoading, isSuccess } = useResetPassword()
 
   const resetPasswordForm = useForm({
@@ -59,8 +57,8 @@ export const ResetPasswordForm: FC = () => {
   return (
     <FormProvider {...resetPasswordForm}>
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className={classes.formContainer}>
-          <div className={classes.inputContainer}>
+        <div className="fr-flex fr-direction-column fr-flex-gap-8v">
+          <div className="fr-flex fr-direction-column fr-flex-gap-4v">
             <PasswordInput
               label={<RequiredLabel>{t('labels.newPassword')}</RequiredLabel>}
               messagesHint={passwordRules.messagesHint}
@@ -89,16 +87,3 @@ export const ResetPasswordForm: FC = () => {
     </FormProvider>
   )
 }
-
-const useStyles = tss.create({
-  inputContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  formContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '2rem',
-  },
-})

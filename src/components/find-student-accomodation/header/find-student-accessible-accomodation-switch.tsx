@@ -4,9 +4,9 @@ import { Tooltip } from '@codegouvfr/react-dsfr/Tooltip'
 import { useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, useQueryStates } from 'nuqs'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { ToggleSwitch } from '~/components/ui/toggle-switch'
 import { trackEvent } from '~/lib/tracking'
+import styles from './find-student-accessible-accomodation-switch.module.css'
 
 type FindStudentAccessibleAccomodationSwitchProps = {
   widget?: boolean
@@ -19,7 +19,6 @@ export const FindStudentAccessibleAccomodationSwitch: FC<FindStudentAccessibleAc
     crous: parseAsBoolean,
   })
   const t = useTranslations('findAccomodation')
-  const { classes } = useStyles()
 
   const handleChange = (value: boolean) => {
     trackEvent({ category: 'Recherche', action: 'filtre accessible', name: value ? 'active' : 'inactive' })
@@ -28,12 +27,12 @@ export const FindStudentAccessibleAccomodationSwitch: FC<FindStudentAccessibleAc
 
   return (
     <ToggleSwitch
-      classes={{ label: classes.label }}
+      classes={{ label: styles.label }}
       inputTitle="accessibility"
       description={t('header.tooltip.accessible')}
       showCheckedHint={false}
       label={
-        <span className={classes.labelContent}>
+        <span className="fr-inline-flex fr-align-items-center fr-flex-gap-2v">
           {t('header.accessbility')}
 
           <Tooltip kind="click" title={t('header.tooltip.accessible')} />
@@ -46,17 +45,3 @@ export const FindStudentAccessibleAccomodationSwitch: FC<FindStudentAccessibleAc
     />
   )
 }
-
-const useStyles = tss.create({
-  label: {
-    '&::before': {
-      marginRight: '0.5rem !important',
-    },
-    width: 'unset !important',
-  },
-  labelContent: {
-    alignItems: 'center',
-    display: 'inline-flex',
-    gap: '0.5rem',
-  },
-})

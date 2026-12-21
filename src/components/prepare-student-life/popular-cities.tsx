@@ -2,20 +2,20 @@
 
 import Alert from '@codegouvfr/react-dsfr/Alert'
 import Tile from '@codegouvfr/react-dsfr/Tile'
+import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { useQueryState } from 'nuqs'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { useCities } from '~/hooks/use-cities'
 import { TCity } from '~/schemas/territories'
 import { wpCityUrl } from '~/utils/wp-redirect'
+import styles from './popular-cities.module.css'
 
 interface PopularCitiesProps {
   cities: TCity[]
 }
 
 export const PopularCities: FC<PopularCitiesProps> = ({ cities }) => {
-  const { classes } = useStyles()
   const t = useTranslations('prepareStudentLife')
   const tA11y = useTranslations('accessibility')
   const [departmentQuery] = useQueryState('department')
@@ -30,11 +30,11 @@ export const PopularCities: FC<PopularCitiesProps> = ({ cities }) => {
   return (
     <>
       {!departmentQuery && (
-        <div className={classes.popularCitiesTitle}>
+        <div className={clsx('fr-flex fr-justify-content-center fr-mb-2w', styles.popularCitiesTitle)}>
           <h3>{t('popularCities')}</h3>
         </div>
       )}
-      <div className={classes.tilesGrid}>
+      <div className={styles.tilesGrid}>
         {(sortedCities || cities).map((city) => {
           const desc = !!city.nbTotalApartments && t('cityAccommodationsCount', { count: city.nbTotalApartments })
           return (
@@ -52,7 +52,7 @@ export const PopularCities: FC<PopularCitiesProps> = ({ cities }) => {
               orientation="vertical"
               title={city.name}
               titleAs="h3"
-              classes={{ root: classes.tileContainer, title: classes.tileTitle }}
+              classes={{ root: styles.tileContainer, title: styles.tileTitle }}
             />
           )
         })}
@@ -60,30 +60,3 @@ export const PopularCities: FC<PopularCitiesProps> = ({ cities }) => {
     </>
   )
 }
-const useStyles = tss.create({
-  tilesGrid: {
-    '@media (min-width: 768px)': {
-      gridTemplateColumns: 'repeat(4, 1fr)',
-    },
-    display: 'grid',
-    gap: '1rem',
-    gridTemplateColumns: '1fr',
-  },
-  tileContainer: {
-    height: '160px',
-  },
-  tileTitle: {
-    '&::before': {
-      backgroundImage: 'none',
-    },
-    '& a::before': {
-      zIndex: 0,
-    },
-  },
-  popularCitiesTitle: {
-    color: '#666666',
-    display: 'flex',
-    justifyContent: 'center',
-    marginBottom: '1rem',
-  },
-})

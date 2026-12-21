@@ -1,0 +1,7 @@
+.headerContainer {
+  align-items: start;
+}
+
+.viewSwitch input:checked + label {
+  font-weight: 700;
+}

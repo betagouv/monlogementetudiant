@@ -5,7 +5,6 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { TRPCReactProvider } from '~/providers/trpc-client'
 import '~/globals.css'
 import { Suspense } from 'react'
-import { NextAppDirEmotionCacheProvider } from 'tss-react/next'
 import Matomo from '~/app/matomo'
 import { DossierFacileSuccessToast } from '~/components/dossier-facile/dossier-facile-success-toast'
 import { JsonLd } from '~/components/seo/json-ld'
@@ -59,23 +58,21 @@ export default async function RootLayout({
         <JsonLd data={[buildOrganizationSchema(), buildWebSiteSchema()]} />
       </head>
       <body>
-        <NextAppDirEmotionCacheProvider options={{ key: 'css' }}>
-          <StartDsfrOnHydration />
-          <NextIntlClientProvider messages={messages}>
-            <DsfrProvider lang={locale}>
-              <TRPCReactProvider>
-                <NuqsAdapter>
-                  {children}
-                  <Signout />
-                  <Toaster />
-                  <Suspense fallback={null}>
-                    <DossierFacileSuccessToast />
-                  </Suspense>
-                </NuqsAdapter>
-              </TRPCReactProvider>
-            </DsfrProvider>
-          </NextIntlClientProvider>
-        </NextAppDirEmotionCacheProvider>
+        <StartDsfrOnHydration />
+        <NextIntlClientProvider messages={messages}>
+          <DsfrProvider lang={locale}>
+            <TRPCReactProvider>
+              <NuqsAdapter>
+                {children}
+                <Signout />
+                <Toaster />
+                <Suspense fallback={null}>
+                  <DossierFacileSuccessToast />
+                </Suspense>
+              </NuqsAdapter>
+            </TRPCReactProvider>
+          </DsfrProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   )

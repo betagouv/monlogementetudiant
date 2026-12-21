@@ -1,13 +1,11 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
 import { FC, Fragment, Suspense, useEffect, useMemo } from 'react'
-import { tss } from 'tss-react'
 import { FindStudentAccommodationAlertBanner } from '~/components/find-student-accomodation/alert-banner/find-student-accommodation-alert-banner'
 import { AccomodationCard } from '~/components/find-student-accomodation/card/find-student-accomodation-card'
 import { MapSkeleton } from '~/components/map/map-skeleton'
@@ -19,6 +17,7 @@ import { trackEvent } from '~/lib/tracking'
 import { TUser } from '~/lib/types'
 import { TGetAccomodationsResponse } from '~/schemas/accommodations/get-accommodations'
 import { TTerritory } from '~/schemas/territories'
+import styles from './find-student-accomodation-results.module.css'
 
 type FindStudentAccomodationResultsProps = {
   territory?: TTerritory
@@ -79,9 +78,9 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
   }, [accommodations?.results.length])
 
   const hasNoResults = accommodations?.count === 0
-  const { classes } = useStyles({ view: queryStates.vue, hasNoResults })
-
   const isMapView = queryStates.vue === 'carte'
+  const accommodationGridClassName = clsx(styles.accommodationGrid, isMapView && styles.accommodationGridMap)
+  const accomodationsContainerClassName = clsx(styles.accomodationsContainer, isMapView && styles.accomodationsContainerMap)
   const results = accommodations?.results || []
   const alertBannerIndex = Math.min(isMapView ? ALERT_BANNER_POSITION.carte : ALERT_BANNER_POSITION.grille, results.length) - 1
   const alertBanner =
@@ -107,20 +106,20 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
   return (
     <>
       <div className="fr-hidden-sm">{card}</div>
-      <div className={classes.container}>
-        <div className={classes.accomodationsContainer}>
-          <ul className={clsx('fr-raw-list', classes.accommodationGrid)} aria-busy={isFetching}>
+      <div className="fr-flex fr-justify-content-space-between fr-flex-gap-4v">
+        <div className={accomodationsContainerClassName}>
+          <ul className={clsx('fr-raw-list', accommodationGridClassName)} aria-busy={isFetching}>
             {results.map((accommodation, index) => (
               <Fragment key={accommodation.id}>
                 <li className={cardListStyles.item}>
                   <AccomodationCard accomodation={accommodation} user={user} />
                 </li>
-                {index === alertBannerIndex && alertBanner && <li className={classes.fullRow}>{alertBanner}</li>}
+                {index === alertBannerIndex && alertBanner && <li className={styles.fullRow}>{alertBanner}</li>}
               </Fragment>
             ))}
           </ul>
           {!accommodations && isFetching && (
-            <div aria-hidden="true" className={classes.accommodationGrid}>
+            <div aria-hidden="true" className={accommodationGridClassName}>
               {Array.from({ length: 24 }).map((_, index) => (
                 <CardSkeleton key={index} />
               ))}
@@ -137,11 +136,15 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
           {hasNoResults && alertBanner}
         </div>
 
-        {queryStates.vue === 'carte' && <div className={clsx('fr-hidden', 'fr-unhidden-sm', classes.mapContainer)}>{card}</div>}
+        {queryStates.vue === 'carte' && (
+          <div className={clsx('fr-hidden', 'fr-unhidden-sm', styles.mapContainer, hasNoResults && styles.mapContainerNoResults)}>
+            {card}
+          </div>
+        )}
       </div>
-      <div className={classes.accomodationsContainer}>
+      <div className={accomodationsContainerClassName}>
         {accommodations && accommodations.count > accommodations.pageSize && (
-          <div className={classes.paginationContainer}>
+          <div className="fr-flex fr-justify-content-center fr-py-4w">
             <Pagination
               showFirstLast={false}
               count={Math.ceil(accommodations.count / accommodations.pageSize)}
@@ -191,55 +194,3 @@ export const FindStudentAccomodationResultsContent: FC<FindStudentAccomodationRe
     </>
   )
 }
-
-const useStyles = tss.withParams<{ view: string | null; hasNoResults: boolean }>().create(({ view, hasNoResults }) => ({
-  '@keyframes pulse': {
-    '0%, 100%': {
-      opacity: 1,
-    },
-    '50%': {
-      opacity: 0.5,
-    },
-  },
-  accommodationGrid: {
-    [fr.breakpoints.up('md')]: {
-      gridTemplateColumns: view === 'carte' ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)',
-    },
-    display: 'grid',
-    gap: '1rem',
-  },
-  accomodationsContainer: {
-    [fr.breakpoints.up('md')]: {
-      flex: view === 'carte' ? '0 0 60%' : '0 0 100%',
-      maxWidth: view === 'carte' ? '60%' : '100%',
-      width: view === 'carte' ? '60%' : '100%',
-    },
-  },
-  fullRow: {
-    gridColumn: '1 / -1',
-  },
-  cardWidth: {
-    [fr.breakpoints.up('md')]: {
-      maxWidth: view === 'carte' ? '333px' : '400px',
-      width: '100%',
-    },
-  },
-  container: {
-    display: 'flex',
-    gap: '1rem',
-    justifyContent: 'space-between',
-  },
-  mapContainer: {
-    width: '100%',
-    height: hasNoResults ? '350px' : 'calc(100vh - 20px)',
-    minHeight: '300px',
-    position: 'sticky',
-    top: '1rem',
-  },
-  paginationContainer: {
-    display: 'flex',
-    justifyContent: 'center',
-    paddingBottom: '2rem',
-    paddingTop: '2rem',
-  },
-}))
