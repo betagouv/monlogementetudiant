@@ -1,33 +1,48 @@
 import { z } from 'zod'
 import { env } from '~/server/env'
+import type { TReminderEmailEvent } from '~/server/reminders/email-status'
 
 const EVENTS_PAGE_SIZE = 2500
 const BLOCKED_PAGE_SIZE = 100
 const MAX_CHUNK_DAYS = 90
-const TRAILING_DAYS = 31
 const DAY_MS = 86_400_000
 
-export type TBrevoEmailStatus = 'sent' | 'deferred' | 'delivered' | 'opened' | 'clicked' | 'bounced' | 'blocked' | 'error'
+/**
+ * `GET /smtp/statistics/events` est limité par Brevo à 5 requêtes par minute (offre de base) : on
+ * espace les appels, et on attend la fenêtre suivante sur un 429. Réservé au rattrapage ponctuel de
+ * l'historique (`mle backfill-reminder-events`) : l'écran d'administration lit les événements reçus
+ * par webhook (`/api/brevo/webhook`).
+ */
+const EVENTS_MIN_INTERVAL_MS = 13_000
+const RATE_LIMIT_WAIT_MS = 61_000
+const MAX_RATE_LIMIT_RETRIES = 5
 
-export type TBrevoMessage = {
-  messageId: string
-  email: string
-  templateId: number
-  sentAt: Date
-  status: TBrevoEmailStatus
+/** Noms de l'API d'événements → noms du webhook, seul vocabulaire stocké en base. */
+const API_EVENT_NAMES: Record<string, TReminderEmailEvent> = {
+  requests: 'request',
+  delivered: 'delivered',
+  deferred: 'deferred',
+  softBounces: 'soft_bounce',
+  hardBounces: 'hard_bounce',
+  invalid: 'invalid_email',
+  blocked: 'blocked',
+  error: 'error',
+  opened: 'opened',
+  clicks: 'click',
+  spam: 'spam',
+  unsubscribed: 'unsubscribed',
+  loadedByProxy: 'proxy_open',
 }
 
 const ZBrevoEvent = z.object({
   date: z.string(),
-  email: z.string(),
   event: z.string(),
   messageId: z.string(),
-  templateId: z.number().nullish(),
 })
 
 const ZBrevoEventsResponse = z.object({ events: z.array(ZBrevoEvent).optional() })
 
-export type TBrevoEvent = z.infer<typeof ZBrevoEvent>
+export type TBrevoApiEvent = { messageId: string; event: TReminderEmailEvent; occurredAt: Date }
 
 export const BLOCKED_REASONS = [
   'unsubscribedViaEmail',
@@ -54,62 +69,29 @@ const ZBlockedContactsResponse = z.object({
     .optional(),
 })
 
-const PRIORITY_STATUS: Record<string, TBrevoEmailStatus> = {
-  hardBounces: 'bounced',
-  invalid: 'bounced',
-  blocked: 'blocked',
-  error: 'error',
-}
-
-const PROGRESS_STATUS: [string, TBrevoEmailStatus][] = [
-  ['clicks', 'clicked'],
-  ['opened', 'opened'],
-  ['delivered', 'delivered'],
-  ['softBounces', 'deferred'],
-  ['deferred', 'deferred'],
-]
-
-export const summarizeEvents = (events: TBrevoEvent[]): TBrevoMessage[] => {
-  const byMessage = new Map<string, TBrevoEvent[]>()
-  for (const event of events) {
-    const group = byMessage.get(event.messageId)
-    if (group) group.push(event)
-    else byMessage.set(event.messageId, [event])
-  }
-
-  const messages: TBrevoMessage[] = []
-  for (const [messageId, group] of byMessage) {
-    const request = group.find((e) => e.event === 'requests')
-    if (!request) continue
-
-    const names = new Set(group.map((e) => e.event))
-    const priority = [...names].map((n) => PRIORITY_STATUS[n]).find(Boolean)
-    const progress = PROGRESS_STATUS.find(([name]) => names.has(name))?.[1]
-
-    messages.push({
-      messageId,
-      email: request.email.toLowerCase(),
-      templateId: request.templateId ?? 0,
-      sentAt: new Date(request.date),
-      status: priority ?? progress ?? 'sent',
-    })
-  }
-  return messages
-}
-
 const toDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const dayMs = (day: string) => Date.parse(`${day}T00:00:00.000Z`)
 
 const splitRange = (from: string, to: string): { start: string; end: string }[] => {
-  const limit = Math.min(dayMs(to) + TRAILING_DAYS * DAY_MS, dayMs(toDay(Date.now())))
   const chunks: { start: string; end: string }[] = []
   let start = dayMs(from)
-  while (start <= limit) {
-    const end = Math.min(start + (MAX_CHUNK_DAYS - 1) * DAY_MS, limit)
+  while (start <= dayMs(to)) {
+    const end = Math.min(start + (MAX_CHUNK_DAYS - 1) * DAY_MS, dayMs(to))
     chunks.push({ start: toDay(start), end: toDay(end) })
     start = end + DAY_MS
   }
   return chunks
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+class BrevoHttpError extends Error {
+  constructor(
+    path: string,
+    readonly status: number,
+  ) {
+    super(`Brevo ${path} failed: ${status}`)
+  }
 }
 
 const brevoGet = async (endpoint: string, params: Record<string, string | number>) => {
@@ -121,51 +103,68 @@ const brevoGet = async (endpoint: string, params: Record<string, string | number
     next: { revalidate: 300 },
     signal: AbortSignal.timeout(15_000),
   })
-  if (!response.ok) throw new Error(`Brevo ${url.pathname} failed: ${response.status}`)
+  if (!response.ok) throw new BrevoHttpError(url.pathname, response.status)
   return response.json()
 }
 
-const fetchTemplateEvents = async (templateId: number, from: string, to: string): Promise<TBrevoEvent[]> => {
-  const events: TBrevoEvent[] = []
-  for (const { start, end } of splitRange(from, to)) {
-    let offset = 0
-    while (true) {
-      const json = await brevoGet(env.BREVO_EVENTS_API_URL, {
-        templateId,
-        startDate: start,
-        endDate: end,
-        limit: EVENTS_PAGE_SIZE,
-        offset,
-      })
-      const parsed = ZBrevoEventsResponse.safeParse(json)
-      if (!parsed.success) throw new Error('Réponse Brevo invalide')
-      const page = parsed.data.events ?? []
-      events.push(...page)
-      if (page.length < EVENTS_PAGE_SIZE) break
-      offset += EVENTS_PAGE_SIZE
+/** Appels espacés d'au moins `minIntervalMs`, et nouvel essai après une minute sur un 429. */
+const createThrottledGet = (minIntervalMs: number, wait: (ms: number) => Promise<unknown>) => {
+  let lastCallAt = 0
+  return async (endpoint: string, params: Record<string, string | number>) => {
+    for (let attempt = 0; ; attempt++) {
+      const delay = lastCallAt + minIntervalMs - Date.now()
+      if (lastCallAt > 0 && delay > 0) await wait(delay)
+      lastCallAt = Date.now()
+      try {
+        return await brevoGet(endpoint, params)
+      } catch (error) {
+        const rateLimited = error instanceof BrevoHttpError && error.status === 429
+        if (!rateLimited || attempt >= MAX_RATE_LIMIT_RETRIES) throw error
+        await wait(RATE_LIMIT_WAIT_MS)
+      }
     }
   }
-  return events
 }
 
-export const fetchReminderMessages = async ({
+/**
+ * Événements de relance d'un template sur une période, pour le rattrapage de l'historique.
+ * Lent par construction (une requête toutes les 13 s) : ne jamais l'appeler depuis une requête web.
+ */
+export const fetchReminderEventsFromApi = async ({
   templateIds,
   from,
   to,
+  onPage,
+  wait = sleep,
 }: {
-  templateIds: number[]
+  templateIds: readonly number[]
   from: string
   to: string
-}): Promise<TBrevoMessage[]> => {
-  const messages: TBrevoMessage[] = []
+  onPage?: (info: { templateId: number; start: string; end: string; offset: number; count: number }) => void
+  wait?: (ms: number) => Promise<unknown>
+}): Promise<TBrevoApiEvent[]> => {
+  const get = createThrottledGet(EVENTS_MIN_INTERVAL_MS, wait)
+  const events: TBrevoApiEvent[] = []
   for (const templateId of templateIds) {
-    const events = await fetchTemplateEvents(templateId, from, to)
-    messages.push(...summarizeEvents(events.map((e) => ({ ...e, templateId: e.templateId ?? templateId }))))
+    for (const { start, end } of splitRange(from, to)) {
+      let offset = 0
+      while (true) {
+        const json = await get(env.BREVO_EVENTS_API_URL, { templateId, startDate: start, endDate: end, limit: EVENTS_PAGE_SIZE, offset })
+        const parsed = ZBrevoEventsResponse.safeParse(json)
+        if (!parsed.success) throw new Error('Réponse Brevo invalide')
+        const page = parsed.data.events ?? []
+        onPage?.({ templateId, start, end, offset, count: page.length })
+        for (const event of page) {
+          const name = API_EVENT_NAMES[event.event]
+          const occurredAt = new Date(event.date)
+          if (name && !Number.isNaN(occurredAt.getTime())) events.push({ messageId: event.messageId, event: name, occurredAt })
+        }
+        if (page.length < EVENTS_PAGE_SIZE) break
+        offset += EVENTS_PAGE_SIZE
+      }
+    }
   }
-  return messages.filter((m) => {
-    const day = m.sentAt.toISOString().slice(0, 10)
-    return day >= from && day <= to
-  })
+  return events
 }
 
 export const isBlockedReason = (code: string | null | undefined): code is TBlockedReason =>

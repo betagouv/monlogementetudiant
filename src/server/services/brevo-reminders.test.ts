@@ -29,49 +29,23 @@ describe('brevo-reminders', () => {
     vi.useRealTimers()
   })
 
-  describe('summarizeEvents', () => {
-    it('retient le statut le plus avancé : clicked', async () => {
-      const { summarizeEvents } = await import('./brevo-reminders')
-      const result = summarizeEvents([ev('requests'), ev('delivered'), ev('opened'), ev('clicks')])
-      expect(result).toEqual([
-        { messageId: 'm1', email: 'a@x.fr', templateId: 5, sentAt: new Date('2026-03-10T08:00:00.000Z'), status: 'clicked' },
-      ])
-    })
+  describe('fetchReminderEventsFromApi', () => {
+    const fetchEvents = async (args: { templateIds?: number[]; from?: string; to?: string } = {}) => {
+      const { fetchReminderEventsFromApi } = await import('./brevo-reminders')
+      const wait = vi.fn(async (_ms: number) => undefined)
+      const result = await fetchReminderEventsFromApi({
+        templateIds: args.templateIds ?? [5],
+        from: args.from ?? '2026-03-01',
+        to: args.to ?? '2026-03-31',
+        wait,
+      })
+      return { result, wait }
+    }
 
-    it('un hard bounce est prioritaire', async () => {
-      const { summarizeEvents } = await import('./brevo-reminders')
-      const result = summarizeEvents([ev('requests'), ev('delivered'), ev('hardBounces')])
-      expect(result[0].status).toBe('bounced')
-    })
-
-    it('ignore les messages sans événement requests', async () => {
-      const { summarizeEvents } = await import('./brevo-reminders')
-      expect(summarizeEvents([ev('delivered'), ev('opened')])).toEqual([])
-    })
-
-    it('met l’email en minuscules', async () => {
-      const { summarizeEvents } = await import('./brevo-reminders')
-      expect(summarizeEvents([ev('requests', 'm1', 'Jean@X.fr')])[0].email).toBe('jean@x.fr')
-    })
-
-    it('gère deferred, softBounces, blocked, error et les événements neutres', async () => {
-      const { summarizeEvents } = await import('./brevo-reminders')
-      expect(summarizeEvents([ev('requests')])[0].status).toBe('sent')
-      expect(summarizeEvents([ev('requests'), ev('softBounces')])[0].status).toBe('deferred')
-      expect(summarizeEvents([ev('requests'), ev('deferred'), ev('delivered')])[0].status).toBe('delivered')
-      expect(summarizeEvents([ev('requests'), ev('delivered'), ev('blocked')])[0].status).toBe('blocked')
-      expect(summarizeEvents([ev('requests'), ev('error'), ev('opened')])[0].status).toBe('error')
-      expect(summarizeEvents([ev('requests'), ev('invalid')])[0].status).toBe('bounced')
-      expect(summarizeEvents([ev('requests'), ev('loadedByProxy'), ev('spam'), ev('unsubscribed')])[0].status).toBe('sent')
-    })
-  })
-
-  describe('fetchReminderMessages', () => {
     it('découpe une plage de 200 jours en tranches de 90 jours au plus', async () => {
       fetchMock.mockResolvedValue(ok({}))
-      const { fetchReminderMessages } = await import('./brevo-reminders')
 
-      await fetchReminderMessages({ templateIds: [5], from: '2026-01-01', to: '2026-07-19' })
+      await fetchEvents({ from: '2026-01-01', to: '2026-07-19' })
 
       const ranges = fetchMock.mock.calls.map((c) => ({
         start: urlOf(c).searchParams.get('startDate') as string,
@@ -81,24 +55,13 @@ describe('brevo-reminders', () => {
       expect(ranges[0].start).toBe('2026-01-01')
       for (const r of ranges) expect(dayDiff(r.start, r.end)).toBeLessThanOrEqual(89)
       for (let i = 1; i < ranges.length; i++) expect(dayDiff(ranges[i - 1].end, ranges[i].start)).toBe(1)
-      expect(ranges[ranges.length - 1].end).toBe('2026-08-19')
-    })
-
-    it('plafonne la fin à aujourd’hui', async () => {
-      fetchMock.mockResolvedValue(ok({}))
-      const { fetchReminderMessages } = await import('./brevo-reminders')
-
-      await fetchReminderMessages({ templateIds: [5], from: '2026-11-01', to: '2026-11-08' })
-
-      expect(fetchMock).toHaveBeenCalledTimes(1)
-      expect(urlOf(fetchMock.mock.calls[0]).searchParams.get('endDate')).toBe('2026-11-09')
+      expect(ranges[ranges.length - 1].end).toBe('2026-07-19')
     })
 
     it('envoie la clé API, templateId et limit', async () => {
       fetchMock.mockResolvedValue(ok({}))
-      const { fetchReminderMessages } = await import('./brevo-reminders')
 
-      await fetchReminderMessages({ templateIds: [5, 6], from: '2026-03-01', to: '2026-03-31' })
+      await fetchEvents({ templateIds: [5, 6] })
 
       expect(fetchMock).toHaveBeenCalledTimes(2)
       const url = urlOf(fetchMock.mock.calls[0])
@@ -109,22 +72,45 @@ describe('brevo-reminders', () => {
       expect(urlOf(fetchMock.mock.calls[1]).searchParams.get('templateId')).toBe('6')
     })
 
-    it('retombe sur le template interrogé quand templateId est null', async () => {
-      fetchMock.mockResolvedValueOnce(ok({ events: [{ ...ev('requests'), templateId: null }] }))
-      const { fetchReminderMessages } = await import('./brevo-reminders')
+    it('espace les appels pour rester sous 5 requêtes par minute', async () => {
+      fetchMock.mockResolvedValue(ok({}))
 
-      const result = await fetchReminderMessages({ templateIds: [5], from: '2026-03-01', to: '2026-03-31' })
+      const { wait } = await fetchEvents({ templateIds: [5, 6, 7] })
 
-      expect(result.map((m) => m.templateId)).toEqual([5])
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+      expect(wait).toHaveBeenCalledTimes(2)
+      for (const [ms] of wait.mock.calls) expect(ms).toBeGreaterThanOrEqual(12_000)
+    })
+
+    it('attend la fenêtre suivante et réessaie sur un 429', async () => {
+      fetchMock
+        .mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({}) })
+        .mockResolvedValueOnce(ok({ events: [ev('requests')] }))
+
+      const { result, wait } = await fetchEvents()
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(wait).toHaveBeenCalledWith(61_000)
+      expect(result).toHaveLength(1)
+    })
+
+    it('traduit les noms de l’API dans le vocabulaire du webhook et ignore les inconnus', async () => {
+      fetchMock.mockResolvedValueOnce(
+        ok({ events: ['requests', 'delivered', 'clicks', 'hardBounces', 'invalid', 'loadedByProxy', 'mystère'].map((e) => ev(e)) }),
+      )
+
+      const { result } = await fetchEvents()
+
+      expect(result.map((e) => e.event)).toEqual(['request', 'delivered', 'click', 'hard_bounce', 'invalid_email', 'proxy_open'])
+      expect(result[0]).toEqual({ messageId: 'm1', event: 'request', occurredAt: new Date('2026-03-10T08:00:00.000Z') })
     })
 
     it('pagine tant que la page est pleine', async () => {
       const full = Array.from({ length: 2500 }, (_, i) => ev('requests', `m${i}`))
       const rest = [ev('requests', 'z1'), ev('requests', 'z2'), ev('requests', 'z3')]
       fetchMock.mockResolvedValueOnce(ok({ events: full })).mockResolvedValueOnce(ok({ events: rest }))
-      const { fetchReminderMessages } = await import('./brevo-reminders')
 
-      const result = await fetchReminderMessages({ templateIds: [5], from: '2026-03-01', to: '2026-03-31' })
+      const { result } = await fetchEvents()
 
       expect(fetchMock).toHaveBeenCalledTimes(2)
       expect(urlOf(fetchMock.mock.calls[0]).searchParams.get('offset')).toBe('0')
@@ -132,38 +118,16 @@ describe('brevo-reminders', () => {
       expect(result).toHaveLength(2503)
     })
 
-    it('filtre sentAt sur [from, to] (bornes inclusives)', async () => {
-      fetchMock.mockResolvedValue(
-        ok({
-          events: [
-            ev('requests', 'a', 'a@x.fr', '2026-02-28T23:00:00.000Z'),
-            ev('requests', 'b', 'b@x.fr', '2026-03-01T00:00:00.000Z'),
-            ev('requests', 'c', 'c@x.fr', '2026-03-31T23:59:00.000Z'),
-            ev('requests', 'd', 'd@x.fr', '2026-04-01T00:00:00.000Z'),
-          ],
-        }),
-      )
-      const { fetchReminderMessages } = await import('./brevo-reminders')
-
-      const result = await fetchReminderMessages({ templateIds: [5], from: '2026-03-01', to: '2026-03-31' })
-
-      expect(result.map((m) => m.messageId)).toEqual(['b', 'c'])
-    })
-
     it('lève une erreur si Brevo répond 401', async () => {
       fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
-      const { fetchReminderMessages } = await import('./brevo-reminders')
 
-      await expect(fetchReminderMessages({ templateIds: [5], from: '2026-03-01', to: '2026-03-31' })).rejects.toThrow('401')
+      await expect(fetchEvents()).rejects.toThrow('401')
     })
 
     it('lève une erreur si la réponse est invalide', async () => {
       fetchMock.mockResolvedValue(ok({ events: [{ foo: 'bar' }] }))
-      const { fetchReminderMessages } = await import('./brevo-reminders')
 
-      await expect(fetchReminderMessages({ templateIds: [5], from: '2026-03-01', to: '2026-03-31' })).rejects.toThrow(
-        'Réponse Brevo invalide',
-      )
+      await expect(fetchEvents()).rejects.toThrow('Réponse Brevo invalide')
     })
   })
 

@@ -72,6 +72,9 @@ export const envSchema = z.object({
   BREVO_CONTACTS_API_URL: z.url(),
   BREVO_EVENTS_API_URL: z.url().default('https://api.brevo.com/v3/smtp/statistics/events'),
   BREVO_BLOCKED_CONTACTS_API_URL: z.url().default('https://api.brevo.com/v3/smtp/blockedContacts'),
+  // Jeton du webhook transactionnel Brevo (`/api/brevo/webhook`) : envoyé par Brevo en `Bearer`,
+  // ou en mot de passe d'une URL `https://brevo:<jeton>@…`.
+  BREVO_WEBHOOK_TOKEN: requiredInProd,
   // accepts only entire positive numbers for the brevo templates.
   BREVO_TEMPLATE_MAGIC_LINK: z.coerce.number().int().positive(),
   BREVO_TEMPLATE_VALIDATION: z.coerce.number().int().positive(),
@@ -208,6 +211,7 @@ export const WEB_ONLY_ENV = [
   'API_V1_ENABLED',
   'API_V1_RATE_LIMIT_MAX',
   'API_V1_RATE_LIMIT_WINDOW_MS',
+  'BREVO_WEBHOOK_TOKEN',
   'DOSSIERFACILE_AUTHORIZE_URL',
   'DOSSIERFACILE_CLIENT_ID',
   'DOSSIERFACILE_CLIENT_SECRET',

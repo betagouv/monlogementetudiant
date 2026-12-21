@@ -15,8 +15,10 @@
  */
 import { DF_COLUMNS, EContactStatus } from '../../../enums/contact-status'
 import { ELoginAttemptStatus } from '../../../enums/login-attempt-status'
+import { EReminderType } from '../../../enums/reminder-email'
 import { EXPENSE_TYPES, INCOME_TYPES, type TBudgetSimulation } from '../../../schemas/budget-simulation'
 import type { TImportJobType } from '../../../schemas/import-jobs'
+import type { InactivityReason } from '../../../server/bailleur/inactivity-rules'
 import {
   accommodationReports,
   activityLog,
@@ -38,6 +40,9 @@ import {
   ownerFeedback,
   placementSurveyAnswers,
   placementSurveyOwners,
+  reminderEmailEvents,
+  reminderEmailItems,
+  reminderEmails,
   scholarshipSurveyAnswers,
   stats,
   studentAlerts,
@@ -47,6 +52,7 @@ import {
   trackingEvents,
   user,
 } from '../../../server/db/schema'
+import type { TReminderEmailEvent } from '../../../server/reminders/email-status'
 import { getTestDb } from '../../helpers/test-db'
 import { type Clock, fakeHash, fakeIdentity, type Random } from '../random'
 import type { DemoOwner, DemoReferential, DemoResidence } from './referential'
@@ -73,6 +79,7 @@ export async function seedActivity(ref: DemoReferential, random: Random, clock: 
   await seedTrackingEvents(db, ref, students, random, clock)
   await seedMatomoStats(db, random, clock)
   await seedOwnerSide(db, ref, random, clock)
+  await seedReminderEmails(db, ref, random, clock)
   await seedSupport(db, ref, students, random, clock)
   await seedPlatform(db, ref, random, clock)
 }
@@ -802,6 +809,117 @@ async function seedSupport(db: Db, ref: DemoReferential, students: Student[], ra
         createdAt: clock.daysAgo(random.int(0, 60)),
       })),
   )
+}
+
+// ── Relances e-mail des gestionnaires ────────────────────────────────────────
+
+/**
+ * Parcours Brevo d'une relance, tel que le webhook le transmet : la plupart sont remises, une partie
+ * ouverte puis cliquée, quelques rejets. Les plus récentes n'ont encore reçu aucun événement.
+ */
+function reminderEvents(random: Random, ageDays: number): TReminderEmailEvent[] {
+  if (ageDays < 1 && random.chance(0.5)) return []
+  const events: TReminderEmailEvent[] = ['request']
+  const outcome = random.weighted([
+    ['delivered', 82],
+    ['deferred', 6],
+    ['hard_bounce', 4],
+    ['blocked', 3],
+    ['invalid_email', 2],
+    ['error', 1],
+    ['none', 2],
+  ] as const)
+  if (outcome === 'none') return events
+  if (outcome === 'deferred') {
+    events.push(random.pick(['deferred', 'soft_bounce'] as const))
+    if (!random.chance(0.7)) return events
+  } else if (outcome !== 'delivered') {
+    return [...events, outcome]
+  }
+  events.push('delivered')
+  if (random.chance(0.15)) events.push(random.pick(['proxy_open', 'unique_proxy_open'] as const))
+  if (random.chance(0.02)) events.push('spam')
+  if (!random.chance(0.6)) return events
+  events.push('opened', 'unique_opened')
+  if (random.chance(0.35)) events.push('click')
+  if (random.chance(0.03)) events.push('unsubscribed')
+  return events
+}
+
+async function seedReminderEmails(db: Db, ref: DemoReferential, random: Random, clock: Clock) {
+  const managed = [ref.owners.contacts, ref.owners.dossierFacile, ref.owners.none]
+  const managers = await db.query.user.findMany({
+    where: (u, { inArray }) =>
+      inArray(
+        u.id,
+        managed.flatMap((owner) => owner.managerIds),
+      ),
+    columns: { id: true, email: true },
+  })
+  const emailOf = new Map(managers.map((manager) => [manager.id, manager.email]))
+
+  type TPlanned = { email: typeof reminderEmails.$inferInsert; reason: InactivityReason; residenceIds: number[] }
+  const planned: TPlanned[] = []
+  let sequence = 0
+  const plan = (owner: (typeof managed)[number], type: EReminderType, ageDays: number, reason: InactivityReason) => {
+    const residences = ref.residences.filter((r) => r.ownerId === owner.id).map((r) => r.id)
+    if (residences.length === 0) return
+    for (const userId of owner.managerIds) {
+      sequence++
+      // Un destinataire sur quinze a depuis supprimé son compte : la relance reste, sans lien.
+      const deleted = random.chance(1 / 15)
+      planned.push({
+        email: {
+          messageId: `<seed-relance-${String(sequence).padStart(4, '0')}@smtp-relay.mailin.fr>`,
+          type,
+          userId: deleted ? null : userId,
+          ownerId: deleted && random.chance(0.5) ? null : owner.id,
+          recipientEmail: emailOf.get(userId) ?? `gestionnaire-${sequence}@demo.fr`,
+          sentAt: clock.daysAgo(ageDays),
+        },
+        reason,
+        residenceIds: random.sample(residences, Math.max(1, random.int(1, Math.min(4, residences.length)))),
+      })
+    }
+  }
+
+  for (const owner of managed) {
+    // Récap mensuel des disponibilités : le 1er de chaque mois, sur ~6 mois.
+    for (let month = 0; month < 6; month++)
+      plan(owner, EReminderType.AVAILABILITY_MONTHLY_RECAP, month * 30 + random.next(), 'stale_availability')
+    // Alertes ponctuelles, plus fréquentes chez le bailleur peu actif.
+    const alerts = owner === ref.owners.none ? 5 : 2
+    for (let i = 0; i < alerts; i++) {
+      plan(owner, EReminderType.AVAILABILITY_RESET_WARNING, random.int(2, 170) + random.next(), 'stale_availability')
+      plan(owner, EReminderType.APPLICATIONS_INACTIVITY_WARNING, random.int(0, 170) + random.next(), 'unprocessed_applications')
+    }
+  }
+  plan(ref.owners.none, EReminderType.AVAILABILITY_RESET_DONE, 40.3, 'stale_availability')
+  plan(ref.owners.none, EReminderType.APPLICATIONS_AUTO_SUSPENDED, 25.6, 'unprocessed_applications')
+  plan(ref.owners.none, EReminderType.APPLICATIONS_AUTO_SUSPENDED, 12.2, 'stale_availability')
+
+  const inserted = await db
+    .insert(reminderEmails)
+    .values(planned.map((p) => p.email))
+    .returning({ id: reminderEmails.id, messageId: reminderEmails.messageId, sentAt: reminderEmails.sentAt })
+  const byMessage = new Map(planned.map((p) => [p.email.messageId, p]))
+
+  const items: (typeof reminderEmailItems.$inferInsert)[] = []
+  const events: (typeof reminderEmailEvents.$inferInsert)[] = []
+  for (const row of inserted) {
+    const p = byMessage.get(row.messageId)
+    if (!p) continue
+    for (const accommodationId of p.residenceIds) items.push({ reminderEmailId: row.id, accommodationId, reason: p.reason })
+    const ageDays = (clock.now.getTime() - row.sentAt.getTime()) / 86_400_000
+    let at = row.sentAt.getTime()
+    for (const event of reminderEvents(random, ageDays)) {
+      at += random.int(5, 3600 * (event === 'opened' || event === 'click' ? 30 : 1)) * 1000
+      const occurredAt = new Date(Math.min(at, clock.now.getTime()))
+      events.push({ messageId: row.messageId, event, occurredAt, receivedAt: occurredAt })
+    }
+  }
+  await insertInBatches(items, (chunk) => db.insert(reminderEmailItems).values(chunk))
+  await insertInBatches(events, (chunk) => db.insert(reminderEmailEvents).values(chunk))
 }
 
 // ── Plateforme : imports, crons, API ─────────────────────────────────────────

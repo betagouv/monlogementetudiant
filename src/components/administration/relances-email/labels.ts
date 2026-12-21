@@ -1,5 +1,6 @@
+import type { TBrevoEmailStatus } from '~/server/reminders/email-status'
 import type { TReminderEfficacyStatus } from '~/server/reminders/reminder-efficacy'
-import type { TBlockedReason, TBrevoEmailStatus } from '~/server/services/brevo-reminders'
+import type { TBlockedReason } from '~/server/services/brevo-reminders'
 
 export const EMAIL_STATUS_LABELS: Record<TBrevoEmailStatus, string> = {
   sent: 'Envoyé',
