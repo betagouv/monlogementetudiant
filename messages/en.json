@@ -240,6 +240,7 @@
     "faq": "Frequently asked questions",
     "workspace": {
       "scholarshipSurvey": "Flash survey",
+      "placementSurvey": "MLE housing survey",
       "dashboard": "Dashboard",
       "helpCenter": "Help center",
       "residences": "Residences",
@@ -2083,6 +2084,86 @@
         "later": "Later"
       }
     },
+    "placementSurvey": {
+      "breadcrumbDashboard": "Dashboard",
+      "breadcrumbCurrent": "Flash survey",
+      "title": "Flash survey: housing obtained through Mon Logement Étudiant",
+      "subtitle": "For the {year} school year, how many students coming from Mon Logement Étudiant obtained housing in each of your residences?",
+      "statusBadge": "In progress",
+      "endDate": "Survey ends on <strong>{date}</strong>",
+      "whyTitle": "Why this survey?",
+      "whyDescription": "It helps us measure what Mon Logement Étudiant brings to your residences. Your answers will not be shared.",
+      "globalTitle": "For all your residences",
+      "globalDescription": "No breakdown per residence? A global estimate is enough.",
+      "globalAllocatedLabel": "Total housing units allocated",
+      "globalAllocatedHint": "{year} school year, all residences",
+      "globalMleLabel": "Of which to students from MLE",
+      "globalMleHint": "All residences",
+      "globalRateLabel": "Or share of allocated units, in %",
+      "globalRateHint": "Average across all your residences",
+      "residencesTitle": "Your residences",
+      "progress": "{filled} of {total} {total, plural, one {residence} other {residences}} completed",
+      "sourceUnknown": "We do not know which students come from Mon Logement Étudiant",
+      "capacity": "{count, plural, one {# unit} other {# units}}",
+      "allocatedLabel": "Total housing units allocated",
+      "allocatedHint": "{year} school year",
+      "mleLabel": "Of which to students from MLE",
+      "mleHint": "Number of units",
+      "notTracked": "Not tracked in this residence",
+      "commentLabel": "Any comment? (optional)",
+      "commentHint": "A detail about your figures, a remark about the survey or Mon Logement Étudiant",
+      "later": "Answer later",
+      "submit": "Send my answers",
+      "noResidences": "No published residence is concerned by this survey.",
+      "successToast": "Thank you, your answers have been saved.",
+      "draftSavedToast": "Your answers have been saved as a draft.",
+      "errorToast": "An error occurred, please try again.",
+      "missingModal": {
+        "title": "Some residences remain to be completed",
+        "description": "Your answers have been saved. {count, plural, one {# residence remains} other {# residences remain}} to be completed:",
+        "hint": "You can also provide a global estimate for all your residences, or come back later from the “MLE housing survey” menu.",
+        "continue": "Keep completing",
+        "dashboard": "Back to dashboard"
+      },
+      "loginModal": {
+        "title": "Flash survey: housing obtained through Mon Logement Étudiant",
+        "description": "For the {year} school year, how many students coming from Mon Logement Étudiant obtained housing in your residences? It only takes a few minutes.",
+        "later": "Later",
+        "answer": "Answer the survey"
+      }
+    },
+    "annualUpdate": {
+      "breadcrumbDashboard": "Dashboard",
+      "breadcrumbCurrent": "{year} annual update",
+      "title": "Annual update of your residences",
+      "subtitle": "Rents are reassessed in January. Take the opportunity to check the key information of each residence.",
+      "residencesTitle": "Your residences",
+      "progress": "{upToDate} of {total} {total, plural, one {residence} other {residences}} up to date",
+      "rentsLabel": "{year} rents",
+      "keyInfoLabel": "Key information",
+      "toUpdate": "To update",
+      "rentsConfirmed": "Confirmed",
+      "keyInfoComplete": "Complete listing",
+      "update": "Update",
+      "view": "View listing",
+      "updateAriaLabel": "Update {name}",
+      "viewAriaLabel": "View listing {name}",
+      "noResidences": "No published residence is concerned by this update.",
+      "residenceAlert": {
+        "title": "{year} annual update",
+        "rents": "Review your {year} rents, edit them if needed, then click Save. Even if nothing changed, save to validate the listing.",
+        "keyInfo": "Also complete the missing key information:"
+      },
+      "keyInfo": {
+        "surfaces": "Housing surfaces",
+        "residenceType": "Residence type",
+        "targetAudience": "Target audience",
+        "accessibleApartments": "Number of accessible (PRM) units",
+        "socialHousing": "Social housing application required (yes or no)",
+        "scholarshipPriority": "Scholarship students have priority (yes or no)",
+        "photos": "Residence photos"
+      }
+    },
     "users": {
       "pageTitle": "User management",
       "newUser": "New user",
@@ -2208,6 +2289,22 @@
       "priorityActions": {
         "title": "Priority actions",
         "actions": {
+          "placementSurvey": {
+            "title": "Flash survey: housing obtained through MLE for the {year} school year",
+            "badge": "TO DO",
+            "endDate": "Survey ends on {date}"
+          },
+          "annualRents": {
+            "title": "Update your rents for {year}",
+            "badge": "IN PROGRESS",
+            "progress": "{confirmed} of {total} {total, plural, one {residence} other {residences}}",
+            "progressWithDeadline": "{confirmed} of {total} {total, plural, one {residence} other {residences}}, before {date}"
+          },
+          "keyInfo": {
+            "title": "Check the key information of your residences",
+            "badge": "IN PROGRESS",
+            "progress": "{incomplete} of {total} {total, plural, one {residence} other {residences}} to complete"
+          },
           "scholarshipSurvey": {
             "title": "Answer the flash survey on scholarship students",
             "badge": "FLASH SURVEY"

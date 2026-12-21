@@ -3,7 +3,6 @@ import { TRPCError } from '@trpc/server'
 import { and, asc, desc, eq, exists, gt, ilike, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import { SignJWT } from 'jose'
-
 import { z } from 'zod'
 import { EContactSource, ZContactSource } from '~/enums/contact-source'
 import { A_RAPPELER_STATUS, EContactStatus, ZContactStatus } from '~/enums/contact-status'
@@ -21,6 +20,7 @@ import {
   zUpdateBailleurUser,
 } from '~/schemas/bailleur-users/bailleur-user-form'
 import { ZSaveContactReceptionSettings } from '~/schemas/contacts/contact-reception-settings'
+import { confirmAnnualRentsIfActive } from '~/server/annual-update/service'
 import { checkAccommodationAccess } from '~/server/bailleur/accommodation-access'
 import {
   type AccommodationScope,
@@ -755,6 +755,8 @@ export const bailleurRouter = createTRPCRouter({
         await triggerAlertDetection([accommodationId])
         await resumeIfResolved(accommodationId)
       }
+
+      await confirmAnnualRentsIfActive(accommodationId, ctx.session.user.id)
 
       return updated
     }),

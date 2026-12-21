@@ -74,7 +74,12 @@
     "otpInvalid": "Please enter the 6 digits of the code",
     "scholarshipCountInvalid": "The number of scholarship students must be a positive whole number",
     "scholarshipRateInvalid": "The share of scholarship students must be between 0 and 100",
-    "scholarshipNotMeasuredConflict": "A residence marked as not measured cannot have a value"
+    "scholarshipNotMeasuredConflict": "A residence marked as not measured cannot have a value",
+    "placementCountInvalid": "The number of housing units must be a positive whole number",
+    "placementRateInvalid": "The share must be between 0 and 100",
+    "placementMleExceedsTotal": "Cannot exceed the number of allocated housing units",
+    "placementNotTrackedConflict": "A residence marked as not tracked cannot have a value",
+    "placementCommentTooLong": "The comment must not exceed 2,000 characters"
   },
   "studyYear": {
     "bac_1": "1st year (Bac+1)",

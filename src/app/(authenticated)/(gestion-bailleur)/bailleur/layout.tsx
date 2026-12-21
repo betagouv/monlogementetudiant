@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { ContactModePromoBanner } from '~/components/bailleur/contact-mode-promo-banner'
 import { OwnerFeedbackBanner } from '~/components/bailleur/owner-feedback-banner'
+import { PlacementSurveyLoginModal } from '~/components/bailleur/placement-survey/placement-survey-login-modal'
 import { ScholarshipSurveyLoginModal } from '~/components/bailleur/scholarship-survey/scholarship-survey-login-modal'
 import { ImpersonationBanner } from '~/components/impersonation/impersonation-banner'
 import { CommonFooter } from '~/components/ui/footer/footer'
@@ -10,6 +11,7 @@ import { WorkspaceHeaderComponent } from '~/components/ui/header/workspace-heade
 import { canAccessOwnerSpace } from '~/lib/roles'
 import { getAccommodationScope } from '~/server/bailleur/accommodation-scope'
 import { hasPermission } from '~/server/bailleur/permissions'
+import { isPlacementSurveyPendingForUser, PLACEMENT_SURVEY_SCHOOL_YEAR } from '~/server/placement-survey/service'
 import { SCHOLARSHIP_SURVEY_SCHOOL_YEAR } from '~/server/scholarship-survey/active'
 import { isSurveyPendingForUser } from '~/server/scholarship-survey/service'
 import { getServerSession } from '~/services/better-auth'
@@ -50,7 +52,7 @@ export default async function WorkspaceLayout({
 
   const showFeedbackBanner = session.user.role !== 'admin' && !!session.user.bailleurRole
   const surveyOwnerId = session.user.owner?.id
-  const showScholarshipSurveyModal =
+  const canAnswerSurveys =
     showFeedbackBanner &&
     !!surveyOwnerId &&
     hasPermission(
@@ -60,8 +62,11 @@ export default async function WorkspaceLayout({
         bailleurPermissions: session.user.bailleurPermissions ?? [],
       },
       'manage_residences',
-    ) &&
-    (await isSurveyPendingForUser(surveyOwnerId, await getAccommodationScope(session.user.id)))
+    )
+  const surveyScope = canAnswerSurveys ? await getAccommodationScope(session.user.id) : null
+  const showPlacementSurveyModal = !!surveyOwnerId && !!surveyScope && (await isPlacementSurveyPendingForUser(surveyOwnerId, surveyScope))
+  const showScholarshipSurveyModal =
+    !showPlacementSurveyModal && !!surveyOwnerId && !!surveyScope && (await isSurveyPendingForUser(surveyOwnerId, surveyScope))
 
   return (
     <>
@@ -70,6 +75,7 @@ export default async function WorkspaceLayout({
       <ContactModePromoBanner />
       <main className={styles.container}>{children}</main>
       {showFeedbackBanner && <OwnerFeedbackBanner />}
+      {showPlacementSurveyModal && <PlacementSurveyLoginModal schoolYear={PLACEMENT_SURVEY_SCHOOL_YEAR} />}
       {showScholarshipSurveyModal && <ScholarshipSurveyLoginModal schoolYear={SCHOLARSHIP_SURVEY_SCHOOL_YEAR} />}
       <CommonFooter />
     </>
