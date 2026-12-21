@@ -1,0 +1,45 @@
+.resultsContainer {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.cityList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.cityItem {
+  border-bottom: 1px solid var(--border-default-grey);
+}
+
+.cityItem:last-child {
+  border-bottom: none;
+}
+
+.cityButton {
+  width: 100%;
+  padding: 1rem;
+  border: none;
+  background-color: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.2s;
+}
+
+.cityButton:hover {
+  background-color: var(--background-default-grey-hover);
+}
+
+.cityButtonSelected {
+  background-color: var(--background-action-high-blue-france);
+  color: var(--text-inverted-grey);
+}
+
+.cityButtonSelected:hover {
+  background-color: var(--background-action-high-blue-france-hover);
+}
+
+.icon::before {
+  --icon-size: 2rem;
+}

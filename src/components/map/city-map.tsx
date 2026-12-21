@@ -2,11 +2,11 @@
 
 import { FC, useEffect } from 'react'
 import { MapContainer, useMap } from 'react-leaflet'
-import { tss } from 'tss-react'
 import { BaseTileLayer } from '~/components/map/base-tile-layer'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css'
 import 'leaflet-defaulticon-compatibility'
+import styles from './city-map.module.css'
 
 const BoundsHandler: FC<{ bbox: string }> = ({ bbox }) => {
   const map = useMap()
@@ -25,22 +25,10 @@ const BoundsHandler: FC<{ bbox: string }> = ({ bbox }) => {
 }
 
 export const CityMap: FC<{ bbox: string }> = ({ bbox }) => {
-  const { classes } = useStyles()
-
   return (
-    <MapContainer zoom={16} className={classes.mapContainer}>
+    <MapContainer zoom={16} className={styles.mapContainer}>
       <BaseTileLayer />
       <BoundsHandler bbox={bbox} />
     </MapContainer>
   )
 }
-
-const useStyles = tss.create({
-  mapContainer: {
-    '[href]': {
-      backgroundImage: 'unset !important',
-    },
-    height: '100%',
-    width: '100%',
-  },
-})

@@ -2,8 +2,8 @@
 
 import clsx from 'clsx'
 import { FC, HTMLAttributes, LiHTMLAttributes } from 'react'
-import { tss } from 'tss-react'
 import { TCity } from '~/schemas/territories'
+import styles from './find-student-accommodations-cities-autocomplete-results.module.css'
 
 interface AutocompleteResultsProps {
   data: TCity[]
@@ -21,13 +21,11 @@ export const FindStudentAccommodationCitiesAutocompleteResults: FC<AutocompleteR
   getOptionProps,
   activeIndex,
 }) => {
-  const { classes } = useStyles()
-
   return (
-    <div className={classes.container}>
-      <ul className={classes.list} {...listboxProps}>
+    <div className={styles.container}>
+      <ul className={styles.list} {...listboxProps}>
         {data.map((item: TCity, index) => (
-          <li key={item.id} className={clsx(classes.item, index === activeIndex && classes.itemActive)} {...getOptionProps(index)}>
+          <li key={item.id} className={clsx(styles.item, index === activeIndex && styles.itemActive)} {...getOptionProps(index)}>
             {item.name}
           </li>
         ))}
@@ -35,34 +33,3 @@ export const FindStudentAccommodationCitiesAutocompleteResults: FC<AutocompleteR
     </div>
   )
 }
-
-const useStyles = tss.create({
-  container: {
-    backgroundColor: 'white',
-    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
-    left: 0,
-    position: 'absolute',
-    top: '100%',
-    width: '100%',
-    zIndex: 10,
-  },
-  item: {
-    '&:hover': {
-      backgroundColor: '#f0f0f0',
-    },
-    borderBottom: '1px solid #e0e0e0',
-    borderTop: '1px solid #e0e0e0',
-    cursor: 'pointer',
-    padding: '8px',
-  },
-  itemActive: {
-    backgroundColor: '#f0f0f0',
-  },
-  list: {
-    backgroundColor: 'white',
-    borderBottom: '1px solid #e0e0e0',
-    listStyle: 'none',
-    margin: 0,
-    padding: 0,
-  },
-})

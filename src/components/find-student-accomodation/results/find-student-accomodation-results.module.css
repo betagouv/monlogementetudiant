@@ -1,0 +1,42 @@
+.accommodationGrid {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 48em) {
+  .accommodationGrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .accommodationGridMap {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .accomodationsContainer {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .accomodationsContainerMap {
+    flex: 0 0 60%;
+    max-width: 60%;
+    width: 60%;
+  }
+}
+
+.fullRow {
+  grid-column: 1 / -1;
+}
+
+.mapContainer {
+  width: 100%;
+  height: calc(100vh - 20px);
+  min-height: 300px;
+  position: sticky;
+  top: 1rem;
+}
+
+.mapContainerNoResults {
+  height: 350px;
+}

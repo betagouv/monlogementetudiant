@@ -3,9 +3,9 @@
 import { useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, useQueryStates } from 'nuqs'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { ToggleSwitch } from '~/components/ui/toggle-switch'
 import { trackEvent } from '~/lib/tracking'
+import styles from './find-student-coliving-accomodation.module.css'
 
 type FindStudentColivingAccomodationSwitchProps = {
   widget?: boolean
@@ -18,7 +18,6 @@ export const FindStudentColivingAccomodationSwitch: FC<FindStudentColivingAccomo
     crous: parseAsBoolean,
   })
   const t = useTranslations('findAccomodation')
-  const { classes } = useStyles()
 
   const handleChange = (value: boolean) => {
     trackEvent({ category: 'Recherche', action: 'filtre colocation', name: value ? 'active' : 'inactive' })
@@ -27,7 +26,7 @@ export const FindStudentColivingAccomodationSwitch: FC<FindStudentColivingAccomo
 
   return (
     <ToggleSwitch
-      classes={{ label: classes.label }}
+      classes={{ label: styles.label }}
       inputTitle="coliving"
       description={t('header.sharedDescription')}
       showCheckedHint={false}
@@ -39,12 +38,3 @@ export const FindStudentColivingAccomodationSwitch: FC<FindStudentColivingAccomo
     />
   )
 }
-
-const useStyles = tss.create({
-  label: {
-    '&::before': {
-      marginRight: '0.5rem !important',
-    },
-    width: 'unset !important',
-  },
-})

@@ -6,18 +6,17 @@ import { useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
 import { FC } from 'react'
 import { useForm } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { FindStudentAccessibleAccomodationSwitch } from '~/components/find-student-accomodation/header/find-student-accessible-accomodation-switch'
 import { FindStudentColivingAccomodationSwitch } from '~/components/find-student-accomodation/header/find-student-coliving-accomodation'
 import { FindStudentAccommodationCitiesAutocompleteInput } from '~/components/find-student-accomodation/home/autocomplete/find-student-accommodations-cities-autocomplete-input'
 import { useAccomodations } from '~/hooks/use-accomodations'
 import { buildPriceOptions } from '~/lib/accommodations-search-params'
 import { trackEvent } from '~/lib/tracking'
+import styles from './find-accommodation-form.module.css'
 
 export const FindAccommodationForm: FC = () => {
   const t = useTranslations('home')
   const tHeader = useTranslations('findAccomodation.header')
-  const { classes } = useStyles()
   const { data } = useAccomodations()
 
   // Borne haute = max des résultats de la recherche, arrondi à la centaine supérieure.
@@ -76,7 +75,7 @@ export const FindAccommodationForm: FC = () => {
           </option>
         ))}
       </Select>
-      <div className={classes.switchContainer}>
+      <div className="fr-flex fr-justify-content-center fr-flex-gap-4v">
         <FindStudentColivingAccomodationSwitch />
         <FindStudentAccessibleAccomodationSwitch />
       </div>
@@ -92,23 +91,10 @@ export const FindAccommodationForm: FC = () => {
               name: form.getValues('q') || 'Recherche globale',
             }),
         }}
-        className={classes.searchButton}
+        className={styles.searchButton}
       >
         {t('features.findAccommodation.searchButton')}
       </Button>
     </>
   )
 }
-
-const useStyles = tss.create({
-  switchContainer: {
-    display: 'flex',
-    gap: '1rem',
-    justifyContent: 'center',
-  },
-  searchButton: {
-    display: 'flex',
-    justifyContent: 'center',
-    width: '100%',
-  },
-})

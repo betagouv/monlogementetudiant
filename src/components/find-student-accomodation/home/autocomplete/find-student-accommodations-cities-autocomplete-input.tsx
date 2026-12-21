@@ -1,11 +1,10 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import Input from '@codegouvfr/react-dsfr/Input'
+import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { useQueryState } from 'nuqs'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { FindStudentAccommodationCitiesAutocompleteResults } from '~/components/find-student-accomodation/home/autocomplete/find-student-accommodations-cities-autocomplete-results'
 import { LiveRegion } from '~/components/ui/live-region'
 import { useCombobox } from '~/hooks/use-combobox'
@@ -13,11 +12,11 @@ import { useSearchCities } from '~/hooks/use-search-cities'
 import { trackEvent } from '~/lib/tracking'
 import { TCity } from '~/schemas/territories'
 import { useTRPCClient } from '~/server/trpc/client'
+import styles from './find-student-accommodations-cities-autocomplete-input.module.css'
 
 export const FindStudentAccommodationCitiesAutocompleteInput: FC = () => {
   const t = useTranslations('prepareStudentLife')
   const [_, setBboxQuery] = useQueryState('bbox')
-  const { classes } = useStyles()
   const { data, isError, searchQuery, searchQueryState, setSearchQuery, setSearchQueryState } = useSearchCities()
   const trpcClient = useTRPCClient()
 
@@ -50,9 +49,9 @@ export const FindStudentAccommodationCitiesAutocompleteInput: FC = () => {
   })
 
   return (
-    <div className={classes.container}>
+    <div className={clsx('fr-position-relative', styles.container)}>
       <Input
-        classes={{ root: classes.input }}
+        classes={{ root: 'fr-mb-0' }}
         label={t('city')}
         iconId="ri-search-line"
         nativeInputProps={{
@@ -78,15 +77,3 @@ export const FindStudentAccommodationCitiesAutocompleteInput: FC = () => {
     </div>
   )
 }
-
-const useStyles = tss.create({
-  container: {
-    position: 'relative',
-    [fr.breakpoints.down('sm')]: {
-      width: '100%',
-    },
-  },
-  input: {
-    marginBottom: '0 !important',
-  },
-})

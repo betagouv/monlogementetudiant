@@ -1,0 +1,45 @@
+.autocompleteContainer {
+  position: relative;
+}
+
+.autocompleteContainer > :global(.fr-input-group) {
+  margin-bottom: 0;
+}
+
+@media (max-width: 35.996875em) {
+  .autocompleteContainer {
+    width: 100%;
+  }
+}
+
+.resultsContainer {
+  background-color: white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  left: 0;
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  z-index: 10;
+}
+
+.resultsList {
+  background-color: white;
+  border-bottom: 1px solid #e0e0e0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.resultItem:hover {
+  background-color: #f0f0f0;
+}
+
+.resultItem {
+  border-bottom: 1px solid #e0e0e0;
+  cursor: pointer;
+  padding: 8px;
+}
+
+.resultItemActive {
+  background-color: #f0f0f0;
+}

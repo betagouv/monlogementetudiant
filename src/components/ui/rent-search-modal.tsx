@@ -1,6 +1,5 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import Button from '@codegouvfr/react-dsfr/Button'
 import Input from '@codegouvfr/react-dsfr/Input'
 import { createModal } from '@codegouvfr/react-dsfr/Modal'
@@ -8,12 +7,12 @@ import clsx from 'clsx'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
-import { tss } from 'tss-react'
 import { useDebounce } from 'use-debounce'
 import { NewWindowHint } from '~/components/ui/new-window'
 import { useRentSearch } from '~/hooks/use-rent-search'
 import { trackEvent } from '~/lib/tracking'
 import { TRentSearchResult } from '~/schemas/territories'
+import styles from './rent-search-modal.module.css'
 
 export const rentSearchModal = createModal({
   id: 'rent-search-modal',
@@ -27,7 +26,6 @@ interface RentSearchModalProps {
 
 export const RentSearchModal = ({ onApply, onCancel }: RentSearchModalProps) => {
   const t = useTranslations('rentSearchModal')
-  const { classes } = useStyles()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCity, setSelectedCity] = useState<TRentSearchResult | null>(null)
 
@@ -69,14 +67,14 @@ export const RentSearchModal = ({ onApply, onCancel }: RentSearchModalProps) => 
       <rentSearchModal.Component
         title={
           <>
-            <span className={clsx(classes.icon, 'ri-building-line')} aria-hidden="true" />
+            <span className={clsx(styles.icon, 'ri-building-line')} aria-hidden="true" />
             <span className="fr-text--bold"> {t('title')}</span>
           </>
         }
         titleAs="h2"
         size="large"
       >
-        <div className={classes.container}>
+        <div className="fr-flex fr-direction-column fr-justify-content-center fr-flex-gap-4v">
           <div className="fr-mb-4w">
             <Input
               label={t('searchLabel')}
@@ -97,7 +95,7 @@ export const RentSearchModal = ({ onApply, onCancel }: RentSearchModalProps) => 
           )}
 
           {debouncedQuery.length >= 2 && searchQuery !== selectedCity?.city && (
-            <div className={classes.resultsContainer}>
+            <div className={clsx(styles.resultsContainer, 'fr-mb-4w fr-border fr-border-radius--4')}>
               {isLoading ? (
                 <div className="fr-p-2w">
                   <p>{t('loading')}</p>
@@ -107,15 +105,15 @@ export const RentSearchModal = ({ onApply, onCancel }: RentSearchModalProps) => 
                   <p>{t('noResults', { query: debouncedQuery })}</p>
                 </div>
               ) : (
-                <ul className={classes.cityList}>
+                <ul className={styles.cityList}>
                   {data?.cities.map((city) => (
-                    <li key={city.city} className={classes.cityItem}>
+                    <li key={city.city} className={styles.cityItem}>
                       <button
                         type="button"
-                        className={`${classes.cityButton} ${selectedCity?.city === city.city ? classes.cityButtonSelected : ''}`}
+                        className={clsx(styles.cityButton, selectedCity?.city === city.city && styles.cityButtonSelected)}
                         onClick={() => handleCitySelect(city)}
                       >
-                        <div className={classes.cityInfo}>
+                        <div className="fr-flex fr-justify-content-space-between fr-align-items-center fr-width-full">
                           <span>{city.city}</span>
                           <span>{city.rentPerM2.toFixed(2)} € / m²</span>
                         </div>
@@ -163,60 +161,3 @@ export const RentSearchModal = ({ onApply, onCancel }: RentSearchModalProps) => 
     </>
   )
 }
-
-const useStyles = tss.create({
-  container: {
-    display: 'flex',
-    gap: '1rem',
-    flexDirection: 'column',
-    justifyContent: 'center',
-  },
-  resultsContainer: {
-    marginBottom: '2rem',
-    maxHeight: '300px',
-    overflowY: 'auto',
-    border: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
-    borderRadius: fr.spacing('1v'),
-  },
-  cityList: {
-    listStyle: 'none',
-    padding: 0,
-    margin: 0,
-  },
-  cityItem: {
-    borderBottom: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
-    '&:last-child': {
-      borderBottom: 'none',
-    },
-  },
-  cityButton: {
-    width: '100%',
-    padding: fr.spacing('2w'),
-    border: 'none',
-    backgroundColor: 'transparent',
-    cursor: 'pointer',
-    textAlign: 'left',
-    transition: 'background-color 0.2s',
-    '&:hover': {
-      backgroundColor: fr.colors.decisions.background.default.grey.hover,
-    },
-  },
-  cityButtonSelected: {
-    backgroundColor: fr.colors.decisions.background.actionHigh.blueFrance.default,
-    color: fr.colors.decisions.text.inverted.grey.default,
-    '&:hover': {
-      backgroundColor: fr.colors.decisions.background.actionHigh.blueFrance.hover,
-    },
-  },
-  cityInfo: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-  },
-  icon: {
-    ['::before']: {
-      '--icon-size': '2rem',
-    },
-  },
-})

@@ -1,0 +1,14 @@
+@media (min-width: 768px) {
+  .ctasContainer {
+    justify-content: space-between;
+    align-items: center;
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 768px) {
+  .ctasContainer {
+    flex-direction: column-reverse;
+    gap: 1rem;
+  }
+}

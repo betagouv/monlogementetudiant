@@ -7,7 +7,6 @@ import * as Sentry from '@sentry/nextjs'
 import { useTranslations } from 'next-intl'
 import { FC, useMemo } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { createToast } from '~/components/ui/createToast'
 import { RequiredLabel } from '~/components/ui/required-mark'
 import { trackEvent } from '~/lib/tracking'
@@ -18,7 +17,6 @@ export const MagicLinkSignInForm: FC<{ callbackURL?: string; type?: 'owner' | 'a
   const t = useTranslations('login')
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZMagicLinkSignInForm(tSchemas), [tSchemas])
-  const { classes } = useStyles()
 
   const loginForm = useForm<TMagicLinkSignInForm>({
     defaultValues: {
@@ -50,8 +48,8 @@ export const MagicLinkSignInForm: FC<{ callbackURL?: string; type?: 'owner' | 'a
   return (
     <FormProvider {...loginForm}>
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className={classes.formContainer}>
-          <div className={classes.inputContainer}>
+        <div className="fr-flex fr-direction-column fr-flex-gap-4v">
+          <div className="fr-flex fr-direction-column fr-flex-gap-4v">
             <Input
               label={<RequiredLabel>{t('labels.email')}</RequiredLabel>}
               state={formState.errors.email ? 'error' : undefined}
@@ -69,16 +67,3 @@ export const MagicLinkSignInForm: FC<{ callbackURL?: string; type?: 'owner' | 'a
     </FormProvider>
   )
 }
-
-const useStyles = tss.create({
-  inputContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  formContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-})

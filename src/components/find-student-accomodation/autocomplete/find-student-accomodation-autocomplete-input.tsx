@@ -2,7 +2,6 @@
 import Input from '@codegouvfr/react-dsfr/Input'
 import { useTranslations } from 'next-intl'
 import { FC, useEffect, useRef, useState } from 'react'
-import { tss } from 'tss-react'
 import { FindStudentAccomodationAutocompleteResults } from '~/components/find-student-accomodation/autocomplete/find-student-accomodation-autocomplete-results'
 import { GeolocationButton } from '~/components/find-student-accomodation/geolocation-button'
 import { useGeolocatedSearch } from '~/hooks/use-geolocated-search'
@@ -10,7 +9,6 @@ import { useTerritories } from '~/hooks/use-territories'
 
 export const FindStudentAccomodationAutocompleteInput: FC<{ location?: string }> = ({ location }) => {
   const t = useTranslations('findAccomodation')
-  const { classes } = useStyles()
 
   const { data, isError, searchQuery, setSearchQuery } = useTerritories(200, location)
   const [isOpen, setIsOpen] = useState(false)
@@ -40,7 +38,7 @@ export const FindStudentAccomodationAutocompleteInput: FC<{ location?: string }>
   return (
     <div ref={containerRef} className="fr-position-relative" onBlur={handleBlur} onKeyDown={handleKeyDown}>
       <Input
-        classes={{ root: classes.input }}
+        classes={{ root: 'fr-mb-0' }}
         // L'étiquette reprend l'intitulé du placeholder (RGAA 11.2), restitué sans modifier l'affichage.
         label={
           <>
@@ -62,9 +60,3 @@ export const FindStudentAccomodationAutocompleteInput: FC<{ location?: string }>
     </div>
   )
 }
-
-const useStyles = tss.create({
-  input: {
-    marginBottom: '0 !important',
-  },
-})

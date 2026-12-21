@@ -1,0 +1,8 @@
+.mapContainer [href] {
+  background-image: unset !important;
+}
+
+.mapContainer {
+  height: 100%;
+  width: 100%;
+}
