@@ -38,7 +38,7 @@ import { getAccommodationPageContext } from './get-accommodation-page-context'
 import styles from './logement.module.css'
 import { NearbyEtablissementsSection } from './nearby-etablissements-section'
 
-const STICKY_BAR_GALLERY_END_ID = 'fin-galerie'
+const STICKY_BAR_START_ID = 'debut-fiche'
 const OFFER_BLOCK_ID = 'offre-residence'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -163,8 +163,8 @@ export default async function AccommodationPage({ params }: { params: Promise<{ 
         </div>
         <div className={styles.container}>
           <div className={styles.infosContainer}>
+            <div id={STICKY_BAR_START_ID} />
             {imagesUrls && imagesUrls.length > 0 && <AccommodationImages images={imagesUrls} title={name} />}
-            <div id={STICKY_BAR_GALLERY_END_ID} />
             <div className={styles.section}>
               {accommodation.residenceType && isRSJAorFJT && (
                 <span className={clsx(styles.accommodationType, 'fr-text--bold fr-text--uppercase')}>
@@ -240,11 +240,12 @@ export default async function AccommodationPage({ params }: { params: Promise<{ 
       </div>
       <AccommodationStickyBar
         title={stickyBarTitle}
+        availability={accommodation.isCrous || displayedNbAvailable === null ? null : displayedNbAvailable > 0 ? 'available' : 'none'}
         managerName={owner?.name}
         action={stickyBarAction}
         isAuthenticated={!!user}
         slug={slug}
-        galleryEndId={STICKY_BAR_GALLERY_END_ID}
+        startMarkerId={STICKY_BAR_START_ID}
         offerBlockId={OFFER_BLOCK_ID}
       />
     </HydrationBoundary>

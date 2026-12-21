@@ -1,5 +1,6 @@
 'use client'
 
+import Badge from '@codegouvfr/react-dsfr/Badge'
 import Button from '@codegouvfr/react-dsfr/Button'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
@@ -13,47 +14,49 @@ type TStickyBarAction = { type: 'externalOffer'; href: string } | { type: 'offer
 
 interface AccommodationStickyBarProps {
   title: string
+  availability: 'available' | 'none' | null
   managerName?: string
   action: TStickyBarAction
   isAuthenticated: boolean
   slug: string
-  galleryEndId: string
+  startMarkerId: string
   offerBlockId: string
 }
 
 export const AccommodationStickyBar = ({
   title,
+  availability,
   managerName,
   action,
   isAuthenticated,
   slug,
-  galleryEndId,
+  startMarkerId,
   offerBlockId,
 }: AccommodationStickyBarProps) => {
   const t = useTranslations('accomodation.stickyBar')
   const tA11y = useTranslations('accessibility')
   const trpcClient = useTRPCClient()
-  const [isGalleryPassed, setIsGalleryPassed] = useState(false)
+  const [isStartPassed, setIsStartPassed] = useState(false)
   const [isOfferBlockReached, setIsOfferBlockReached] = useState(false)
 
   useEffect(() => {
-    const galleryEnd = document.getElementById(galleryEndId)
+    const startMarker = document.getElementById(startMarkerId)
     const offerBlock = document.getElementById(offerBlockId)
-    if (!galleryEnd || !offerBlock) return
+    if (!startMarker || !offerBlock) return
 
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         const isAbove = entry.boundingClientRect.top < 0
-        if (entry.target === galleryEnd) setIsGalleryPassed(!entry.isIntersecting && isAbove)
+        if (entry.target === startMarker) setIsStartPassed(!entry.isIntersecting && isAbove)
         if (entry.target === offerBlock) setIsOfferBlockReached(entry.isIntersecting || isAbove)
       }
     })
-    observer.observe(galleryEnd)
+    observer.observe(startMarker)
     observer.observe(offerBlock)
     return () => observer.disconnect()
-  }, [galleryEndId, offerBlockId])
+  }, [startMarkerId, offerBlockId])
 
-  if (!isGalleryPassed || isOfferBlockReached) return null
+  if (!isStartPassed || isOfferBlockReached) return null
 
   const handleConsultOffer = () => {
     trackEvent({ category: 'Logement', action: 'consulter offre', name: slug })
@@ -63,24 +66,27 @@ export const AccommodationStickyBar = ({
   return (
     <div className={clsx(styles.bar, 'fr-hidden-md')}>
       <div className={styles.infos}>
-        <span className="fr-text--sm fr-text--bold fr-mb-0">{title}</span>
+        {availability ? (
+          <Badge small noIcon severity={availability === 'available' ? 'success' : 'error'} className={styles.badge}>
+            {title}
+          </Badge>
+        ) : (
+          <span className="fr-text--md fr-text--bold fr-mb-0">{title}</span>
+        )}
         {managerName && (
           <span className={clsx(styles.manager, 'fr-text--xs fr-text-mention--grey fr-mb-0')}>{t('proposedBy', { managerName })}</span>
         )}
       </div>
       {action.type === 'createAlert' &&
         (isAuthenticated ? (
-          <Button size="small" className={styles.button} linkProps={{ href: '/mon-espace/alertes' }}>
+          <Button className={styles.button} linkProps={{ href: '/mon-espace/alertes' }}>
             {t('createAlert')}
           </Button>
         ) : (
-          <AlertsLoginRequiredButton size="small" className={styles.button}>
-            {t('createAlert')}
-          </AlertsLoginRequiredButton>
+          <AlertsLoginRequiredButton className={styles.button}>{t('createAlert')}</AlertsLoginRequiredButton>
         ))}
       {action.type === 'externalOffer' && (
         <Button
-          size="small"
           className={styles.button}
           linkProps={{
             href: action.href,
@@ -94,7 +100,7 @@ export const AccommodationStickyBar = ({
         </Button>
       )}
       {action.type === 'offerAnchor' && (
-        <Button size="small" className={styles.button} linkProps={{ href: `#${offerBlockId}` }}>
+        <Button className={styles.button} linkProps={{ href: `#${offerBlockId}` }}>
           {t('seeOffer')}
         </Button>
       )}
