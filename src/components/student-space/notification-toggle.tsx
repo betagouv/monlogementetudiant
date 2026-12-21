@@ -29,11 +29,7 @@ export const NotificationToggle = ({ email, initialChecked, preference, translat
     <div className="fr-flex fr-direction-column fr-flex-gap-0.5v fr-mt-8v">
       <ToggleSwitch
         label={t('notificationToggle')}
-        helperText={
-          <>
-            {t('notificationEmailPrefix')} <strong>{email}</strong>
-          </>
-        }
+        helperText={t.rich('notificationHelper', { email, strong: (chunks) => <strong>{chunks}</strong> })}
         inputTitle={inputTitle}
         checked={checked}
         onChange={handleChange}

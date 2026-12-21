@@ -13,6 +13,7 @@ import { useTRPCClient } from '~/server/trpc/client'
 
 interface FindStudentAccomodationAutocompleteResults {
   data: TTerritories
+  onSelect?: () => void
 }
 
 const getCategoryKeySingular = (categoryKey: keyof TTerritories) => {
@@ -24,7 +25,7 @@ const getCategoryKeySingular = (categoryKey: keyof TTerritories) => {
   return singular[categoryKey]
 }
 
-export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodationAutocompleteResults> = ({ data }) => {
+export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodationAutocompleteResults> = ({ data, onSelect }) => {
   const t = useTranslations('findAccomodation')
   const { classes } = useStyles()
   const currentSearchParams = useSearchParams()
@@ -93,7 +94,10 @@ export const FindStudentAccomodationAutocompleteResults: FC<FindStudentAccomodat
                           pathname: `/trouver-un-logement-etudiant/${getCategoryKeySingular(categoryKey)}/${item.slug}`,
                           search: searchParams.toString(),
                         }}
-                        onClick={() => trackTerritorySelection(categoryKey, item)}
+                        onClick={() => {
+                          onSelect?.()
+                          trackTerritorySelection(categoryKey, item)
+                        }}
                       >
                         {item.name}
                         {'departmentCode' in item && item.departmentCode ? <>&nbsp;({item.departmentCode})</> : null}

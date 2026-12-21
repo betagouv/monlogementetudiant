@@ -232,7 +232,8 @@ export const StudentTodoList = () => {
         renderGoalCards(goalListsTodo, styles.itemToDoBorder),
         createListCard,
       )}
-      {renderSection(t('sectionDone'), itemsDone, styles.itemDoneBorder, 'undo', renderGoalCards(goalListsDone, styles.itemDoneBorder))}
+      {(itemsDone.length > 0 || goalListsDone.length > 0) &&
+        renderSection(t('sectionDone'), itemsDone, styles.itemDoneBorder, 'undo', renderGoalCards(goalListsDone, styles.itemDoneBorder))}
       <StudentGoalListModal editingList={editingList} />
     </>
   )
