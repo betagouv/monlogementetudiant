@@ -3,7 +3,7 @@
 import { createModal } from '@codegouvfr/react-dsfr/Modal'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect } from 'react'
+import { useOpenModalWhenDsfrReady } from '~/hooks/use-open-modal-when-dsfr-ready'
 import { buildHref } from '~/utils/preserve-query-params'
 
 const DISMISSED_KEY = 'jde-placement-survey-dismissed'
@@ -16,11 +16,14 @@ export function PlacementSurveyLoginModal({ schoolYear }: { schoolYear: string }
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  useEffect(() => {
-    if (pathname === SURVEY_PATH || sessionStorage.getItem(DISMISSED_KEY) === 'true') return
-    sessionStorage.setItem(DISMISSED_KEY, 'true')
-    placementSurveyLoginModal.open()
-  }, [pathname])
+  useOpenModalWhenDsfrReady(
+    () => {
+      sessionStorage.setItem(DISMISSED_KEY, 'true')
+      placementSurveyLoginModal.open()
+    },
+    () => pathname !== SURVEY_PATH && sessionStorage.getItem(DISMISSED_KEY) !== 'true',
+    [pathname],
+  )
 
   return (
     <placementSurveyLoginModal.Component

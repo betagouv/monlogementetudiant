@@ -8,6 +8,7 @@ import { EOwnerContactMode } from '../src/enums/owner-contact-mode'
 import { accommodationTypologies } from '../src/server/db/schema/accommodation-typologies'
 import { cities } from '../src/server/db/schema/cities'
 import { externalSources } from '../src/server/db/schema/external-sources'
+import { placementSurveyOwners } from '../src/server/db/schema/placement-survey'
 import { scholarshipSurveyOwners } from '../src/server/db/schema/scholarship-survey'
 import { redirectEmail } from '../src/utils/redirect-email'
 
@@ -53,11 +54,13 @@ export async function createBailleur({
   bailleurRole = 'administrator',
   contactMode = EOwnerContactMode.NONE,
   scholarshipSurveyPending = false,
+  placementSurveyPending = false,
 }: {
   permissions?: BailleurPermission[]
   bailleurRole?: 'administrator' | 'gestionnaire'
   contactMode?: EOwnerContactMode
   scholarshipSurveyPending?: boolean
+  placementSurveyPending?: boolean
 } = {}) {
   const id = `e2e-bailleur-${uniqueId()}`
   const user = await createCredentialUser({
@@ -73,6 +76,9 @@ export async function createBailleur({
   const owner = await createOwner({ userId: user.id, name: `Bailleur ${id}`, slug: id, contactMode })
   if (!scholarshipSurveyPending) {
     await getTestDb().insert(scholarshipSurveyOwners).values({ ownerId: owner.id })
+  }
+  if (!placementSurveyPending) {
+    await getTestDb().insert(placementSurveyOwners).values({ ownerId: owner.id, completedAt: new Date() })
   }
   return { user, owner }
 }
