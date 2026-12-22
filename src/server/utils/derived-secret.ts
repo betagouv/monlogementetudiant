@@ -6,7 +6,7 @@ import { env } from '~/server/env'
  * maître : un MAC obtenu pour un usage (empreinte d'IP, jeton de confirmation…) ne vaut jamais
  * signature pour un autre, en particulier pour un JWT HS256 qui a exactement le même format.
  */
-export type TSecretPurpose = 'contact-claim-token' | 'availability-confirm-token' | 'jwt' | 'ip-hash'
+export type TSecretPurpose = 'contact-claim-token' | 'availability-confirm-token' | 'search-outcome-token' | 'jwt' | 'ip-hash'
 
 const cache = new Map<TSecretPurpose, Buffer>()
 

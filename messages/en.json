@@ -2945,5 +2945,50 @@
     "gone": "This request no longer exists. You can make a new one from the residence page.",
     "error": "The new link could not be sent, please try again.",
     "search": "Find housing"
+  },
+  "contactOutcomeSurvey": {
+    "pageTitle": "Did you get a place?",
+    "question": "Did you get a place in this residence?",
+    "residence": "Your contact request was about the residence {residence}.",
+    "residenceWithOwner": "Your contact request was about the residence {residence}, managed by {owner}.",
+    "cityJoin": " in ",
+    "yes": "Yes, I got a place",
+    "no": "No, I did not get a place",
+    "thanksTitle": "Thank you, your answer has been saved",
+    "answeredYes": "You said you got a place in this residence.",
+    "answeredNo": "You said you did not get a place in this residence.",
+    "edit": "Change my answer",
+    "error": "Your answer could not be saved, please try again.",
+    "linkError": "This link is no longer valid: your answer could not be saved.",
+    "purpose": "Your answer helps us know whether contacts made through Mon Logement Étudiant lead to a place. It is not shared with the residence manager.",
+    "invalidTitle": "This link is no longer valid",
+    "invalidDescription": "The link you received by email has expired or is incomplete. Your answer has not been saved.",
+    "home": "Back to home"
+  },
+  "searchOutcome": {
+    "pageTitle": "Your housing search",
+    "question": "How is your housing search going?",
+    "choices": {
+      "found_via_mle": "I found a place through Mon Logement Étudiant",
+      "found_elsewhere": "I found a place elsewhere",
+      "still_searching": "I am still looking",
+      "no_longer_searching": "I am no longer looking"
+    },
+    "answered": {
+      "found_via_mle": "You said you found a place through Mon Logement Étudiant.",
+      "found_elsewhere": "You said you found a place elsewhere.",
+      "still_searching": "You said you are still looking.",
+      "no_longer_searching": "You said you are no longer looking for a place."
+    },
+    "saving": "Saving your answer…",
+    "thanksTitle": "Thank you, your answer has been saved",
+    "edit": "Change my answer",
+    "manageAlerts": "Manage my alerts",
+    "error": "Your answer could not be saved, please try again.",
+    "linkError": "This link is no longer valid: your answer could not be saved.",
+    "purpose": "Your answer helps us know whether Mon Logement Étudiant helps students find a place, and improve the service. It does not change your alerts.",
+    "invalidTitle": "This link is no longer valid",
+    "invalidDescription": "The link you received by email has expired or is incomplete. Your answer has not been saved.",
+    "home": "Back to home"
   }
 }

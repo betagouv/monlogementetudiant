@@ -1766,7 +1766,7 @@ export const bailleurRouter = createTRPCRouter({
             ...contactedAtPatch(input.status, dossierFacileApplications.contactedAt, now),
           })
           .where(eq(dossierFacileApplications.id, input.id))
-          .returning()
+          .returning({ id: dossierFacileApplications.id, status: dossierFacileApplications.status })
         const [residence] = await db
           .select({ id: accommodations.id })
           .from(accommodations)
@@ -1790,7 +1790,7 @@ export const bailleurRouter = createTRPCRouter({
         .update(contactRequests)
         .set({ status: input.status, reviewedAt: now, updatedAt: now, ...contactedAtPatch(input.status, contactRequests.contactedAt, now) })
         .where(eq(contactRequests.id, input.id))
-        .returning()
+        .returning({ id: contactRequests.id, status: contactRequests.status })
       await resumeIfResolved(request.accommodationId)
       await logContactModeration(
         ctx.session.user,

@@ -15,6 +15,7 @@ export const IMPORT_JOB_TYPE_BY_IDENTIFIER: Record<string, TImportJobType> = {
   'check-applications-inactivity': 'applications-inactivity',
   'send-contact-digest': 'contact-digest',
   'send-goal-reminders': 'goal-reminders',
+  'send-outcome-surveys': 'outcome-surveys',
   'reset-stale-availability': 'availability-reset',
   'send-availability-recap': 'availability-recap',
   'capture-availability-snapshot': 'availability-snapshot',

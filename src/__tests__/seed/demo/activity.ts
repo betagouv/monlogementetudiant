@@ -16,6 +16,7 @@
 import { DF_COLUMNS, EContactStatus } from '../../../enums/contact-status'
 import { ELoginAttemptStatus } from '../../../enums/login-attempt-status'
 import { EReminderType } from '../../../enums/reminder-email'
+import { ESearchOutcomeAnswer, ESearchOutcomeSource, SEARCH_OUTCOME_ANSWERS } from '../../../enums/search-outcome'
 import { EXPENSE_TYPES, INCOME_TYPES, type TBudgetSimulation } from '../../../schemas/budget-simulation'
 import type { TImportJobType } from '../../../schemas/import-jobs'
 import type { InactivityReason } from '../../../server/bailleur/inactivity-rules'
@@ -48,6 +49,7 @@ import {
   studentAlerts,
   studentGoalLists,
   studentGoals,
+  studentSearchOutcomes,
   supportTickets,
   trackingEvents,
   user,
@@ -215,6 +217,18 @@ function buildStatusHistory(
   return { reviewedAt, contactedAt, logs }
 }
 
+function buildOutcomeSurvey(random: Random, clock: Clock, status: EContactStatus, contactedAt: Date | null) {
+  const empty = { outcomeSurveySentAt: null, studentHousingObtained: null, studentAnsweredAt: null }
+  const decided = status === EContactStatus.LOGEMENT_ATTRIBUE || status === EContactStatus.NON_RETENU
+  if (!contactedAt || (status !== EContactStatus.CONTACTE && !decided)) return empty
+  if (decided && !random.chance(0.2)) return empty
+  const sentAt = new Date(contactedAt.getTime() + 7 * 86_400_000)
+  if (sentAt >= clock.now || random.chance(0.15)) return empty
+  if (random.chance(0.45)) return { ...empty, outcomeSurveySentAt: sentAt }
+  const answeredAt = new Date(Math.min(clock.now.getTime(), sentAt.getTime() + random.int(1, 72) * 3_600_000))
+  return { outcomeSurveySentAt: sentAt, studentHousingObtained: random.chance(0.6), studentAnsweredAt: answeredAt }
+}
+
 async function seedContactRequests(db: Db, ref: DemoReferential, students: Student[], random: Random, clock: Clock) {
   const owner = ref.owners.contacts
   const residences = ref.residences.filter((r) => r.ownerId === owner.id && r.published)
@@ -281,6 +295,7 @@ async function seedContactRequests(db: Db, ref: DemoReferential, students: Stude
       status: final,
       reviewedAt: history.reviewedAt,
       contactedAt: history.contactedAt,
+      ...buildOutcomeSurvey(random, clock, final, history.contactedAt),
       createdAt,
       updatedAt: history.logs.at(-1)?.createdAt ?? createdAt,
     })
@@ -425,6 +440,26 @@ async function seedStudentSpace(db: Db, ref: DemoReferential, students: Student[
     })
   }
   await db.insert(studentAlerts).values(alerts)
+
+  // Issue de la recherche : une partie des étudiants alertés a répondu depuis un des deux e-mails.
+  const outcomes: (typeof studentSearchOutcomes.$inferInsert)[] = [
+    {
+      userId: null,
+      answer: ESearchOutcomeAnswer.FOUND_ELSEWHERE,
+      source: ESearchOutcomeSource.DEACTIVATION,
+      answeredAt: clock.daysAgo(150),
+    },
+  ]
+  const respondents = [...new Set(alerts.map((alert) => alert.userId))].slice(0, 10)
+  respondents.forEach((userId, index) => {
+    outcomes.push({
+      userId,
+      answer: SEARCH_OUTCOME_ANSWERS[index % SEARCH_OUTCOME_ANSWERS.length] ?? ESearchOutcomeAnswer.STILL_SEARCHING,
+      source: index % 3 === 0 ? ESearchOutcomeSource.DEACTIVATION : ESearchOutcomeSource.EXPIRY_REMINDER,
+      answeredAt: clock.daysAgo(random.int(0, 90)),
+    })
+  })
+  await db.insert(studentSearchOutcomes).values(outcomes)
 
   // Simulations d'aides et de budget. Un tiers des étudiants a plusieurs versions (historique) ; la ville
   // est parfois saisie sans l'autocomplétion (casse, tirets) pour exercer le regroupement par ville.

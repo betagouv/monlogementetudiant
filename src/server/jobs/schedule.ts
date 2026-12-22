@@ -20,6 +20,7 @@ export const SCHEDULED_COMMANDS: TScheduledCommand[] = [
   { identifier: 'expire-alerts', cron: '0 7 * * *', args: ['expire-alerts'] },
   { identifier: 'send-contact-digest', cron: '0 7 * * *', args: ['send-contact-digest'] },
   { identifier: 'send-goal-reminders', cron: '0 7 * * *', args: ['send-goal-reminders'] },
+  { identifier: 'send-outcome-surveys', cron: '0 7 * * *', args: ['send-outcome-surveys'] },
   { identifier: 'reset-stale-availability', cron: '30 6 * * *', args: ['reset-stale-availability'] },
   { identifier: 'detect-alert-jobs', cron: '0 8 * * *', args: ['detect-alert-jobs'] },
   { identifier: 'capture-monthly-metrics', cron: '30 3 * * *', args: ['capture-monthly-metrics'] },

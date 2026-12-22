@@ -5,20 +5,22 @@ import { DAY_MS } from '~/utils/time'
 /**
  * Jetons signés remis au visiteur après une demande de contact anonyme.
  *
- * Deux usages distincts, séparés par `purpose` pour qu'un jeton de préremplissage — qui circule dans
+ * Trois usages distincts, séparés par `purpose` pour qu'un jeton de préremplissage — qui circule dans
  * une URL de navigateur — ne puisse jamais servir à confirmer une demande à la place de son
  * destinataire :
  * - `claim`   : prérempli le formulaire d'inscription (`/s-inscrire?claim=…`)
  * - `confirm` : vaut double opt-in, envoyé par e-mail (`/api/contacts/confirmer?token=…`)
+ * - `outcome` : ouvre l'enquête d'attribution (`/demande-de-contact/logement-obtenu?jeton=…`)
  *
  * Le rattachement effectif d'une demande à un compte ne repose sur aucun de ces jetons : il se fait
  * uniquement sur e-mail vérifié (voir `link-guest-requests.ts`).
  */
-export type TClaimTokenPurpose = 'claim' | 'confirm'
+export type TClaimTokenPurpose = 'claim' | 'confirm' | 'outcome'
 
 const TOKEN_TTL_MS: Record<TClaimTokenPurpose, number> = {
   claim: 7 * DAY_MS,
   confirm: 7 * DAY_MS,
+  outcome: 30 * DAY_MS,
 }
 
 const sign = (payload: string, key: Buffer = deriveSecret('contact-claim-token')) =>

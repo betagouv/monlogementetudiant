@@ -14,6 +14,11 @@ export const useAdminMetricsStudents = (range: TMonthRange) => {
   return useQuery(trpc.admin.metrics.students.queryOptions({ range }))
 }
 
+export const useAdminSearchOutcomes = (range: TMonthRange) => {
+  const trpc = useTRPC()
+  return useQuery(trpc.admin.metrics.searchOutcomes.queryOptions({ range }))
+}
+
 export const useAdminMetricsContactPath = (range: TMonthRange) => {
   const trpc = useTRPC()
   return useQuery(trpc.admin.metrics.contactPath.queryOptions({ range }))

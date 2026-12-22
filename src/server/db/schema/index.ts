@@ -61,6 +61,7 @@ export { scholarshipSurveyAnswers, scholarshipSurveyOwners } from './scholarship
 export { stats } from './stats'
 export { studentAlerts } from './student-alerts'
 export { studentGoalDueDelayEnum, studentGoalLists, studentGoals } from './student-goals'
+export { studentSearchOutcomes } from './student-search-outcomes'
 export { supportTicketCategoryEnum, supportTicketStatusEnum, supportTickets } from './support-tickets'
 export { surveyKeyEnum, surveySettings } from './survey-settings'
 export { trackingEvents } from './tracking-events'

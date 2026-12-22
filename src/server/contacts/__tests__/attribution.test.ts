@@ -25,4 +25,16 @@ describe('attributionOf', () => {
     expect(attributionOf({ status: EContactStatus.A_CONTACTER, contactedAt: null })).toBeNull()
     expect(attributionOf({ status: EContactStatus.A_MODERER, contactedAt: null })).toBeNull()
   })
+
+  it("contacté : la réponse de l'étudiant comble le non renseigné", () => {
+    expect(attributionOf({ status: EContactStatus.CONTACTE, contactedAt, studentHousingObtained: true })).toBe('oui')
+    expect(attributionOf({ status: EContactStatus.CONTACTE, contactedAt, studentHousingObtained: false })).toBe('non')
+    expect(attributionOf({ status: EContactStatus.CONTACTE, contactedAt, studentHousingObtained: null })).toBe('non_renseigne')
+  })
+
+  it("le statut posé par le gestionnaire prime sur la réponse de l'étudiant", () => {
+    expect(attributionOf({ status: EContactStatus.LOGEMENT_ATTRIBUE, contactedAt, studentHousingObtained: false })).toBe('oui')
+    expect(attributionOf({ status: EContactStatus.NON_RETENU, contactedAt, studentHousingObtained: true })).toBe('non')
+    expect(attributionOf({ status: EContactStatus.A_CONTACTER, contactedAt: null, studentHousingObtained: true })).toBeNull()
+  })
 })

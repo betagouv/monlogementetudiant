@@ -2945,5 +2945,50 @@
     "gone": "Cette demande n’existe plus. Vous pouvez en faire une nouvelle depuis la fiche de la résidence.",
     "error": "L’envoi du nouveau lien a échoué, veuillez réessayer.",
     "search": "Rechercher un logement"
+  },
+  "contactOutcomeSurvey": {
+    "pageTitle": "Avez-vous obtenu un logement ?",
+    "question": "Avez-vous obtenu un logement dans cette résidence ?",
+    "residence": "Votre demande de contact concernait la résidence {residence}.",
+    "residenceWithOwner": "Votre demande de contact concernait la résidence {residence}, gérée par {owner}.",
+    "cityJoin": " à ",
+    "yes": "Oui, j’ai obtenu un logement",
+    "no": "Non, je n’ai pas obtenu de logement",
+    "thanksTitle": "Merci, votre réponse a bien été enregistrée",
+    "answeredYes": "Vous avez indiqué avoir obtenu un logement dans cette résidence.",
+    "answeredNo": "Vous avez indiqué ne pas avoir obtenu de logement dans cette résidence.",
+    "edit": "Modifier ma réponse",
+    "error": "Votre réponse n’a pas pu être enregistrée, veuillez réessayer.",
+    "linkError": "Ce lien n’est plus valide : votre réponse n’a pas pu être enregistrée.",
+    "purpose": "Votre réponse nous aide à savoir si les mises en relation effectuées sur Mon Logement Étudiant aboutissent à l’obtention d’un logement. Elle n’est pas transmise au gestionnaire de la résidence.",
+    "invalidTitle": "Ce lien n’est plus valide",
+    "invalidDescription": "Le lien reçu par e-mail a expiré ou est incomplet. Votre réponse n’a pas été enregistrée.",
+    "home": "Retour à l’accueil"
+  },
+  "searchOutcome": {
+    "pageTitle": "Votre recherche de logement",
+    "question": "Où en est votre recherche de logement ?",
+    "choices": {
+      "found_via_mle": "J’ai trouvé via Mon Logement Étudiant",
+      "found_elsewhere": "J’ai trouvé ailleurs",
+      "still_searching": "Je cherche encore",
+      "no_longer_searching": "Je ne cherche plus"
+    },
+    "answered": {
+      "found_via_mle": "Vous avez indiqué avoir trouvé un logement via Mon Logement Étudiant.",
+      "found_elsewhere": "Vous avez indiqué avoir trouvé un logement ailleurs.",
+      "still_searching": "Vous avez indiqué être toujours en recherche.",
+      "no_longer_searching": "Vous avez indiqué ne plus chercher de logement."
+    },
+    "saving": "Enregistrement de votre réponse…",
+    "thanksTitle": "Merci, votre réponse a bien été enregistrée",
+    "edit": "Modifier ma réponse",
+    "manageAlerts": "Gérer mes alertes",
+    "error": "Votre réponse n’a pas pu être enregistrée, veuillez réessayer.",
+    "linkError": "Ce lien n’est plus valide : votre réponse n’a pas pu être enregistrée.",
+    "purpose": "Votre réponse nous aide à savoir si Mon Logement Étudiant permet de trouver un logement et à améliorer le service. Elle ne modifie pas vos alertes.",
+    "invalidTitle": "Ce lien n’est plus valide",
+    "invalidDescription": "Le lien reçu par e-mail a expiré ou est incomplet. Votre réponse n’a pas été enregistrée.",
+    "home": "Retour à l’accueil"
   }
 }

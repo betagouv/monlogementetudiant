@@ -21,6 +21,7 @@ export const CRON_COMMANDS = new Set([
   'check-applications-inactivity',
   'send-contact-digest',
   'send-goal-reminders',
+  'send-outcome-surveys',
   'reset-stale-availability',
   'send-availability-recap',
   'capture-monthly-metrics',
