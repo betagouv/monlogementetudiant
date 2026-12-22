@@ -49,6 +49,11 @@ const JOB_DEFS: Record<string, TJobDef> = {
     description:
       'Rappel aux étudiants des objectifs personnalisés arrivés à échéance et non terminés (listes avec rappels activés, un seul rappel par objectif)',
   },
+  'send-outcome-surveys': {
+    label: 'Enquête d’attribution étudiants',
+    description:
+      'Demande aux étudiants dont la demande de contact est en « Contacté » depuis 7 jours s’ils ont obtenu un logement (un seul envoi par demande)',
+  },
   'reset-stale-availability': {
     label: 'Péremption des disponibilités',
     description:

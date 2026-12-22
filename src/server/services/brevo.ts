@@ -236,6 +236,28 @@ export async function sendContactRequestNotRetainedEmail(
   })
 }
 
+export async function sendContactOutcomeSurveyEmail(
+  email: string,
+  params: { residenceName: string; cityName: string; ownerName: string; url: string },
+  { force = false }: { force?: boolean } = {},
+): Promise<void> {
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
+    console.info(`[${env.NEXT_PUBLIC_APP_ENV}] enquête d'attribution non envoyée à ${maskEmail(email)}`)
+    return
+  }
+
+  await sendTemplateEmail({
+    to: email,
+    templateId: env.BREVO_TEMPLATE_CONTACT_OUTCOME_SURVEY,
+    params: {
+      RESIDENCE_NAME: params.residenceName,
+      VILLE_NAME: params.cityName,
+      OWNER_NAME: params.ownerName,
+      LINK: params.url,
+    },
+  })
+}
+
 export async function sendContactModeActivatedEmail(email: string, params: { ownerName: string }): Promise<void> {
   await sendTemplateEmail({
     to: email,
