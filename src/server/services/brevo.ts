@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { EReminderType, REASON_TAGS, REMINDER_TAGS } from '~/enums/reminder-email'
 import type { InactivityReason } from '~/server/bailleur/inactivity-rules'
 import { env } from '~/server/env'
+import type { TSearchOutcomeUrls } from '~/server/student/search-outcome'
 import { formatLongDay } from '~/utils/formatDate'
 import { maskEmail } from '~/utils/mask-email'
 import { redirectEmail } from '~/utils/redirect-email'
@@ -550,7 +551,9 @@ export async function sendAlertCreationConfirmationEmail(
   }
 }
 
-export async function sendAlertExpiryReminderEmail(email: string, params: { alertName: string; alertsUrl: string }): Promise<void> {
+type TAlertExpirationEmailParams = { alertName: string; alertsUrl: string } & TSearchOutcomeUrls
+
+export async function sendAlertExpiryReminderEmail(email: string, params: TAlertExpirationEmailParams): Promise<void> {
   if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] relance de péremption non envoyée à ${maskEmail(email)}`)
     return
@@ -559,11 +562,11 @@ export async function sendAlertExpiryReminderEmail(email: string, params: { aler
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_ALERT_EXPIRY_REMINDER,
-    params: { alertName: params.alertName, alertsUrl: params.alertsUrl },
+    params,
   })
 }
 
-export async function sendAlertDeactivationEmail(email: string, params: { alertName: string; alertsUrl: string }): Promise<void> {
+export async function sendAlertDeactivationEmail(email: string, params: TAlertExpirationEmailParams): Promise<void> {
   if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] désactivation d'alerte non envoyée à ${maskEmail(email)}`)
     return
@@ -572,7 +575,7 @@ export async function sendAlertDeactivationEmail(email: string, params: { alertN
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_ALERT_DEACTIVATION,
-    params: { alertName: params.alertName, alertsUrl: params.alertsUrl },
+    params,
   })
 }
 

@@ -18,7 +18,8 @@
 import { and, count, eq, isNotNull, isNull, ne, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { EContactStatus } from '../../enums/contact-status'
-import { contactRequests, reminderEmailEvents, reminderEmailItems, reminderEmails } from '../../server/db/schema'
+import { ESearchOutcomeSource, SEARCH_OUTCOME_ANSWERS } from '../../enums/search-outcome'
+import { contactRequests, reminderEmailEvents, reminderEmailItems, reminderEmails, studentSearchOutcomes } from '../../server/db/schema'
 import { createAcademy, createAccommodation, createCity, createDepartment, createExternalSource } from '../fixtures/factories'
 import { squareBoundary } from '../helpers/geo'
 import { getTestDb } from '../helpers/test-db'
@@ -52,6 +53,7 @@ const MINIMAL_VOLUMES: [string, PgTable, number][] = [
   ['reminder_email', reminderEmails, 30],
   ['reminder_email_item', reminderEmailItems, 30],
   ['reminder_email_event', reminderEmailEvents, 60],
+  ['student_search_outcome', studentSearchOutcomes, 8],
 ]
 
 async function assertMinimalVolumes() {
@@ -77,6 +79,19 @@ async function assertMinimalVolumes() {
     const [{ total }] = await db.select({ total: count() }).from(contactRequests).where(condition)
     if (total < 1) missing.push(`contact_request : enquête d'attribution sans cas « ${label} »`)
   }
+  for (const answer of SEARCH_OUTCOME_ANSWERS) {
+    const [{ total }] = await db.select({ total: count() }).from(studentSearchOutcomes).where(eq(studentSearchOutcomes.answer, answer))
+    if (total < 1) missing.push(`student_search_outcome : aucune réponse « ${answer} »`)
+  }
+  for (const source of Object.values(ESearchOutcomeSource)) {
+    const [{ total }] = await db.select({ total: count() }).from(studentSearchOutcomes).where(eq(studentSearchOutcomes.source, source))
+    if (total < 1) missing.push(`student_search_outcome : aucune réponse depuis l'e-mail « ${source} »`)
+  }
+  const [{ total: orphanOutcomes }] = await db
+    .select({ total: count() })
+    .from(studentSearchOutcomes)
+    .where(isNull(studentSearchOutcomes.userId))
+  if (orphanOutcomes < 1) missing.push('student_search_outcome : aucune réponse conservée après suppression du compte')
   if (missing.length > 0) throw new Error(`Seed incomplet :\n  - ${missing.join('\n  - ')}`)
 }
 

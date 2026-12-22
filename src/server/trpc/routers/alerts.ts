@@ -1,7 +1,9 @@
 import * as Sentry from '@sentry/nextjs'
+import { TRPCError } from '@trpc/server'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ZCreateAlertRequest } from '~/schemas/alerts/create-alert'
+import { ZSearchOutcomeAnswer } from '~/schemas/alerts/search-outcome'
 import { ZUpdateAlertRequest } from '~/schemas/alerts/update-alert'
 import { db } from '~/server/db'
 import { academies } from '~/server/db/schema/academies'
@@ -13,9 +15,10 @@ import { enqueueJobsForNewAlert } from '~/server/services/alert-detector'
 import { ALERT_EXPIRY_REMINDER_DAYS, ALERT_LIFETIME_DAYS } from '~/server/services/alert-expiration'
 import { type AlertMatchInput, buildAlertMatchConditions } from '~/server/services/alert-matching'
 import { sendAlertCreationConfirmationEmail } from '~/server/services/brevo'
+import { saveSearchOutcomeAnswer } from '~/server/student/search-outcome'
 import { bboxSelect } from '~/server/trpc/utils/spatial-helpers'
 import { DAY_MS } from '~/utils/time'
-import { createTRPCRouter, userProcedure } from '../init'
+import { baseProcedure, createTRPCRouter, userProcedure } from '../init'
 
 function countQuery(alert: AlertMatchInput) {
   return db
@@ -288,5 +291,12 @@ export const alertsRouter = createTRPCRouter({
     await db.delete(studentAlerts).where(and(eq(studentAlerts.id, input.id), eq(studentAlerts.userId, userId)))
 
     return { success: true }
+  }),
+
+  answerSearchOutcome: baseProcedure.input(ZSearchOutcomeAnswer).mutation(async ({ input }) => {
+    const result = await saveSearchOutcomeAnswer(input.token, input.answer)
+    if (result === 'invalid_token') throw new TRPCError({ code: 'BAD_REQUEST', message: "Ce lien n'est plus valide." })
+    if (result === 'not_found') throw new TRPCError({ code: 'NOT_FOUND', message: 'Compte introuvable' })
+    return { answer: input.answer }
   }),
 })
