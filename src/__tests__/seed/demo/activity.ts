@@ -215,6 +215,16 @@ function buildStatusHistory(
   return { reviewedAt, contactedAt, logs }
 }
 
+function buildOutcomeSurvey(random: Random, clock: Clock, status: EContactStatus, contactedAt: Date | null) {
+  const empty = { outcomeSurveySentAt: null, studentHousingObtained: null, studentAnsweredAt: null }
+  if (status !== EContactStatus.CONTACTE || !contactedAt) return empty
+  const sentAt = new Date(contactedAt.getTime() + 7 * 86_400_000)
+  if (sentAt >= clock.now || random.chance(0.15)) return empty
+  if (random.chance(0.45)) return { ...empty, outcomeSurveySentAt: sentAt }
+  const answeredAt = new Date(Math.min(clock.now.getTime(), sentAt.getTime() + random.int(1, 72) * 3_600_000))
+  return { outcomeSurveySentAt: sentAt, studentHousingObtained: random.chance(0.6), studentAnsweredAt: answeredAt }
+}
+
 async function seedContactRequests(db: Db, ref: DemoReferential, students: Student[], random: Random, clock: Clock) {
   const owner = ref.owners.contacts
   const residences = ref.residences.filter((r) => r.ownerId === owner.id && r.published)
@@ -281,6 +291,7 @@ async function seedContactRequests(db: Db, ref: DemoReferential, students: Stude
       status: final,
       reviewedAt: history.reviewedAt,
       contactedAt: history.contactedAt,
+      ...buildOutcomeSurvey(random, clock, final, history.contactedAt),
       createdAt,
       updatedAt: history.logs.at(-1)?.createdAt ?? createdAt,
     })
