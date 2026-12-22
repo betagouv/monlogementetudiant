@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, lte } from 'drizzle-orm'
 import { EContactStatus } from '~/enums/contact-status'
-import { createClaimToken } from '~/server/contacts/claim-token'
+import { createClaimToken, verifyClaimToken } from '~/server/contacts/claim-token'
 import { db } from '~/server/db'
 import { accommodationAddresses, accommodations, cities, contactRequests, owners } from '~/server/db/schema'
 import { env } from '~/server/env'
@@ -13,6 +13,50 @@ export const OUTCOME_SURVEY_PATH = '/demande-de-contact/logement-obtenu'
 
 export const buildOutcomeSurveyUrl = (contactRequestId: string) =>
   `${env.BASE_URL}${OUTCOME_SURVEY_PATH}?jeton=${encodeURIComponent(createClaimToken(contactRequestId, 'outcome'))}`
+
+const mainAddressJoin = and(eq(accommodationAddresses.accommodationId, accommodations.id), eq(accommodationAddresses.isMain, true))
+
+export type TOutcomeSurveyContext = {
+  residenceName: string
+  cityName: string | null
+  ownerName: string | null
+  housingObtained: boolean | null
+}
+
+export async function findOutcomeSurveyContext(token: string): Promise<TOutcomeSurveyContext | null> {
+  const id = verifyClaimToken(token, 'outcome')
+  if (!id) return null
+
+  const [context] = await db
+    .select({
+      residenceName: accommodations.name,
+      cityName: cities.name,
+      ownerName: owners.name,
+      housingObtained: contactRequests.studentHousingObtained,
+    })
+    .from(contactRequests)
+    .innerJoin(accommodations, eq(accommodations.id, contactRequests.accommodationId))
+    .leftJoin(accommodationAddresses, mainAddressJoin)
+    .leftJoin(cities, eq(accommodationAddresses.cityId, cities.id))
+    .leftJoin(owners, eq(accommodations.ownerId, owners.id))
+    .where(eq(contactRequests.id, id))
+    .limit(1)
+  return context ?? null
+}
+
+export type TOutcomeSurveyAnswerResult = 'saved' | 'invalid_token' | 'not_found'
+
+export async function saveOutcomeSurveyAnswer(token: string, housingObtained: boolean): Promise<TOutcomeSurveyAnswerResult> {
+  const id = verifyClaimToken(token, 'outcome')
+  if (!id) return 'invalid_token'
+
+  const updated = await db
+    .update(contactRequests)
+    .set({ studentHousingObtained: housingObtained, studentAnsweredAt: new Date() })
+    .where(eq(contactRequests.id, id))
+    .returning({ id: contactRequests.id })
+  return updated.length > 0 ? 'saved' : 'not_found'
+}
 
 type OutcomeSurveysOptions = { dryRun?: boolean; verbose?: boolean; now?: Date; sendOutsideProduction?: boolean }
 
@@ -36,10 +80,7 @@ export async function runOutcomeSurveys(options: OutcomeSurveysOptions = {}): Pr
     })
     .from(contactRequests)
     .innerJoin(accommodations, eq(accommodations.id, contactRequests.accommodationId))
-    .leftJoin(
-      accommodationAddresses,
-      and(eq(accommodationAddresses.accommodationId, accommodations.id), eq(accommodationAddresses.isMain, true)),
-    )
+    .leftJoin(accommodationAddresses, mainAddressJoin)
     .leftJoin(cities, eq(accommodationAddresses.cityId, cities.id))
     .leftJoin(owners, eq(accommodations.ownerId, owners.id))
     .where(

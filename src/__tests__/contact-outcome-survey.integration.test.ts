@@ -1,21 +1,25 @@
 import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EContactStatus } from '~/enums/contact-status'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
-import { verifyClaimToken } from '~/server/contacts/claim-token'
+import { createClaimToken, verifyClaimToken } from '~/server/contacts/claim-token'
 import { runOutcomeSurveys } from '~/server/contacts/outcome-survey'
 import { contactRequests } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { DAY_MS } from '~/utils/time'
 import { createAccommodation, createOwner } from './fixtures/factories'
 import './helpers/setup-integration'
+import { caller } from './helpers/test-caller'
 import { getTestDb } from './helpers/test-db'
 
-const { surveyEmail } = vi.hoisted(() => ({ surveyEmail: vi.fn().mockResolvedValue(undefined) }))
+const { surveyEmail, notRetainedEmail } = vi.hoisted(() => ({
+  surveyEmail: vi.fn().mockResolvedValue(undefined),
+  notRetainedEmail: vi.fn().mockResolvedValue(undefined),
+}))
 
 vi.mock('~/server/services/brevo', async () => {
   const actual = await vi.importActual<typeof import('~/server/services/brevo')>('~/server/services/brevo')
-  return { ...actual, sendContactOutcomeSurveyEmail: surveyEmail }
+  return { ...actual, sendContactOutcomeSurveyEmail: surveyEmail, sendContactRequestNotRetainedEmail: notRetainedEmail }
 })
 
 const NOW = new Date('2026-10-15T07:00:00Z')
@@ -54,6 +58,7 @@ const run = (options: Parameters<typeof runOutcomeSurveys>[0] = {}) =>
 beforeEach(async () => {
   surveyEmail.mockReset()
   surveyEmail.mockResolvedValue(undefined)
+  notRetainedEmail.mockClear()
   const owner = await createOwner({ name: 'Bailleur Enquête', slug: 'bailleur-enquete', contactMode: EOwnerContactMode.CONTACTS })
   const accommodation = await createAccommodation({ name: 'Résidence Enquête', slug: 'residence-enquete', ownerId: owner.id })
   accommodationId = accommodation.id
@@ -122,5 +127,75 @@ describe('runOutcomeSurveys', () => {
     expect(await run({ dryRun: true })).toEqual({ sent: 0, failures: [] })
     expect(surveyEmail).not.toHaveBeenCalled()
     expect((await reload(request.id)).outcomeSurveySentAt).toBeNull()
+  })
+})
+
+describe('contacts.answerOutcomeSurvey', () => {
+  afterEach(() => vi.useRealTimers())
+
+  const answer = (token: string, housingObtained: boolean) => caller.contacts.answerOutcomeSurvey({ token, housingObtained })
+
+  it('enregistre la réponse sans toucher au statut', async () => {
+    const request = await createRequest()
+
+    expect(await answer(createClaimToken(request.id, 'outcome'), true)).toEqual({ housingObtained: true })
+
+    const saved = await reload(request.id)
+    expect(saved.studentHousingObtained).toBe(true)
+    expect(saved.studentAnsweredAt).toBeInstanceOf(Date)
+    expect(saved.status).toBe(EContactStatus.CONTACTE)
+    expect(notRetainedEmail).not.toHaveBeenCalled()
+  })
+
+  it('laisse modifier la réponse avec le même lien', async () => {
+    const request = await createRequest({ studentHousingObtained: true, studentAnsweredAt: daysBefore(2) })
+    const token = createClaimToken(request.id, 'outcome')
+
+    expect(await answer(token, false)).toEqual({ housingObtained: false })
+
+    const saved = await reload(request.id)
+    expect(saved.studentHousingObtained).toBe(false)
+    expect(saved.studentAnsweredAt?.getTime()).toBeGreaterThan(daysBefore(2).getTime())
+    expect(saved.status).toBe(EContactStatus.CONTACTE)
+    expect(notRetainedEmail).not.toHaveBeenCalled()
+  })
+
+  it('enregistre la réponse d’une demande anonymisée entre-temps', async () => {
+    const request = await createRequest({ email: null, firstname: null, lastname: null, anonymizedAt: daysBefore(1) })
+
+    await answer(createClaimToken(request.id, 'outcome'), true)
+
+    expect((await reload(request.id)).studentHousingObtained).toBe(true)
+  })
+
+  it('refuse un jeton d’un autre usage ou altéré', async () => {
+    const request = await createRequest()
+    const valid = createClaimToken(request.id, 'outcome')
+
+    for (const token of [createClaimToken(request.id, 'confirm'), createClaimToken(request.id, 'claim'), `${valid}x`, 'nimporte-quoi']) {
+      await expect(answer(token, true)).rejects.toMatchObject({ code: 'BAD_REQUEST', message: "Ce lien n'est plus valide." })
+    }
+    expect((await reload(request.id)).studentHousingObtained).toBeNull()
+  })
+
+  it('refuse un jeton expiré', async () => {
+    const request = await createRequest()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(Date.now() - 31 * DAY_MS))
+    const token = createClaimToken(request.id, 'outcome')
+    vi.useRealTimers()
+
+    await expect(answer(token, true)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    expect((await reload(request.id)).studentHousingObtained).toBeNull()
+  })
+
+  it('répond NOT_FOUND quand la demande a disparu', async () => {
+    const request = await createRequest()
+    await getTestDb().delete(contactRequests).where(eq(contactRequests.id, request.id))
+
+    await expect(answer(createClaimToken(request.id, 'outcome'), true)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'Demande introuvable',
+    })
   })
 })
