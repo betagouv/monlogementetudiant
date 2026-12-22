@@ -54,6 +54,9 @@ const navSections: NavSection[] = [
       { label: 'Résidences', icon: 'fr-icon-home-4-line', href: '/administration/residences' },
       { label: 'Candidatures', icon: 'fr-icon-file-text-line', href: '/administration/candidatures' },
       { label: 'Enquête boursiers', icon: 'fr-icon-survey-line', href: '/administration/enquete-boursiers' },
+      { label: 'Enquête logements MLE', icon: 'fr-icon-survey-line', href: '/administration/enquete-logements-mle' },
+      { label: 'Mise à jour annuelle', icon: 'fr-icon-calendar-line', href: '/administration/mise-a-jour-annuelle' },
+      { label: 'Activation enquêtes', icon: 'ri-toggle-line', href: '/administration/activation-enquete' },
       ...(FEATURES.csvImport ? [{ label: 'Imports', icon: 'fr-icon-upload-2-line', href: '/administration/imports' }] : []),
     ],
   },
@@ -67,7 +70,6 @@ const navSections: NavSection[] = [
       { label: 'Relances e-mail', icon: 'fr-icon-mail-send-line', href: '/administration/relances-email' },
       { label: 'Feedback', icon: 'fr-icon-questionnaire-line', href: '/administration/feedback' },
       { label: 'Tickets', icon: 'fr-icon-mail-line', href: '/administration/tickets', badgeKey: 'tickets' },
-      { label: 'Changelog', icon: 'fr-icon-git-commit-line', href: '/administration/changelog' },
     ],
   },
 ]

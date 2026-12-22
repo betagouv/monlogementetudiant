@@ -663,7 +663,7 @@ export async function sendStudentAccountDeletedEmail(email: string, { fullName }
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_STUDENT_ACCOUNT_DELETED,
-    params: { fullName, email },
+    params: { STUDENT_FULL_NAME: fullName, STUDENT_EMAIL: email },
   })
 }
 
@@ -674,7 +674,7 @@ export async function sendStudentAccountDeletionWarningEmail(
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_STUDENT_ACCOUNT_DELETION_WARNING,
-    params: { delay, deletionDate: formatLongDay(deletionDate) },
+    params: { DELAY_BEFORE_DELETION: delay, DELETION_DATE: formatLongDay(deletionDate) },
   })
 }
 

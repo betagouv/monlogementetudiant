@@ -234,6 +234,30 @@ describe('brevo service', () => {
     })
   })
 
+  describe('sendStudentAccountDeletedEmail', () => {
+    it('envoie le template 99 avec le nom et l’e-mail du compte supprimé', async () => {
+      const { sendStudentAccountDeletedEmail } = await import('./brevo')
+
+      await sendStudentAccountDeletedEmail('user@test.com', { fullName: 'Camille Durand' })
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+      expect(body.templateId).toBe(99)
+      expect(body.params).toEqual({ STUDENT_FULL_NAME: 'Camille Durand', STUDENT_EMAIL: 'user@test.com' })
+    })
+  })
+
+  describe('sendStudentAccountDeletionWarningEmail', () => {
+    it('envoie le template 100 avec le délai et la date de suppression', async () => {
+      const { sendStudentAccountDeletionWarningEmail } = await import('./brevo')
+
+      await sendStudentAccountDeletionWarningEmail('user@test.com', { delay: '3 mois', deletionDate: new Date('2027-03-15T10:00:00Z') })
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+      expect(body.templateId).toBe(100)
+      expect(body.params).toEqual({ DELAY_BEFORE_DELETION: '3 mois', DELETION_DATE: expect.stringContaining('15 mars 2027') })
+    })
+  })
+
   describe('sendResetPasswordEmail', () => {
     it('uses template ID 23 with RESET_LINK param', async () => {
       const { sendResetPasswordEmail } = await import('./brevo')

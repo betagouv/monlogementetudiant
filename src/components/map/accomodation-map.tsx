@@ -1,16 +1,15 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import L from 'leaflet'
 import { useTranslations } from 'next-intl'
 import { FC, useEffect } from 'react'
 import { MapContainer, Marker, useMap, ZoomControl } from 'react-leaflet'
-import { tss } from 'tss-react'
 import { BaseTileLayer } from '~/components/map/base-tile-layer'
 import { MapAccessibleName } from '~/components/map/map-accessible-name'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css'
 import 'leaflet-defaulticon-compatibility'
+import styles from './accomodation-map.module.css'
 
 type Position = [number, number]
 
@@ -25,7 +24,6 @@ const FitBounds: FC<{ positions: Position[] }> = ({ positions }) => {
 
 export const AccomodationMap: FC<{ positions: Position[]; withScroll: boolean; label?: string }> = ({ positions, withScroll, label }) => {
   const t = useTranslations('map')
-  const { classes } = useStyles()
 
   if (positions.length === 0) return null
 
@@ -36,7 +34,7 @@ export const AccomodationMap: FC<{ positions: Position[]; withScroll: boolean; l
     <MapContainer
       center={center}
       zoom={isSingle ? 16 : 13}
-      className={classes.mapContainer}
+      className={styles.mapContainer}
       scrollWheelZoom={withScroll}
       // Sur mobile, le glisser à un doigt piégerait le défilement de la page : on n'y garde que le pincement.
       dragging={withScroll || !L.Browser.mobile}
@@ -54,16 +52,3 @@ export const AccomodationMap: FC<{ positions: Position[]; withScroll: boolean; l
     </MapContainer>
   )
 }
-
-const useStyles = tss.create({
-  mapContainer: {
-    '[href]': {
-      backgroundImage: 'unset !important',
-    },
-    [fr.breakpoints.down('sm')]: {
-      height: '300px',
-    },
-    height: '300px',
-    width: '100%',
-  },
-})

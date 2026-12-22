@@ -7,7 +7,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslations } from 'next-intl'
 import { FC, ReactNode, useMemo } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { RequiredLabel } from '~/components/ui/required-mark'
 import { useForgotPassword } from '~/hooks/use-forgot-password'
 import { trackEvent } from '~/lib/tracking'
@@ -17,7 +16,6 @@ export const ForgotPasswordForm: FC = () => {
   const t = useTranslations('forgotPassword')
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZForgotPasswordForm(tSchemas), [tSchemas])
-  const { classes } = useStyles()
   const { mutateAsync, isLoading, isSuccess } = useForgotPassword()
 
   const forgotPasswordForm = useForm({
@@ -43,8 +41,8 @@ export const ForgotPasswordForm: FC = () => {
   return (
     <FormProvider {...forgotPasswordForm}>
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className={classes.formContainer}>
-          <div className={classes.inputContainer}>
+        <div className="fr-flex fr-direction-column fr-flex-gap-8v">
+          <div className="fr-flex fr-direction-column fr-flex-gap-4v">
             <Input
               label={<RequiredLabel>{t('labels.email')}</RequiredLabel>}
               nativeInputProps={{
@@ -64,16 +62,3 @@ export const ForgotPasswordForm: FC = () => {
     </FormProvider>
   )
 }
-
-const useStyles = tss.create({
-  inputContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  formContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '2rem',
-  },
-})

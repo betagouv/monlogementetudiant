@@ -173,6 +173,9 @@ async function applyDecision(residence: EvaluatedResidence, decision: Inactivity
   for (const reason of decision.clearWarnings) set[WARNED_AT_COLUMN[reason]] = null
   for (const reason of decision.warn) set[WARNED_AT_COLUMN[reason]] = now
   if (decision.resume) {
+    // Comme la reprise manuelle : le cycle alerte → suspension repart de zéro.
+    set.unprocessedApplicationsWarnedAt = null
+    set.staleAvailabilityWarnedAt = null
     set.applicationsSuspendedAt = null
     set.applicationsSuspendedById = null
     set.applicationsSuspensionReason = null

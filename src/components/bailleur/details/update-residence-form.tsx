@@ -5,7 +5,7 @@ import Tag from '@codegouvfr/react-dsfr/Tag'
 import { zodResolver } from '@hookform/resolvers/zod'
 import clsx from 'clsx'
 import { useFormatter, useTranslations } from 'next-intl'
-import { useMemo, useRef } from 'react'
+import { type ReactNode, useMemo, useRef } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { ResidenceAccommodationList } from '~/components/bailleur/details/residence-accommodation-list'
 import { ResidenceDetails } from '~/components/bailleur/details/residence-details'
@@ -28,7 +28,13 @@ import { formatFrenchPhoneNumber } from '~/utils/phone-number'
 import { typologyFormDefaults } from '~/utils/typology-form-defaults'
 import styles from './update-residence-form.module.css'
 
-export const UpdateResidenceForm = ({ accommodation }: { accommodation: TAccomodationMy }) => {
+export const UpdateResidenceForm = ({
+  accommodation,
+  annualUpdateAlert,
+}: {
+  accommodation: TAccomodationMy
+  annualUpdateAlert?: ReactNode
+}) => {
   const t = useTranslations('bailleur.residences.details.form')
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZUpdateResidenceForm(tSchemas), [tSchemas])
@@ -109,6 +115,7 @@ export const UpdateResidenceForm = ({ accommodation }: { accommodation: TAccomod
         </div>
         <div className="fr-flex fr-direction-md-row fr-direction-column fr-justify-content-space-between fr-py-4w fr-flex-gap-4v">
           <div className={clsx(styles.container, 'fr-col-md-8 boxShadow')}>
+            {annualUpdateAlert}
             <ResidenceDetails />
             <ResidencePictures accommodation={accommodation} />
             <ResidenceVirtualTour />

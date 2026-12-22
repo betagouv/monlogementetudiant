@@ -1,9 +1,9 @@
 'use client'
 
-import Range from '@codegouvfr/react-dsfr/Range'
 import { useTranslations } from 'next-intl'
 import { parseAsInteger, useQueryStates } from 'nuqs'
 import { useEffect, useState } from 'react'
+import { Range } from '~/components/ui/range'
 import { useAccomodations } from '~/hooks/use-accomodations'
 import { PRICE_FILTER_MIN, PRICE_FILTER_OPTIONS, PRICE_FILTER_STEP } from '~/lib/accommodations-search-params'
 import { trackEvent } from '~/lib/tracking'

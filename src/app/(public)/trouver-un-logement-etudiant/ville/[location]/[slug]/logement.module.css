@@ -172,12 +172,6 @@
   padding: 0;
 }
 
-.prepareStudentLifeSection {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
 .accommodationType {
   color: #313178;
 }
@@ -199,4 +193,8 @@
 
 .descriptionSection > :last-child {
   margin-bottom: 0;
+}
+
+.offerBlock {
+  scroll-margin-top: 1rem;
 }

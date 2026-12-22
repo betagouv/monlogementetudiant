@@ -17,6 +17,7 @@ export const useDeleteAlert = () => {
           queryKey: trpc.alerts.list.queryKey(),
           exact: false,
         })
+        await queryClient.invalidateQueries({ queryKey: trpc.student.todoStatus.queryKey() })
         createToast({
           priority: 'success',
           message: t('deleted'),

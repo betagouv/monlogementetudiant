@@ -5,7 +5,6 @@ import L from 'leaflet'
 import { ComponentRef, FC, ReactNode, RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
 import { MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
 import MarkerClusterGroup from 'react-leaflet-cluster'
-import { tss } from 'tss-react'
 import { AccommodationMapPreview } from '~/components/map/accommodation-map-preview'
 import { BaseTileLayer } from '~/components/map/base-tile-layer'
 import { MapAccessibleName } from '~/components/map/map-accessible-name'
@@ -20,6 +19,7 @@ import { useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsString, useQueryState, useQueryStates } from 'nuqs'
 import { useAccommodationMapMarkers } from '~/hooks/use-accomodations'
 import { useTRPC } from '~/server/trpc/client'
+import styles from './accomodations-map.module.css'
 
 const MIN_FRAME_SIZE_METERS = 6000
 
@@ -181,7 +181,6 @@ const CustomZoomControls: FC<{ appliedBbox: RefObject<string | null> }> = ({ app
 
 export const AccomodationsMap: FC = () => {
   const t = useTranslations('map')
-  const { classes } = useStyles()
   const [queryStates, setQueryStates] = useQueryStates({
     bbox: parseAsString,
     id: parseAsString,
@@ -256,7 +255,7 @@ export const AccomodationsMap: FC = () => {
 
   const memoizedMap = useMemo(() => {
     return (
-      <MapContainer center={[46.5, 2.4]} zoom={6} className={classes.mapContainer} scrollWheelZoom={false} zoomControl={false}>
+      <MapContainer center={[46.5, 2.4]} zoom={6} className={styles.mapContainer} scrollWheelZoom={false} zoomControl={false}>
         <MapAccessibleName label={t('resultsLabel')} />
         <BaseTileLayer />
         <BoundsHandler markerPositions={markerPositions} territoryBounds={territoryBounds} appliedBbox={appliedBbox} />
@@ -268,12 +267,3 @@ export const AccomodationsMap: FC = () => {
 
   return memoizedMap
 }
-
-const useStyles = tss.create({
-  mapContainer: {
-    '[href]': {
-      backgroundImage: 'unset !important',
-    },
-    width: '100%',
-  },
-})

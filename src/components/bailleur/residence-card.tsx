@@ -1,6 +1,5 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import { Badge } from '@codegouvfr/react-dsfr/Badge'
 import { type ButtonProps } from '@codegouvfr/react-dsfr/Button'
 import ButtonsGroup from '@codegouvfr/react-dsfr/ButtonsGroup'
@@ -9,12 +8,12 @@ import { Tag } from '@codegouvfr/react-dsfr/Tag'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import {
   FindStudentAccommodationImageCard,
   FindStudentAccommodationPlaceholderImageCard,
 } from '~/components/find-student-accomodation/card/find-student-accommodation-image-card'
 import { TAccomodationCard } from '~/schemas/accommodations/accommodations'
+import styles from './residence-card.module.css'
 
 type ResidenceCardProps = {
   accomodation: TAccomodationCard
@@ -26,7 +25,6 @@ export const ResidenceCard: FC<ResidenceCardProps> = ({ accomodation, href, cont
   const t = useTranslations('findAccomodation.card')
   const tList = useTranslations('bailleur.residences')
   const tA11y = useTranslations('accessibility')
-  const { classes } = useStyles()
   const { city, citySlug, imagesUrls, name, nbTotalApartments, postalCode, published } = accomodation
   const accommodationsTypes = accomodation.nbColivingApartments ? [t('individual'), t('colocation')] : [t('individual')]
   const imageProps =
@@ -77,18 +75,18 @@ export const ResidenceCard: FC<ResidenceCardProps> = ({ accomodation, href, cont
       {...badgeProps}
       {...imageProps}
       classes={{
-        root: classes.root,
-        header: classes.header,
+        root: styles.root,
+        header: 'fr-overflow-hidden',
       }}
       id={`accomodation-${accomodation.id}`}
       background
       border
       desc={
         <>
-          <span className={clsx('ri-group-line', classes.description)}>{accommodationsTypes.join(' • ')}</span>
+          <span className={clsx('ri-group-line', styles.description)}>{accommodationsTypes.join(' • ')}</span>
           <br />
           {nbTotalApartments && (
-            <span className={clsx('ri-community-line', classes.description)}>
+            <span className={clsx('ri-community-line', styles.description)}>
               {tList('list.housingCount', { count: nbTotalApartments })}
             </span>
           )}
@@ -118,18 +116,3 @@ export const ResidenceCard: FC<ResidenceCardProps> = ({ accomodation, href, cont
     />
   )
 }
-
-export const useStyles = tss.create({
-  header: {
-    overflow: 'hidden',
-  },
-  root: {
-    [fr.breakpoints.up('md')]: {
-      minWidth: '384px',
-    },
-    backgroundImage: 'none',
-  },
-  description: {
-    color: '#666666',
-  },
-})

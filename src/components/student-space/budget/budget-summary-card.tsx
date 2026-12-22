@@ -9,7 +9,7 @@ import summaryStyles from '~/components/budget-simulation/budget-summary.module.
 import { ExpensesPieChart } from '~/components/budget-simulation/expenses-pie-chart'
 import { createToast } from '~/components/ui/createToast'
 import { LiveRegion } from '~/components/ui/live-region'
-import { useSaveBudgetSimulation } from '~/hooks/use-budget-simulation'
+import { useAutosaveBudgetSimulation } from '~/hooks/use-budget-simulation'
 import styles from './saved-budget.module.css'
 
 const BUDGET_PDF_URL = '/api/student/budget-pdf'
@@ -34,7 +34,7 @@ export function BudgetSummaryCard() {
   const tPdf = useTranslations('budgetSimulator.pdf')
   const { state } = useBudgetSimulator()
   const { totalIncomes, totalExpenses, remainingBalance } = useBudgetTotals()
-  const { mutateAsync: saveSimulation } = useSaveBudgetSimulation({ silent: true })
+  const { mutateAsync: saveSimulation } = useAutosaveBudgetSimulation()
   const [isDownloading, setIsDownloading] = useState(false)
 
   const handleDownload = async () => {

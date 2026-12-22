@@ -64,7 +64,6 @@
     "studyInstitutionRequired": "Veuillez indiquer votre établissement d'études",
     "studyInstitutionTooLong": "Votre établissement d'études ne doit pas dépasser {max} caractères",
     "studyYearRequired": "Veuillez sélectionner votre année d'études",
-    "feedbackCommentMaxLength": "Votre commentaire ne doit pas dépasser {max} caractères",
     "nbAccessibleApartmentsPositive": "Le nombre de logements adaptés PMR doit être un entier positif",
     "nbColivingApartmentsPositive": "Le nombre de logements en colocation doit être un entier positif",
     "goalTitleRequired": "Veuillez saisir votre objectif",
@@ -74,7 +73,12 @@
     "otpInvalid": "Veuillez saisir les 6 chiffres du code",
     "scholarshipCountInvalid": "Le nombre d'étudiants boursiers doit être un entier positif",
     "scholarshipRateInvalid": "La part d'étudiants boursiers doit être comprise entre 0 et 100",
-    "scholarshipNotMeasuredConflict": "Une résidence « non mesurée » ne peut pas avoir de valeur"
+    "scholarshipNotMeasuredConflict": "Une résidence « non mesurée » ne peut pas avoir de valeur",
+    "placementCountInvalid": "Le nombre de logements doit être un entier positif",
+    "placementRateInvalid": "La part doit être comprise entre 0 et 100",
+    "placementMleExceedsTotal": "Ne peut pas dépasser le nombre de logements attribués",
+    "placementNotTrackedConflict": "Une résidence « non suivie » ne peut pas avoir de valeur",
+    "placementCommentTooLong": "Le commentaire ne doit pas dépasser 2 000 caractères"
   },
   "studyYear": {
     "bac_1": "1re année (Bac+1)",

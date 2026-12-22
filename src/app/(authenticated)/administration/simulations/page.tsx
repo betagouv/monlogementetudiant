@@ -8,7 +8,15 @@ import { parseAsStringLiteral, useQueryState } from 'nuqs'
 import { useTRPC } from '~/server/trpc/client'
 import { HousingAidCityDetail } from './housing-aid-city-detail'
 import { HousingAidCityTable } from './housing-aid-city-table'
-import { BudgetMetricCards, HousingAidMetricCards, HousingAidStatusTable, SIMULATIONS_HREF, SimulationSection } from './simulations-ui'
+import {
+  BudgetCategoryTable,
+  BudgetMetricCards,
+  fmt,
+  HousingAidMetricCards,
+  HousingAidStatusTable,
+  SIMULATIONS_HREF,
+  SimulationSection,
+} from './simulations-ui'
 
 const TABS = ['aides', 'budget'] as const
 
@@ -20,6 +28,7 @@ export default function SimulationsPage() {
   const cityKey = useSearchParams().get('ville')
 
   const housingAid = data?.housingAid
+  const budget = data?.budget
 
   if (cityKey) {
     const row = housingAid?.byCity.find((city) => city.key === cityKey)
@@ -92,9 +101,47 @@ export default function SimulationsPage() {
             </SimulationSection>
           </>
         ) : (
-          <SimulationSection title="Vue d'ensemble" icon="fr-icon-bar-chart-box-line">
-            <BudgetMetricCards budget={data?.budget} isLoading={isLoading} />
-          </SimulationSection>
+          <>
+            <SimulationSection
+              title="Vue d'ensemble"
+              icon="fr-icon-bar-chart-box-line"
+              description={`Montants en équivalent mensuel (les montants annuels sont divisés par 12). La médiane, peu sensible aux saisies aberrantes, est plus représentative que la moyenne.${
+                budget?.emptySimulations
+                  ? ` ${fmt(budget.emptySimulations)} simulation${budget.emptySimulations > 1 ? 's' : ''} sans aucun montant saisi ${budget.emptySimulations > 1 ? 'sont écartées' : 'est écartée'}.`
+                  : ''
+              }`}
+            >
+              <BudgetMetricCards budget={budget} isLoading={isLoading} />
+            </SimulationSection>
+
+            <SimulationSection
+              title="Revenus par catégorie"
+              icon="fr-icon-arrow-up-line"
+              description="Montants calculés uniquement sur les simulations qui renseignent la catégorie."
+            >
+              {budget && budget.incomeCategories.length > 0 ? (
+                <BudgetCategoryTable rows={budget.incomeCategories} kind="income" caption="Revenus du simulateur de budget par catégorie" />
+              ) : (
+                <p className="fr-text--sm fr-mb-0">{isLoading ? 'Chargement…' : 'Aucun revenu renseigné pour le moment.'}</p>
+              )}
+            </SimulationSection>
+
+            <SimulationSection
+              title="Dépenses par catégorie"
+              icon="fr-icon-arrow-down-line"
+              description="Montants calculés uniquement sur les simulations qui renseignent la catégorie."
+            >
+              {budget && budget.expenseCategories.length > 0 ? (
+                <BudgetCategoryTable
+                  rows={budget.expenseCategories}
+                  kind="expenses"
+                  caption="Dépenses du simulateur de budget par catégorie"
+                />
+              ) : (
+                <p className="fr-text--sm fr-mb-0">{isLoading ? 'Chargement…' : 'Aucune dépense renseignée pour le moment.'}</p>
+              )}
+            </SimulationSection>
+          </>
         )}
       </Tabs>
     </>

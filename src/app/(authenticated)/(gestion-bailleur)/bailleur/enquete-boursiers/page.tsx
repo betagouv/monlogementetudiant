@@ -15,7 +15,7 @@ type PageProps = {
 }
 
 export default async function ScholarshipSurveyPage({ searchParams }: PageProps) {
-  if (!isScholarshipSurveyActive()) notFound()
+  if (!(await isScholarshipSurveyActive())) notFound()
   const awaitedSearchParams = await searchParams
   const ctx = await getBailleurContext(awaitedSearchParams.ownerId)
   if (!ctx.hasPermission('manage_residences')) notFound()
@@ -40,6 +40,7 @@ export default async function ScholarshipSurveyPage({ searchParams }: PageProps)
       <Alert severity="info" small={false} title={t('whyTitle')} description={t('whyDescription')} className="fr-mb-4w" />
 
       <ScholarshipSurveyForm
+        key={awaitedSearchParams.ownerId ?? 'self'}
         ownerId={awaitedSearchParams.ownerId ? Number(awaitedSearchParams.ownerId) : undefined}
         schoolYear={SCHOLARSHIP_SURVEY_SCHOOL_YEAR}
       />

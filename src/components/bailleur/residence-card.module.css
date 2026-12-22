@@ -1,0 +1,13 @@
+@media (min-width: 48em) {
+  .root {
+    min-width: 384px;
+  }
+}
+
+.root {
+  background-image: none;
+}
+
+.description {
+  color: #666666;
+}

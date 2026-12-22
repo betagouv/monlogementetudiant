@@ -41,7 +41,7 @@ const buildCsp = (frameAncestors, { scriptSrc = [], fontSrc = [] } = {}) =>
     // Next injecte ses scripts d'hydratation en inline sans nonce ; `unsafe-eval` n'est requis
     // que par le Fast Refresh du serveur de dev.
     ['script-src', "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'", matomoOrigin, ...scriptSrc].filter(Boolean).join(' '),
-    // DSFR et emotion (tss-react) injectent des styles inline.
+    // DSFR injecte des styles inline.
     "style-src 'self' 'unsafe-inline'",
     // `https:` : les favicons des sites bailleurs viennent d'origines non énumérables
     // (src/utils/get-favicon-url.ts). Couvre aussi les tuiles Plan IGN (data.geopf.fr), les marqueurs Leaflet (cdnjs,

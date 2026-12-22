@@ -14,6 +14,7 @@ export const WorkspaceHeaderNavigation: FC<{
   canManageUsers?: boolean
   canManageResidences?: boolean
   showScholarshipSurvey?: boolean
+  showPlacementSurvey?: boolean
   canManageApplications?: boolean
   hasApplicationScope?: boolean
   isAdmin?: boolean
@@ -22,6 +23,7 @@ export const WorkspaceHeaderNavigation: FC<{
   canManageUsers = false,
   canManageResidences = false,
   showScholarshipSurvey = false,
+  showPlacementSurvey = false,
   canManageApplications = false,
   hasApplicationScope = true,
   isAdmin = false,
@@ -49,6 +51,18 @@ export const WorkspaceHeaderNavigation: FC<{
               target: '_self' as const,
             },
             text: t('residences'),
+          },
+        ]
+      : []),
+    ...(showPlacementSurvey
+      ? [
+          {
+            isActive: pathname === '/bailleur/enquete-logements-mle',
+            linkProps: {
+              href: buildHref('/bailleur/enquete-logements-mle', searchParams),
+              target: '_self' as const,
+            },
+            text: t('placementSurvey'),
           },
         ]
       : []),

@@ -21,8 +21,14 @@ export const budgetSimulationRouter = createTRPCRouter({
     return parsed.data
   }),
 
-  // L'autosave met à jour la version courante ; seule `reset` en ouvre une nouvelle.
+  // Pas de mise à jour : chaque enregistrement (acte volontaire, ou réinitialisation) ouvre une nouvelle version.
   save: userProcedure.input(ZBudgetSimulation).mutation(async ({ ctx, input }) => {
+    await db.insert(budgetSimulations).values({ userId: ctx.session.user.id, inputs: input })
+    return { success: true }
+  }),
+
+  // Les modifications faites dans l'espace étudiant mettent à jour la version courante.
+  autosave: userProcedure.input(ZBudgetSimulation).mutation(async ({ ctx, input }) => {
     const [latest] = await db
       .select({ id: budgetSimulations.id })
       .from(budgetSimulations)
@@ -36,11 +42,6 @@ export const budgetSimulationRouter = createTRPCRouter({
       await db.insert(budgetSimulations).values({ userId: ctx.session.user.id, inputs: input })
     }
 
-    return { success: true }
-  }),
-
-  reset: userProcedure.input(ZBudgetSimulation).mutation(async ({ ctx, input }) => {
-    await db.insert(budgetSimulations).values({ userId: ctx.session.user.id, inputs: input })
     return { success: true }
   }),
 })

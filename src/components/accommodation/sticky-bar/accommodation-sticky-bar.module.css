@@ -1,0 +1,54 @@
+.bar {
+  align-items: center;
+  animation: slide-up 0.2s ease-out;
+  background-color: var(--background-default-grey);
+  bottom: 0;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.18);
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  left: 0;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  position: fixed;
+  right: 0;
+  z-index: 750;
+}
+
+.infos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.manager {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  align-self: flex-start;
+}
+
+.button {
+  flex-shrink: 0;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 45%;
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}

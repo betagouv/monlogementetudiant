@@ -1,17 +1,16 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import Input from '@codegouvfr/react-dsfr/Input'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { FC, useEffect, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { LiveRegion } from '~/components/ui/live-region'
 import { useCombobox } from '~/hooks/use-combobox'
 import { useTerritories } from '~/hooks/use-territories'
 import { TCreateAlertRequest } from '~/schemas/alerts/create-alert'
 import { TAcademyOrDepartment, TCity } from '~/schemas/territories'
+import styles from './student-alert-location.module.css'
 
 interface StudentAlertLocationProps {
   error?: string
@@ -20,7 +19,6 @@ interface StudentAlertLocationProps {
 
 export const StudentAlertLocation: FC<StudentAlertLocationProps> = ({ error, initialLocation }) => {
   const t = useTranslations('student.alerts')
-  const { classes } = useStyles()
   const { data, isError, searchQuery, setSearchQuery } = useTerritories()
   const [selectedLocation, setSelectedLocation] = useState(initialLocation || '')
   const [showResults, setShowResults] = useState(false)
@@ -84,9 +82,9 @@ export const StudentAlertLocation: FC<StudentAlertLocationProps> = ({ error, ini
   })
 
   return (
-    <div className={classes.container}>
+    <div className={styles.container}>
       <Input
-        classes={{ root: classes.input }}
+        classes={{ root: styles.input }}
         label={t('locationLabel')}
         hintText={t('locationHint')}
         iconId="ri-map-pin-line"
@@ -104,15 +102,15 @@ export const StudentAlertLocation: FC<StudentAlertLocationProps> = ({ error, ini
       <LiveRegion message={announcement} />
 
       {isOpen && (
-        <div className={classes.resultsContainer}>
-          <ul className={classes.list} {...listboxProps}>
+        <div className={styles.resultsContainer}>
+          <ul className={styles.list} {...listboxProps}>
             {suggestions.map((suggestion, index) => (
               <li
-                className={clsx(classes.item, index === activeIndex && classes.itemActive)}
+                className={clsx(styles.item, index === activeIndex && styles.itemActive)}
                 key={`${suggestion.field}-${suggestion.item.id}`}
                 {...getOptionProps(index)}
               >
-                <span className={clsx(classes.icon, suggestion.icon)} aria-hidden="true" />
+                <span className={clsx(styles.icon, suggestion.icon)} aria-hidden="true" />
                 {suggestion.label}
               </li>
             ))}
@@ -129,51 +127,3 @@ type TLocationSuggestion = {
   icon: string
   label: string
 }
-
-const useStyles = tss.create({
-  container: {
-    position: 'relative',
-    [fr.breakpoints.down('sm')]: {
-      width: '100%',
-    },
-  },
-  input: {
-    marginBottom: '0 !important',
-  },
-  resultsContainer: {
-    backgroundColor: 'white',
-    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
-    left: 0,
-    position: 'absolute',
-    top: '100%',
-    width: '100%',
-    zIndex: 10,
-    maxHeight: '300px',
-    overflowY: 'auto',
-  },
-  item: {
-    '&:hover': {
-      backgroundColor: '#f0f0f0',
-    },
-    borderBottom: '1px solid #e0e0e0',
-    cursor: 'pointer',
-    padding: '12px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  itemActive: {
-    backgroundColor: '#f0f0f0',
-  },
-  list: {
-    backgroundColor: 'white',
-    borderBottom: '1px solid #e0e0e0',
-    listStyle: 'none',
-    margin: 0,
-    padding: 0,
-  },
-  icon: {
-    fontSize: '1rem',
-    color: fr.colors.decisions.text.mention.grey.default,
-  },
-})

@@ -96,7 +96,7 @@ export async function isOwnerSurveyCompleted(ownerId: number): Promise<boolean> 
 }
 
 export async function isSurveyPendingForUser(ownerId: number, scope: AccommodationScope): Promise<boolean> {
-  if (!isScholarshipSurveyActive()) return false
+  if (!(await isScholarshipSurveyActive())) return false
   if (await isOwnerSurveyCompleted(ownerId)) return false
   return missingResidences(await getSurveyResidences(ownerId, scope)).length > 0
 }

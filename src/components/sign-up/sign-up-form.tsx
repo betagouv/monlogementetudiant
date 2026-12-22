@@ -4,17 +4,18 @@ import Button from '@codegouvfr/react-dsfr/Button'
 import { PasswordInput } from '@codegouvfr/react-dsfr/blocks/PasswordInput'
 import { Input } from '@codegouvfr/react-dsfr/Input'
 import { zodResolver } from '@hookform/resolvers/zod'
+import clsx from 'clsx'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { FC, useMemo } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { tss } from 'tss-react'
 import { StudentProfileFields } from '~/components/student-space/profile/student-profile-fields'
 import { RequiredLabel } from '~/components/ui/required-mark'
 import { usePasswordRuleMessages } from '~/hooks/use-password-rule-messages'
 import { useStudentRegistration } from '~/hooks/use-student-registration'
 import { createZSignUpForm, type TSignUpForm } from '~/schemas/sign-up/sign-up'
 import type { TClaimedContactRequest } from '~/server/contacts/claimed-request'
+import styles from './sign-up-form.module.css'
 
 interface Props {
   /** Coordonnées déjà saisies lors d'une demande de contact en visiteur (voir `?claim=`). */
@@ -26,8 +27,6 @@ export const SignUpForm: FC<Props> = ({ prefill }) => {
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZSignUpForm(tSchemas), [tSchemas])
   const { mutateAsync, isLoading } = useStudentRegistration()
-
-  const { classes } = useStyles()
 
   const loginForm = useForm<TSignUpForm>({
     defaultValues: {
@@ -87,7 +86,7 @@ export const SignUpForm: FC<Props> = ({ prefill }) => {
             ...register('password'),
           }}
         />
-        <div className={classes.ctasContainer}>
+        <div className={clsx('fr-flex fr-mt-3w', styles.ctasContainer)}>
           <Button type="submit" iconPosition="right" iconId="ri-arrow-right-line" disabled={isLoading}>
             {isLoading ? t('labels.loading') : t('labels.cta')}
           </Button>
@@ -101,29 +100,3 @@ export const SignUpForm: FC<Props> = ({ prefill }) => {
     </FormProvider>
   )
 }
-
-const useStyles = tss.create({
-  inputContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  formContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1rem',
-  },
-  ctasContainer: {
-    display: 'flex',
-    marginTop: '1.5rem',
-    '@media (min-width: 768px)': {
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      flexDirection: 'row',
-    },
-    '@media (max-width: 768px)': {
-      flexDirection: 'column-reverse',
-      gap: '1rem',
-    },
-  },
-})

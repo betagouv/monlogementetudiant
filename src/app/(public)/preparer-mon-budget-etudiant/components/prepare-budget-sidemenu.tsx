@@ -1,16 +1,14 @@
 'use client'
 
-import { fr } from '@codegouvfr/react-dsfr'
 import Button from '@codegouvfr/react-dsfr/Button'
 import SideMenu from '@codegouvfr/react-dsfr/SideMenu'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
-import { tss } from 'tss-react'
+import styles from './prepare-budget-sidemenu.module.css'
 
 export const PrepareBudgetSidemenu = () => {
   const t = useTranslations('prepareBudget.sideMenu')
-  const { classes } = useStyles()
   const [activeSection, setActiveSection] = useState('definir-vos-ressources-mensuelles')
 
   useEffect(() => {
@@ -88,13 +86,13 @@ export const PrepareBudgetSidemenu = () => {
   ]
 
   return (
-    <div className={clsx('fr-col-md-4', classes.sideMenuContainer)}>
+    <div className={clsx('fr-col-md-4', styles.sideMenuContainer)}>
       <SideMenu
-        className={clsx('fr-px-4w', 'fr-py-5w', classes.sideMenu)}
+        className={clsx('fr-px-4w', 'fr-py-5w', styles.sideMenu)}
         align="left"
         classes={{
-          inner: classes.innerMenu,
-          title: classes.title,
+          inner: styles.innerMenu,
+          title: styles.title,
         }}
         burgerMenuButtonText={t('title')}
         items={items}
@@ -111,29 +109,3 @@ export const PrepareBudgetSidemenu = () => {
     </div>
   )
 }
-
-const useStyles = tss.create({
-  sideMenuContainer: {
-    [fr.breakpoints.down('md')]: {
-      borderBottom: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
-    },
-    [fr.breakpoints.up('md')]: {
-      position: 'sticky',
-      top: '1rem',
-      alignSelf: 'flex-start',
-    },
-  },
-  sideMenu: {
-    [fr.breakpoints.down('md')]: {
-      boxShadow: 'none',
-    },
-    height: '100%',
-  },
-  innerMenu: {
-    height: '100%',
-  },
-  title: {
-    color: fr.colors.decisions.text.mention.grey.default,
-    fontSize: '14px',
-  },
-})

@@ -46,15 +46,17 @@ import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { deleteUserAccount } from '~/server/users/delete-account'
 import { findAvailableSlug } from '~/server/utils/slug'
 import { adminProcedure, createTRPCRouter } from '../init'
+import { adminAnnualUpdateRouter } from './admin-annual-update'
 import { adminAvailabilityRouter } from './admin-availability'
 import { adminCandidaturesRouter } from './admin-candidatures'
-import { adminChangelogRouter } from './admin-changelog'
 import { adminConnectionsRouter } from './admin-connections'
 import { consumersRouter } from './admin-consumers'
 import { adminMetricsRouter } from './admin-metrics'
+import { adminPlacementSurveyRouter } from './admin-placement-survey'
 import { adminRemindersRouter } from './admin-reminders'
 import { adminScholarshipSurveyRouter } from './admin-scholarship-survey'
 import { adminSimulationsRouter } from './admin-simulations'
+import { adminSurveySettingsRouter } from './admin-survey-settings'
 
 const PAGE_SIZE = 20
 
@@ -273,7 +275,7 @@ const usersRouter = createTRPCRouter({
     }),
 
   delete: adminProcedure.input(z.object({ id: z.string() })).mutation(async ({ input }) => {
-    const deleted = await deleteUserAccount(input.id)
+    const deleted = await deleteUserAccount(input.id, { notify: true })
     if (!deleted) {
       throw new TRPCError({ code: 'NOT_FOUND', message: (await getAdminErrorTranslations())('userNotFound') })
     }
@@ -1579,12 +1581,14 @@ export const adminRouter = createTRPCRouter({
   jobRuns: jobRunsRouter,
   feedback: feedbackRouter,
   scholarshipSurvey: adminScholarshipSurveyRouter,
+  placementSurvey: adminPlacementSurveyRouter,
+  surveySettings: adminSurveySettingsRouter,
+  annualUpdate: adminAnnualUpdateRouter,
   consumers: consumersRouter,
   candidatures: adminCandidaturesRouter,
   connections: adminConnectionsRouter,
   reminders: adminRemindersRouter,
   simulations: adminSimulationsRouter,
-  changelog: adminChangelogRouter,
   metrics: adminMetricsRouter,
   availability: adminAvailabilityRouter,
 })

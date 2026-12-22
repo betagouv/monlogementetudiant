@@ -1,6 +1,7 @@
 import { TRPCError } from '@trpc/server'
 import { and, count, desc, eq, gte, ilike, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { parseConsumerMetadata, type TConsumerMetadata, ZTrackingCampaign } from '~/schemas/api/consumer-metadata'
 import { db } from '~/server/db'
 import { apikey } from '~/server/db/schema/api-key'
 import { apiKeyOwners } from '~/server/db/schema/api-key-owner'
@@ -18,18 +19,6 @@ import { adminProcedure, createTRPCRouter } from '../init'
 
 const PAGE_SIZE = 20
 const KEY_PREFIX = 'mle_'
-
-type ConsumerMetadata = { contact?: string; description?: string }
-
-const parseMetadata = (raw: string | null): ConsumerMetadata => {
-  if (!raw) return {}
-  try {
-    const parsed = JSON.parse(raw)
-    return typeof parsed === 'object' && parsed !== null ? (parsed as ConsumerMetadata) : {}
-  } catch {
-    return {}
-  }
-}
 
 const assertOwnerExists = async (ownerId: number) => {
   const [found] = await db.select({ id: owners.id }).from(owners).where(eq(owners.id, ownerId)).limit(1)
@@ -86,7 +75,7 @@ export const consumersRouter = createTRPCRouter({
       return {
         items: rows.map(({ metadata, ownerId, ownerName, ownerContactMode, ...row }) => ({
           ...row,
-          metadata: parseMetadata(metadata),
+          metadata: parseConsumerMetadata(metadata),
           owner:
             ownerId != null && ownerName != null && ownerContactMode != null
               ? { id: ownerId, name: ownerName, contactMode: ownerContactMode }
@@ -107,14 +96,16 @@ export const consumersRouter = createTRPCRouter({
         rateLimitMax: z.number().int().positive().optional(),
         rateLimitWindowSeconds: z.number().int().positive().optional(),
         ownerId: z.number().int().positive().optional(),
+        trackingCampaign: ZTrackingCampaign.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       if (input.ownerId != null) await assertOwnerExists(input.ownerId)
 
-      const metadata: ConsumerMetadata = {}
+      const metadata: TConsumerMetadata = {}
       if (input.contact) metadata.contact = input.contact
       if (input.description) metadata.description = input.description
+      if (input.trackingCampaign) metadata.trackingCampaign = input.trackingCampaign
 
       const created = await auth.api.createApiKey({
         body: {
@@ -148,6 +139,8 @@ export const consumersRouter = createTRPCRouter({
         rateLimitMax: z.number().int().positive().optional(),
         rateLimitWindowSeconds: z.number().int().positive().optional(),
         ownerId: z.number().int().positive().nullable().optional(),
+        // Chaîne vide : retire la campagne (les liens de candidature redeviennent ceux du gestionnaire).
+        trackingCampaign: z.union([z.literal(''), ZTrackingCampaign]).optional(),
       }),
     )
     .mutation(async ({ input }) => {
@@ -158,12 +151,13 @@ export const consumersRouter = createTRPCRouter({
 
       if (input.ownerId != null) await assertOwnerExists(input.ownerId)
 
-      // Métadonnées : fusion partielle, réécrites uniquement si contact/description sont fournis.
+      // Métadonnées : fusion partielle, réécrites uniquement si contact/description/campagne sont fournis.
       let metadata: string | undefined
-      if (input.contact !== undefined || input.description !== undefined) {
-        const merged = parseMetadata(existing.metadata)
+      if (input.contact !== undefined || input.description !== undefined || input.trackingCampaign !== undefined) {
+        const merged = parseConsumerMetadata(existing.metadata)
         if (input.contact !== undefined) merged.contact = input.contact || undefined
         if (input.description !== undefined) merged.description = input.description || undefined
+        if (input.trackingCampaign !== undefined) merged.trackingCampaign = input.trackingCampaign || undefined
         metadata = JSON.stringify(merged)
       }
 

@@ -1,13 +1,17 @@
 import * as Sentry from '@sentry/nextjs'
 import { eq } from 'drizzle-orm'
 import type { MiddlewareHandler } from 'hono'
+import { parseConsumerMetadata } from '~/schemas/api/consumer-metadata'
 import { db } from '~/server/db'
+import { apikey } from '~/server/db/schema/api-key'
 import { apiKeyOwners } from '~/server/db/schema/api-key-owner'
 import { env } from '~/server/env'
 import { auth } from '~/services/better-auth'
 import { recordApiKeyUsage } from './usage'
 
-export type ApiV1Env = { Variables: { apiKey: { id: string; name: string | null; ownerId: number | null } } }
+export type ApiV1Env = {
+  Variables: { apiKey: { id: string; name: string | null; ownerId: number | null; trackingCampaign: string | null } }
+}
 
 /** Bloque l'API v1 quand elle est désactivée par le flag d'environnement. */
 export const requireFeatureEnabled: MiddlewareHandler<ApiV1Env> = async (c, next) => {
@@ -45,8 +49,18 @@ export const apiKeyMiddleware: MiddlewareHandler<ApiV1Env> = async (c, next) => 
   }
 
   const apiKeyId = String(result.key.id)
-  const [link] = await db.select({ ownerId: apiKeyOwners.ownerId }).from(apiKeyOwners).where(eq(apiKeyOwners.apiKeyId, apiKeyId)).limit(1)
-  c.set('apiKey', { id: apiKeyId, name: (result.key.name as string | null) ?? null, ownerId: link?.ownerId ?? null })
+  const [row] = await db
+    .select({ ownerId: apiKeyOwners.ownerId, metadata: apikey.metadata })
+    .from(apikey)
+    .leftJoin(apiKeyOwners, eq(apiKeyOwners.apiKeyId, apikey.id))
+    .where(eq(apikey.id, apiKeyId))
+    .limit(1)
+  c.set('apiKey', {
+    id: apiKeyId,
+    name: (result.key.name as string | null) ?? null,
+    ownerId: row?.ownerId ?? null,
+    trackingCampaign: parseConsumerMetadata(row?.metadata).trackingCampaign ?? null,
+  })
   // Comptage du trafic par jour et par consommateur (stats de consommation).
   await recordApiKeyUsage(apiKeyId)
   await next()

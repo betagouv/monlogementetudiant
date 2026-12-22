@@ -7,7 +7,6 @@ import clsx from 'clsx'
 import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { SaveAccommodationFavoriteButton } from '~/components/favorites/save-accommodation-favorite-button'
 import {
   FindStudentAccommodationImageCard,
@@ -21,6 +20,7 @@ import type { TFavoriteApplicationKind } from '~/server/trpc/routers/favorites'
 import { calculateAvailability } from '~/utils/calculateAvailability'
 import { formatCityWithPreposition } from '~/utils/french-contraction'
 import { ApplicationStatus } from './application-status'
+import styles from './student-accommodation-favorite.module.css'
 
 type StudentAccommodationFavoriteProps = {
   accomodation: TAccomodationCard
@@ -31,7 +31,6 @@ type StudentAccommodationFavoriteProps = {
 export const StudentAccommodationFavorite: FC<StudentAccommodationFavoriteProps> = ({ accomodation, user, application }) => {
   const t = useTranslations('findAccomodation.card')
   const tFavorites = useTranslations('student.favorites')
-  const { classes } = useStyles()
   const locale = useLocale()
   const { city, citySlug, imagesUrls, name, nbTotalApartments, postalCode, priceMin, published } = accomodation
   const nbAvailable = calculateAvailability(accomodation.typologies)
@@ -66,10 +65,10 @@ export const StudentAccommodationFavorite: FC<StudentAccommodationFavoriteProps>
       {...badgeProps}
       {...imageProps}
       classes={{
-        footer: classes.footer,
-        header: clsx(classes.header, !published && classes.unpublishedImage),
-        root: published ? classes.hover : undefined,
-        start: classes.start,
+        footer: styles.footer,
+        header: clsx('fr-overflow-hidden', !published && styles.unpublishedImage),
+        root: published ? styles.hover : undefined,
+        start: styles.start,
       }}
       id={`accomodation-${accomodation.id}`}
       background
@@ -86,10 +85,10 @@ export const StudentAccommodationFavorite: FC<StudentAccommodationFavoriteProps>
           </>
         ) : (
           <>
-            <span className={clsx('ri-group-line', classes.description)}>{accommodationsTypes.join(' • ')}</span>
+            <span className={clsx('ri-group-line', styles.description)}>{accommodationsTypes.join(' • ')}</span>
             <br />
             {nbTotalApartments && (
-              <span className={clsx('ri-community-line', classes.description)}>
+              <span className={clsx('ri-community-line', styles.description)}>
                 {tFavorites('accommodationsCount', { count: nbTotalApartments })}
               </span>
             )}
@@ -104,7 +103,7 @@ export const StudentAccommodationFavorite: FC<StudentAccommodationFavoriteProps>
                 <br />
                 <span>
                   <TooltipHoverOnly id={`tooltip-availability-${accomodation.id}`} title={t('unknownAvailabilityTooltip')}>
-                    <span className={clsx('ri-information-line', classes.description)} />
+                    <span className={clsx('ri-information-line', styles.description)} />
                   </TooltipHoverOnly>
                   {t('unknownAvailability')}
                 </span>
@@ -130,29 +129,3 @@ export const StudentAccommodationFavorite: FC<StudentAccommodationFavoriteProps>
     />
   )
 }
-
-export const useStyles = tss.create({
-  start: {
-    position: 'relative',
-    zIndex: 2,
-  },
-  footer: {
-    paddingLeft: '0 !important',
-    paddingRight: '0 !important',
-  },
-  header: {
-    overflow: 'hidden',
-  },
-  hover: {
-    '&:hover': {
-      cursor: 'pointer',
-    },
-  },
-  description: {
-    color: '#666666',
-  },
-  unpublishedImage: {
-    filter: 'grayscale(1)',
-    opacity: 0.6,
-  },
-})

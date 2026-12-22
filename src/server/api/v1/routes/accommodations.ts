@@ -10,6 +10,7 @@ import {
   ZSlugParam,
 } from '~/schemas/api/v1'
 import { queryPublicAccommodations } from '~/server/accommodations/list-query'
+import { redirectApplyLinksToResidencePage } from '../residence-redirect'
 import { createApiHono, errorResponses, publicCaller, security, serializeList } from '../shared'
 
 export const accommodationsApp = createApiHono()
@@ -49,7 +50,7 @@ accommodationsApp.openapi(listRoute, async (c) => {
     viewCrous: q.crous,
     ownerSlug: q.owner_slug,
   })
-  return c.json(serializeList(result), 200)
+  return c.json(serializeList(result, c.get('apiKey').trackingCampaign), 200)
 })
 
 const nearbyRoute = createRoute({
@@ -83,7 +84,7 @@ accommodationsApp.openapi(nearbyRoute, async (c) => {
       priceMax: q.price_max,
       viewCrous: q.crous ?? false,
     })
-    return c.json(serializeList(result), 200)
+    return c.json(serializeList(result, c.get('apiKey').trackingCampaign), 200)
   }
   if (q.center) {
     const result = await queryPublicAccommodations({
@@ -97,7 +98,7 @@ accommodationsApp.openapi(nearbyRoute, async (c) => {
       priceMax: q.price_max,
       viewCrous: q.crous,
     })
-    return c.json(serializeList(result), 200)
+    return c.json(serializeList(result, c.get('apiKey').trackingCampaign), 200)
   }
   throw new HTTPException(400, { message: 'Fournissez « center » (lng,lat) ou « city » (slug).' })
 })
@@ -120,7 +121,7 @@ const detailRoute = createRoute({
 accommodationsApp.openapi(detailRoute, async (c) => {
   const { slug } = c.req.valid('param')
   try {
-    const d = await publicCaller.accommodations.getBySlug({ slug })
+    const d = redirectApplyLinksToResidencePage(await publicCaller.accommodations.getBySlug({ slug }), c.get('apiKey').trackingCampaign)
     return c.json({ ...d, updatedAt: d.updatedAt instanceof Date ? d.updatedAt.toISOString() : String(d.updatedAt) }, 200)
   } catch (error) {
     if (error instanceof TRPCError && error.code === 'NOT_FOUND') {

@@ -5,12 +5,12 @@ import clsx from 'clsx'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsBoolean, parseAsString, useQueryStates } from 'nuqs'
 import { FC } from 'react'
-import { tss } from 'tss-react'
 import { useAccomodations } from '~/hooks/use-accomodations'
 import { trackEvent } from '~/lib/tracking'
 import { TTerritory } from '~/schemas/territories'
 import { formatCityWithPreposition } from '~/utils/french-contraction'
 import { sPluriel } from '~/utils/sPluriel'
+import styles from './find-student-accomodation-sort-view.module.css'
 
 type FindStudentAccomodationSortViewProps = {
   territory?: TTerritory
@@ -26,7 +26,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
   const locale = useLocale()
   const { data: accommodations } = useAccomodations()
 
-  const { classes } = useStyles({ hasResults: accommodations && accommodations.count > 0 })
+  const hasResults = !!accommodations && accommodations.count > 0
 
   // React ne met à jour que la propriété `checked` des boutons radio contrôlés : l'attribut
   // HTML restait figé sur la vue initiale et les technologies d'assistance restituaient un état
@@ -46,7 +46,7 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
         ? t('crousAccommodations', { pluralize })
         : t('nonCrousAccommodations', { pluralize })
   return (
-    <div className={classes.headerContainer}>
+    <div className={clsx('fr-flex', hasResults ? 'fr-justify-content-space-between' : 'fr-justify-content-end', styles.headerContainer)}>
       <div role="status" aria-live="polite">
         {accommodations && accommodations.count > 0 && (
           <h2 className="h4">
@@ -54,8 +54,8 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
           </h2>
         )}
       </div>
-      <div className={classes.container}>
-        <div className={clsx('fr-hidden fr-unhidden-md', classes.viewSwitch)}>
+      <div className="fr-flex fr-flex-gap-4v">
+        <div className={clsx('fr-hidden fr-unhidden-md', styles.viewSwitch)}>
           <SegmentedControl
             hideLegend
             legend={t('view')}
@@ -91,36 +91,3 @@ export const FindStudentAccomodationSortView: FC<FindStudentAccomodationSortView
     </div>
   )
 }
-
-const useStyles = tss.withParams<{ hasResults?: boolean }>().create(({ hasResults }) => ({
-  '@keyframes pulse': {
-    '0%, 100%': {
-      opacity: 1,
-    },
-    '50%': {
-      opacity: 0.5,
-    },
-  },
-  // L'option active ne se distingue pas que par la couleur du contour : elle passe en gras (RGAA 3.1).
-  viewSwitch: {
-    '& input:checked + label': {
-      fontWeight: 700,
-    },
-  },
-  container: {
-    display: 'flex',
-    gap: '1rem',
-  },
-  headerContainer: {
-    display: 'flex',
-    justifyContent: hasResults ? 'space-between' : 'flex-end',
-    alignItems: 'start',
-  },
-  title: {
-    animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-    backgroundColor: '#e5e7eb',
-    borderRadius: '0.25rem',
-    height: '2.5rem',
-    width: '10.5rem',
-  },
-}))

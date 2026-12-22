@@ -12,7 +12,7 @@
   min-width: 0;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 62em) {
   .formRow {
     flex-wrap: nowrap;
   }
@@ -22,15 +22,15 @@
   }
 
   .frequencySelect {
-    max-width: 132px;
+    max-width: 8.25rem;
   }
 
   .amountInput {
-    max-width: 126px;
+    max-width: 8rem;
   }
 
   .select {
-    max-width: 300px;
+    max-width: 18.75rem;
   }
 }
 

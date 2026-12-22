@@ -1,22 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EReminderType } from '~/enums/reminder-email'
+import { reminderEmails } from '~/server/db/schema/reminder-emails'
+import type { TReminderEmailEvent } from '~/server/reminders/email-status'
 import { recordReminderEmail } from '~/server/reminders/record-reminder-email'
+import { recordReminderEmailEvents } from '~/server/reminders/record-reminder-email-events'
 import { createAccommodation, createOwner, createUser } from './fixtures/factories'
 import './helpers/setup-integration'
 import { adminCaller, ownerCaller } from './helpers/test-caller'
-
-const RECAP_TEMPLATE = 64
-const WARNING_TEMPLATE = 61
+import { getTestDb } from './helpers/test-db'
 
 const range = { from: '2026-11-01', to: '2026-11-30' }
 const sentAt = '2026-11-05T09:00:00.000Z'
 
-type TEvent = { date: string; email: string; event: string; messageId: string; templateId: number }
+type TContact = { email: string; blockedAt: string; senderEmail: string; reason: { code: string } }
 
-const send = (messageId: string, email: string, templateId: number, extra: string[] = [], date = sentAt): TEvent[] =>
-  ['requests', ...extra].map((event) => ({ date, email, event, messageId, templateId }))
-
-const stubBrevo = ({ events = [], contacts = [] }: { events?: TEvent[]; contacts?: unknown[] }) => {
+const stubBrevo = ({ contacts = [] }: { contacts?: TContact[] }) => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL) => {
@@ -24,11 +22,34 @@ const stubBrevo = ({ events = [], contacts = [] }: { events?: TEvent[]; contacts
       if (url.pathname.endsWith('/blockedContacts')) {
         return { ok: true, status: 200, json: async () => ({ contacts: url.searchParams.get('offset') === '0' ? contacts : [] }) }
       }
-      const templateId = Number(url.searchParams.get('templateId'))
-      const forTemplate = url.searchParams.get('offset') === '0' ? events.filter((e) => e.templateId === templateId) : []
-      return { ok: true, status: 200, json: async () => ({ events: forTemplate }) }
+      throw new Error(`Appel Brevo inattendu : ${url.pathname}`)
     }),
   )
+}
+
+type TSent = {
+  messageId: string
+  email: string
+  type?: EReminderType
+  at?: string
+  userId?: string
+  ownerId?: number
+  events?: TReminderEmailEvent[]
+}
+
+const sent = async ({
+  messageId,
+  email,
+  type = EReminderType.AVAILABILITY_MONTHLY_RECAP,
+  at = sentAt,
+  userId,
+  ownerId,
+  events = [],
+}: TSent) => {
+  await getTestDb()
+    .insert(reminderEmails)
+    .values({ messageId, type, userId, ownerId, recipientEmail: email, sentAt: new Date(at) })
+  await recordReminderEmailEvents(events.map((event) => ({ messageId, event, occurredAt: new Date(at) })))
 }
 
 beforeEach(async () => {
@@ -61,7 +82,9 @@ describe('admin.reminders.sentEmails', () => {
       sentAt: new Date(sentAt),
       items: [{ accommodationId: res.id, reason: 'stale_availability' }],
     })
-    stubBrevo({ events: send('m-jean', 'jean@bailleur.fr', RECAP_TEMPLATE, ['delivered', 'opened']) })
+    await recordReminderEmailEvents(
+      (['request', 'delivered', 'opened'] as const).map((event) => ({ messageId: 'm-jean', event, occurredAt: new Date(sentAt) })),
+    )
 
     const result = await adminCaller.admin.reminders.sentEmails(range)
 
@@ -80,9 +103,30 @@ describe('admin.reminders.sentEmails', () => {
     expect(result.summary).toMatchObject({ sent: 1, delivered: 1, opened: 1 })
   })
 
+  it("n'appelle jamais Brevo", async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    await sent({ messageId: 'm-1', email: 'a@x.fr', events: ['request', 'delivered'] })
+
+    await adminCaller.admin.reminders.sentEmails(range)
+    await adminCaller.admin.reminders.sentEmails({ ...range, page: 2 })
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('affiche « Envoyé » tant que Brevo n’a rien transmis, et fait primer un rejet sur la progression', async () => {
+    await sent({ messageId: 'm-silent', email: 'a@x.fr' })
+    await sent({ messageId: 'm-bounced', email: 'b@x.fr', events: ['request', 'delivered', 'hard_bounce'] })
+
+    const result = await adminCaller.admin.reminders.sentEmails(range)
+
+    const status = Object.fromEntries(result.rows.map((row) => [row.messageId, row.status]))
+    expect(status).toEqual({ 'm-silent': 'sent', 'm-bounced': 'bounced' })
+    expect(result.summary).toMatchObject({ sent: 2, delivered: 0, opened: 0 })
+  })
+
   it('compte les tuiles sur tout le résultat filtré', async () => {
-    const events = Array.from({ length: 30 }, (_, i) => send(`m-${i}`, `u${i}@x.fr`, RECAP_TEMPLATE, ['delivered'])).flat()
-    stubBrevo({ events })
+    for (let i = 0; i < 30; i++) await sent({ messageId: `m-${i}`, email: `u${i}@x.fr`, events: ['request', 'delivered'] })
 
     const result = await adminCaller.admin.reminders.sentEmails(range)
 
@@ -93,10 +137,20 @@ describe('admin.reminders.sentEmails', () => {
     expect(result.summary.delivered).toBe(30)
   })
 
+  it('ne garde que la période demandée, bornes incluses', async () => {
+    await sent({ messageId: 'm-before', email: 'a@x.fr', at: '2026-10-31T23:59:00.000Z' })
+    await sent({ messageId: 'm-first', email: 'a@x.fr', at: '2026-11-01T00:00:00.000Z' })
+    await sent({ messageId: 'm-last', email: 'a@x.fr', at: '2026-11-30T23:59:00.000Z' })
+    await sent({ messageId: 'm-after', email: 'a@x.fr', at: '2026-12-01T00:00:00.000Z' })
+
+    const result = await adminCaller.admin.reminders.sentEmails(range)
+
+    expect(result.rows.map((r) => r.messageId)).toEqual(['m-last', 'm-first'])
+  })
+
   it('filtre par type de relance', async () => {
-    stubBrevo({
-      events: [...send('m-recap', 'a@x.fr', RECAP_TEMPLATE), ...send('m-warn', 'b@x.fr', WARNING_TEMPLATE)],
-    })
+    await sent({ messageId: 'm-recap', email: 'a@x.fr' })
+    await sent({ messageId: 'm-warn', email: 'b@x.fr', type: EReminderType.APPLICATIONS_INACTIVITY_WARNING })
 
     const result = await adminCaller.admin.reminders.sentEmails({ ...range, type: EReminderType.APPLICATIONS_INACTIVITY_WARNING })
 
@@ -105,33 +159,32 @@ describe('admin.reminders.sentEmails', () => {
     expect(result.summary.sent).toBe(1)
   })
 
-  it('affiche « non mesuré » pour un e-mail absent de nos tables', async () => {
-    stubBrevo({ events: send('m-unknown', 'inconnu@x.fr', RECAP_TEMPLATE) })
+  it('garde une relance dont le compte destinataire a été supprimé', async () => {
+    await sent({ messageId: 'm-orphan', email: 'parti@x.fr' })
 
     const result = await adminCaller.admin.reminders.sentEmails(range)
 
-    expect(result.rows[0]).toMatchObject({ efficacy: 'not_measured', residencesCount: null, userName: null, ownerId: null })
+    expect(result.rows[0]).toMatchObject({ email: 'parti@x.fr', userName: null, ownerId: null, ownerName: null })
   })
 
   it('filtre par recherche sur l’adresse, le nom ou le bailleur', async () => {
     await createUser({ id: 'jean-id', name: 'Jean Dupont', email: 'jean@bailleur.fr', role: 'owner' })
-    await createOwner({ name: 'Habitat Solidaire', slug: 'habitat', userId: 'jean-id' })
-    stubBrevo({ events: [...send('m-1', 'jean@bailleur.fr', RECAP_TEMPLATE), ...send('m-2', 'autre@x.fr', RECAP_TEMPLATE)] })
+    const owner = await createOwner({ name: 'Habitat Solidaire', slug: 'habitat', userId: 'jean-id' })
+    await sent({ messageId: 'm-1', email: 'jean@bailleur.fr', userId: 'jean-id', ownerId: owner.id })
+    await sent({ messageId: 'm-2', email: 'autre@x.fr' })
 
     const byOwner = await adminCaller.admin.reminders.sentEmails({ ...range, search: 'habitat' })
     expect(byOwner.rows.map((r) => r.messageId)).toEqual(['m-1'])
+
+    const byName = await adminCaller.admin.reminders.sentEmails({ ...range, search: 'dupont' })
+    expect(byName.rows.map((r) => r.messageId)).toEqual(['m-1'])
 
     const byEmail = await adminCaller.admin.reminders.sentEmails({ ...range, search: 'AUTRE@' })
     expect(byEmail.rows.map((r) => r.messageId)).toEqual(['m-2'])
   })
 
-  it('renvoie une erreur lisible si Brevo est indisponible', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })),
-    )
-
-    await expect(adminCaller.admin.reminders.sentEmails(range)).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' })
+  it('refuse une date mal formée', async () => {
+    await expect(adminCaller.admin.reminders.sentEmails({ ...range, from: 'hier' })).rejects.toMatchObject({ code: 'BAD_REQUEST' })
   })
 
   it('refuse un compte gestionnaire', async () => {

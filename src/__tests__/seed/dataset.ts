@@ -15,8 +15,12 @@
  *
  * Données entièrement fictives et déterministes (graine fixe), dates relatives au jour du lancement.
  */
+import { count } from 'drizzle-orm'
+import type { PgTable } from 'drizzle-orm/pg-core'
+import { reminderEmailEvents, reminderEmailItems, reminderEmails } from '../../server/db/schema'
 import { createAcademy, createAccommodation, createCity, createDepartment, createExternalSource } from '../fixtures/factories'
 import { squareBoundary } from '../helpers/geo'
+import { getTestDb } from '../helpers/test-db'
 import { seedActivity } from './demo/activity'
 import { runProductionJobs } from './demo/jobs'
 import { seedReferential } from './demo/referential'
@@ -36,6 +40,27 @@ export async function seedDataset() {
   const referential = await seedReferential(academy.id, random, clock)
   await seedActivity(referential, random, clock)
   await runProductionJobs(clock)
+  await assertMinimalVolumes()
+}
+
+/**
+ * Volume minimal attendu par table : un seed qui produit moins (factory cassée, filtre trop strict,
+ * purge qui emporte tout) échoue au lieu de livrer des écrans vides. Ajouter ici toute nouvelle table.
+ */
+const MINIMAL_VOLUMES: [string, PgTable, number][] = [
+  ['reminder_email', reminderEmails, 30],
+  ['reminder_email_item', reminderEmailItems, 30],
+  ['reminder_email_event', reminderEmailEvents, 60],
+]
+
+async function assertMinimalVolumes() {
+  const db = getTestDb()
+  const missing: string[] = []
+  for (const [name, table, minimum] of MINIMAL_VOLUMES) {
+    const [{ total }] = await db.select({ total: count() }).from(table)
+    if (total < minimum) missing.push(`${name} : ${total} ligne(s), ${minimum} attendue(s) au minimum`)
+  }
+  if (missing.length > 0) throw new Error(`Seed incomplet :\n  - ${missing.join('\n  - ')}`)
 }
 
 async function seedE2eBase() {

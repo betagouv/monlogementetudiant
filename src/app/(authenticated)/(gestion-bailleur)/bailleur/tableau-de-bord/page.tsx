@@ -11,7 +11,9 @@ import { CalendlyLink } from '~/components/bailleur/calendly-link'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import avatarCecilia from '~/images/avatar-cecilia.svg'
 import avatarYasmine from '~/images/avatar-yasmine.svg'
+import { ANNUAL_UPDATE_YEAR } from '~/server/annual-update/service'
 import { env } from '~/server/env'
+import { PLACEMENT_SURVEY_SCHOOL_YEAR } from '~/server/placement-survey/service'
 import { formatDay } from '~/utils/formatDate'
 import { buildHref } from '~/utils/preserve-query-params'
 import { DashboardTabs } from './dashboard-tabs'
@@ -27,8 +29,17 @@ export default async function TableauDeBordPage({ searchParams }: TableauDeBordP
   const calendlyUrl = z.string().parse(env.NEXT_PUBLIC_CALENDLY_URL)
   const awaitedSearchParams = await searchParams
   const t = await getTranslations('bailleur')
-  const { session, accommodations, lastAvailabilityUpdate, incompleteAccommodations, scholarshipSurveyPending, ctx } =
-    await getBailleurDashboardPageContext(awaitedSearchParams)
+  const {
+    session,
+    accommodations,
+    lastAvailabilityUpdate,
+    incompleteAccommodations,
+    scholarshipSurveyPending,
+    placementSurveyPending,
+    placementSurveyEndDate,
+    annualUpdate,
+    ctx,
+  } = await getBailleurDashboardPageContext(awaitedSearchParams)
 
   if (!session || !session.user) {
     return notFound()
@@ -62,16 +73,8 @@ export default async function TableauDeBordPage({ searchParams }: TableauDeBordP
           >
             <span className="fr-text--center fr-text--xl fr-mb-0">{t('dashboard.testimonial.quote')}</span>
             <div className="fr-flex fr-align-items-center fr-direction-md-row fr-direction-column fr-flex-gap-4v fr-mt-6w fr-position-relative">
-              <Image src={avatarCecilia.src} alt={t('dashboard.testimonial.altText')} priority quality={100} width={56} height={56} />
-              <Image
-                className={styles.avatarYasmine}
-                src={avatarYasmine.src}
-                alt={t('dashboard.testimonial.yasmineAltText')}
-                priority
-                quality={100}
-                width={56}
-                height={56}
-              />
+              <Image src={avatarCecilia.src} alt="" priority quality={100} width={56} height={56} />
+              <Image className={styles.avatarYasmine} src={avatarYasmine.src} alt="" priority quality={100} width={56} height={56} />
               <div>
                 <p className="fr-text--bold fr-mb-0">{t('dashboard.testimonial.author')}</p>
                 <p className="fr-mb-0">{t('dashboard.testimonial.organization')}</p>
@@ -117,6 +120,101 @@ export default async function TableauDeBordPage({ searchParams }: TableauDeBordP
           <div>
             <span className="fr-h3 fr-text--bold">{t('dashboard.priorityActions.title')}</span>
             <div className={styles.actionsGrid}>
+              {placementSurveyPending && (
+                <div className={styles.actionCard}>
+                  <div className={styles.actionHeader}>
+                    <Link
+                      className="fr-link fr-link--no-underline"
+                      href={buildHref('/bailleur/enquete-logements-mle', awaitedSearchParams)}
+                    >
+                      <span className="fr-h6 fr-text-title--blue-france fr-mb-0">
+                        {t('dashboard.priorityActions.actions.placementSurvey.title', { year: PLACEMENT_SURVEY_SCHOOL_YEAR })}
+                      </span>
+                    </Link>
+                    <Badge severity="info" className="fr-hidden fr-unhidden-md" noIcon>
+                      {t('dashboard.priorityActions.actions.placementSurvey.badge')}
+                    </Badge>
+                  </div>
+                  <div className={styles.actionFooter}>
+                    {placementSurveyEndDate && (
+                      <span className={clsx('fr-text-mention--grey fr-text--sm fr-mb-0', styles.actionFooterText)}>
+                        {t('dashboard.priorityActions.actions.placementSurvey.endDate', { date: placementSurveyEndDate })}
+                      </span>
+                    )}
+                    <Link
+                      className="fr-link fr-link--no-underline"
+                      href={buildHref('/bailleur/enquete-logements-mle', awaitedSearchParams)}
+                      aria-label={t('dashboard.priorityActions.actions.placementSurvey.title', { year: PLACEMENT_SURVEY_SCHOOL_YEAR })}
+                    >
+                      <span className="ri-arrow-right-line" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+              {annualUpdate && annualUpdate.rentsConfirmed < annualUpdate.total && (
+                <div className={styles.actionCard}>
+                  <div className={styles.actionHeader}>
+                    <Link className="fr-link fr-link--no-underline" href={buildHref('/bailleur/mise-a-jour-annuelle', awaitedSearchParams)}>
+                      <span className="fr-h6 fr-text-title--blue-france fr-mb-0">
+                        {t('dashboard.priorityActions.actions.annualRents.title', { year: ANNUAL_UPDATE_YEAR })}
+                      </span>
+                    </Link>
+                    <Badge severity="warning" className="fr-hidden fr-unhidden-md" noIcon>
+                      {t('dashboard.priorityActions.actions.annualRents.badge')}
+                    </Badge>
+                  </div>
+                  <div className={styles.actionFooter}>
+                    <span className={clsx('fr-text-mention--grey fr-text--sm fr-mb-0', styles.actionFooterText)}>
+                      {annualUpdate.deadline
+                        ? t('dashboard.priorityActions.actions.annualRents.progressWithDeadline', {
+                            confirmed: annualUpdate.rentsConfirmed,
+                            total: annualUpdate.total,
+                            date: annualUpdate.deadline,
+                          })
+                        : t('dashboard.priorityActions.actions.annualRents.progress', {
+                            confirmed: annualUpdate.rentsConfirmed,
+                            total: annualUpdate.total,
+                          })}
+                    </span>
+                    <Link
+                      className="fr-link fr-link--no-underline"
+                      href={buildHref('/bailleur/mise-a-jour-annuelle', awaitedSearchParams)}
+                      aria-label={t('dashboard.priorityActions.actions.annualRents.title', { year: ANNUAL_UPDATE_YEAR })}
+                    >
+                      <span className="ri-arrow-right-line" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+              {annualUpdate && annualUpdate.keyInfoIncomplete > 0 && (
+                <div className={styles.actionCard}>
+                  <div className={styles.actionHeader}>
+                    <Link className="fr-link fr-link--no-underline" href={buildHref('/bailleur/mise-a-jour-annuelle', awaitedSearchParams)}>
+                      <span className="fr-h6 fr-text-title--blue-france fr-mb-0">
+                        {t('dashboard.priorityActions.actions.keyInfo.title', { year: ANNUAL_UPDATE_YEAR })}
+                      </span>
+                    </Link>
+                    <Badge severity="warning" className="fr-hidden fr-unhidden-md" noIcon>
+                      {t('dashboard.priorityActions.actions.keyInfo.badge')}
+                    </Badge>
+                  </div>
+                  <div className={styles.actionFooter}>
+                    <span className={clsx('fr-text-mention--grey fr-text--sm fr-mb-0', styles.actionFooterText)}>
+                      {t('dashboard.priorityActions.actions.keyInfo.progress', {
+                        incomplete: annualUpdate.keyInfoIncomplete,
+                        total: annualUpdate.total,
+                      })}
+                    </span>
+                    <Link
+                      className="fr-link fr-link--no-underline"
+                      href={buildHref('/bailleur/mise-a-jour-annuelle', awaitedSearchParams)}
+                      aria-label={t('dashboard.priorityActions.actions.keyInfo.title', { year: ANNUAL_UPDATE_YEAR })}
+                    >
+                      <span className="ri-arrow-right-line" />
+                    </Link>
+                  </div>
+                </div>
+              )}
               {scholarshipSurveyPending && (
                 <div className={styles.actionCard}>
                   <div className={styles.actionHeader}>
