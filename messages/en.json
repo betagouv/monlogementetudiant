@@ -2959,6 +2959,7 @@
     "answeredNo": "You said you did not get a place in this residence.",
     "edit": "Change my answer",
     "error": "Your answer could not be saved, please try again.",
+    "linkError": "This link is no longer valid: your answer could not be saved.",
     "purpose": "Your answer helps us know whether contacts made through Mon Logement Étudiant lead to a place. It is not shared with the residence manager.",
     "invalidTitle": "This link is no longer valid",
     "invalidDescription": "The link you received by email has expired or is incomplete. Your answer has not been saved.",

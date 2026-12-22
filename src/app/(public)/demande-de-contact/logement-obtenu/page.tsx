@@ -12,12 +12,13 @@ export const generateMetadata = async (): Promise<Metadata> => {
   return { title: t('pageTitle'), robots: { index: false, follow: false } }
 }
 
-export default async function ContactOutcomeSurveyPage({ searchParams }: { searchParams: Promise<{ jeton?: string }> }) {
+export default async function ContactOutcomeSurveyPage({ searchParams }: { searchParams: Promise<{ jeton?: string | string[] }> }) {
   const { jeton } = await searchParams
   const t = await getTranslations('contactOutcomeSurvey')
-  const context = jeton ? await findOutcomeSurveyContext(jeton) : null
+  const token = typeof jeton === 'string' ? jeton : null
+  const context = token ? await findOutcomeSurveyContext(token) : null
 
-  if (!jeton || !context) {
+  if (!token || !context) {
     return (
       <div className="fr-container fr-py-6w">
         <h1>{t('pageTitle')}</h1>
@@ -37,7 +38,7 @@ export default async function ContactOutcomeSurveyPage({ searchParams }: { searc
       <p className="fr-text--lead">
         {context.ownerName ? t('residenceWithOwner', { residence, owner: context.ownerName }) : t('residence', { residence })}
       </p>
-      <OutcomeSurveyForm token={jeton} initialAnswer={context.housingObtained} />
+      <OutcomeSurveyForm token={token} initialAnswer={context.housingObtained} />
       <p className="fr-text--sm fr-mt-4w">{t('purpose')}</p>
     </div>
   )

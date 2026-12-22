@@ -217,7 +217,9 @@ function buildStatusHistory(
 
 function buildOutcomeSurvey(random: Random, clock: Clock, status: EContactStatus, contactedAt: Date | null) {
   const empty = { outcomeSurveySentAt: null, studentHousingObtained: null, studentAnsweredAt: null }
-  if (status !== EContactStatus.CONTACTE || !contactedAt) return empty
+  const decided = status === EContactStatus.LOGEMENT_ATTRIBUE || status === EContactStatus.NON_RETENU
+  if (!contactedAt || (status !== EContactStatus.CONTACTE && !decided)) return empty
+  if (decided && !random.chance(0.2)) return empty
   const sentAt = new Date(contactedAt.getTime() + 7 * 86_400_000)
   if (sentAt >= clock.now || random.chance(0.15)) return empty
   if (random.chance(0.45)) return { ...empty, outcomeSurveySentAt: sentAt }

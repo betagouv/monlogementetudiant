@@ -28,6 +28,8 @@ beforeEach(async () => {
   })
 })
 
+const ANSWERED_AT = new Date('2026-10-10T09:00:00Z')
+
 describe('collectStudentData', () => {
   it('rassemble toutes les données de l’étudiant, avec les noms joints plutôt que les ids', async () => {
     const db = getTestDb()
@@ -44,6 +46,8 @@ describe('collectStudentData', () => {
       email: 'export@test.com',
       apartmentType: 't1',
       confirmedAt: new Date(),
+      studentHousingObtained: true,
+      studentAnsweredAt: ANSWERED_AT,
     })
     const tenant = await createDossierFacileTenant({ userId: 'export-student', name: 'Camille Export' })
     await createDossierFacileDocument({ tenantId: tenant!.id })
@@ -60,7 +64,14 @@ describe('collectStudentData', () => {
     expect(data).not.toBeNull()
     expect(data!.profil.email).toBe('export@test.com')
     expect(data!.profil.firstname).toBe('Camille')
-    expect(data!.candidatures).toEqual([expect.objectContaining({ residence: 'Résidence Export', typeDeLogement: 't1' })])
+    expect(data!.candidatures).toEqual([
+      expect.objectContaining({
+        residence: 'Résidence Export',
+        typeDeLogement: 't1',
+        logementObtenuSelonVous: true,
+        reponseEnqueteLe: ANSWERED_AT,
+      }),
+    ])
     expect(data!.dossierFacile).toMatchObject({ nom: 'Camille Export', nombreDeGarants: null })
     expect(data!.dossierFacile!.documents).toHaveLength(1)
     expect(data!.dossierFacile!.candidatures).toEqual([expect.objectContaining({ residence: 'res-export' })])

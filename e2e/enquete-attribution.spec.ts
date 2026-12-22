@@ -46,9 +46,12 @@ test.describe('Enquête d’attribution', () => {
 
     await page.getByRole('button', { name: 'Oui, j’ai obtenu un logement' }).click()
     await expect(page.getByText('Vous avez indiqué avoir obtenu un logement dans cette résidence.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Merci, votre réponse a bien été enregistrée' })).toBeVisible()
+    await expect(page.getByRole('status')).toBeFocused()
     expect(await answerOf(request.id)).toEqual({ answer: true, status: EContactStatus.CONTACTE })
 
     await page.getByRole('button', { name: 'Modifier ma réponse' }).click()
+    await expect(page.getByRole('button', { name: 'Oui, j’ai obtenu un logement' })).toBeFocused()
     await page.getByRole('button', { name: 'Non, je n’ai pas obtenu de logement' }).click()
     await expect(page.getByText('Vous avez indiqué ne pas avoir obtenu de logement dans cette résidence.')).toBeVisible()
     expect(await answerOf(request.id)).toEqual({ answer: false, status: EContactStatus.CONTACTE })
@@ -66,5 +69,26 @@ test.describe('Enquête d’attribution', () => {
     await expect(page.getByText('Ce lien n’est plus valide')).toBeVisible()
     await expect(page.getByRole('button', { name: /obtenu/ })).toHaveCount(0)
     expect((await answerOf(request.id)).answer).toBeNull()
+  })
+
+  test('refuse un paramètre jeton répété', async ({ page }) => {
+    const { request } = await createContactedRequest()
+    const token = encodeURIComponent(createClaimToken(request.id, 'outcome'))
+
+    const response = await page.goto(`/demande-de-contact/logement-obtenu?jeton=${token}&jeton=${token}`)
+
+    expect(response?.status()).toBe(200)
+    await expect(page.getByText('Ce lien n’est plus valide')).toBeVisible()
+  })
+
+  test('explique que le lien n’est plus valide quand la demande a disparu entre-temps', async ({ page }) => {
+    const { request } = await createContactedRequest()
+    await gotoHydrated(page, surveyUrl(createClaimToken(request.id, 'outcome')))
+    await getTestDb().delete(contactRequests).where(eq(contactRequests.id, request.id))
+
+    await page.getByRole('button', { name: 'Oui, j’ai obtenu un logement' }).click()
+
+    await expect(page.getByRole('alert').getByText(/Ce lien n’est plus valide/)).toBeVisible()
+    await expect(page.getByText(/veuillez réessayer/)).toHaveCount(0)
   })
 })
