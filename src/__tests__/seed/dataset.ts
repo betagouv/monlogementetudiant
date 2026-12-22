@@ -15,8 +15,9 @@
  *
  * Données entièrement fictives et déterministes (graine fixe), dates relatives au jour du lancement.
  */
-import { count, eq } from 'drizzle-orm'
+import { and, count, eq, isNotNull, isNull, ne, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
+import { EContactStatus } from '../../enums/contact-status'
 import { contactRequests, reminderEmailEvents, reminderEmailItems, reminderEmails } from '../../server/db/schema'
 import { createAcademy, createAccommodation, createCity, createDepartment, createExternalSource } from '../fixtures/factories'
 import { squareBoundary } from '../helpers/geo'
@@ -60,9 +61,21 @@ async function assertMinimalVolumes() {
     const [{ total }] = await db.select({ total: count() }).from(table)
     if (total < minimum) missing.push(`${name} : ${total} ligne(s), ${minimum} attendue(s) au minimum`)
   }
-  for (const answer of [true, false]) {
-    const [{ total }] = await db.select({ total: count() }).from(contactRequests).where(eq(contactRequests.studentHousingObtained, answer))
-    if (total < 1) missing.push(`contact_request : aucune réponse étudiant « ${answer ? 'oui' : 'non'} » à l'enquête d'attribution`)
+  const surveyCases: [string, SQL | undefined][] = [
+    ['réponse étudiant « oui »', eq(contactRequests.studentHousingObtained, true)],
+    ['réponse étudiant « non »', eq(contactRequests.studentHousingObtained, false)],
+    [
+      'enquête envoyée restée sans réponse',
+      and(isNotNull(contactRequests.outcomeSurveySentAt), isNull(contactRequests.studentHousingObtained)),
+    ],
+    [
+      'réponse étudiant sur une demande tranchée par le gestionnaire',
+      and(isNotNull(contactRequests.studentHousingObtained), ne(contactRequests.status, EContactStatus.CONTACTE)),
+    ],
+  ]
+  for (const [label, condition] of surveyCases) {
+    const [{ total }] = await db.select({ total: count() }).from(contactRequests).where(condition)
+    if (total < 1) missing.push(`contact_request : enquête d'attribution sans cas « ${label} »`)
   }
   if (missing.length > 0) throw new Error(`Seed incomplet :\n  - ${missing.join('\n  - ')}`)
 }

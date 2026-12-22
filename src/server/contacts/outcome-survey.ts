@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, lte } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { EContactStatus } from '~/enums/contact-status'
 import { confirmedContactRequest } from '~/server/candidatures/visibility'
 import { createClaimToken, verifyClaimToken } from '~/server/contacts/claim-token'
@@ -65,7 +65,7 @@ export type OutcomeSurveysResult = { sent: number; failures: string[] }
 
 /**
  * Enquête d'attribution : demande à l'étudiant s'il a obtenu un logement, une fois, 7 jours après le
- * passage de sa demande en « Contacté » et tant qu'elle y est restée.
+ * dernier passage de sa demande en « Contacté » et tant qu'elle y est restée.
  */
 export async function runOutcomeSurveys(options: OutcomeSurveysOptions = {}): Promise<OutcomeSurveysResult> {
   const now = options.now ?? new Date()
@@ -87,7 +87,7 @@ export async function runOutcomeSurveys(options: OutcomeSurveysOptions = {}): Pr
     .where(
       and(
         eq(contactRequests.status, EContactStatus.CONTACTE),
-        lte(contactRequests.contactedAt, contactedBefore),
+        sql`greatest(${contactRequests.contactedAt}, ${contactRequests.reviewedAt}) <= ${contactedBefore.toISOString()}::timestamptz`,
         confirmedContactRequest(),
         isNotNull(contactRequests.email),
         isNull(contactRequests.anonymizedAt),

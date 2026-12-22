@@ -51,6 +51,8 @@ export async function collectStudentData(userId: string) {
           deposeLe: contactRequests.createdAt,
           confirmeeLe: contactRequests.confirmedAt,
           anonymiseeLe: contactRequests.anonymizedAt,
+          logementObtenuSelonVous: contactRequests.studentHousingObtained,
+          reponseEnqueteLe: contactRequests.studentAnsweredAt,
         })
         .from(contactRequests)
         .innerJoin(accommodations, eq(contactRequests.accommodationId, accommodations.id))

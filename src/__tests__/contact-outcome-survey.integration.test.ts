@@ -107,6 +107,18 @@ describe('runOutcomeSurveys', () => {
     expect(surveyEmail).not.toHaveBeenCalled()
   })
 
+  it('compte le délai depuis le dernier passage en « Contacté »', async () => {
+    const request = await createRequest({ contactedAt: daysBefore(20), reviewedAt: daysBefore(2) })
+
+    expect(await run()).toEqual({ sent: 0, failures: [] })
+
+    await getTestDb()
+      .update(contactRequests)
+      .set({ reviewedAt: daysBefore(7) })
+      .where(eq(contactRequests.id, request.id))
+    expect(await run()).toEqual({ sent: 1, failures: [] })
+  })
+
   it('sollicite une demande liée à un compte, confirmée d’office', async () => {
     await createUser({ id: 'etudiant-enquete', email: 'compte@test.fr', name: 'Camille Martin' })
     await createRequest({ userId: 'etudiant-enquete', confirmedAt: null })

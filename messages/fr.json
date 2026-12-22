@@ -2959,6 +2959,7 @@
     "answeredNo": "Vous avez indiqué ne pas avoir obtenu de logement dans cette résidence.",
     "edit": "Modifier ma réponse",
     "error": "Votre réponse n’a pas pu être enregistrée, veuillez réessayer.",
+    "linkError": "Ce lien n’est plus valide : votre réponse n’a pas pu être enregistrée.",
     "purpose": "Votre réponse nous aide à savoir si les mises en relation effectuées sur Mon Logement Étudiant aboutissent à l’obtention d’un logement. Elle n’est pas transmise au gestionnaire de la résidence.",
     "invalidTitle": "Ce lien n’est plus valide",
     "invalidDescription": "Le lien reçu par e-mail a expiré ou est incomplet. Votre réponse n’a pas été enregistrée.",
