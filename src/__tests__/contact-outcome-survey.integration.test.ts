@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EContactStatus } from '~/enums/contact-status'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { createClaimToken, verifyClaimToken } from '~/server/contacts/claim-token'
-import { runOutcomeSurveys } from '~/server/contacts/outcome-survey'
+import { findOutcomeSurveyContext, runOutcomeSurveys } from '~/server/contacts/outcome-survey'
 import { contactRequests } from '~/server/db/schema'
 import { env } from '~/server/env'
 import { DAY_MS } from '~/utils/time'
-import { createAccommodation, createOwner } from './fixtures/factories'
+import { createAccommodation, createOwner, createUser } from './fixtures/factories'
 import './helpers/setup-integration'
 import { caller } from './helpers/test-caller'
 import { getTestDb } from './helpers/test-db'
@@ -107,6 +107,13 @@ describe('runOutcomeSurveys', () => {
     expect(surveyEmail).not.toHaveBeenCalled()
   })
 
+  it('sollicite une demande liée à un compte, confirmée d’office', async () => {
+    await createUser({ id: 'etudiant-enquete', email: 'compte@test.fr', name: 'Camille Martin' })
+    await createRequest({ userId: 'etudiant-enquete', confirmedAt: null })
+
+    expect(await run()).toEqual({ sent: 1, failures: [] })
+  })
+
   it('laisse éligible une demande dont l’envoi a échoué', async () => {
     const first = await createRequest({ contactedAt: daysBefore(10) })
     const second = await createRequest({ contactedAt: daysBefore(9) })
@@ -127,6 +134,36 @@ describe('runOutcomeSurveys', () => {
     expect(await run({ dryRun: true })).toEqual({ sent: 0, failures: [] })
     expect(surveyEmail).not.toHaveBeenCalled()
     expect((await reload(request.id)).outcomeSurveySentAt).toBeNull()
+  })
+})
+
+describe('findOutcomeSurveyContext', () => {
+  it('décrit la demande désignée par un jeton valide', async () => {
+    const request = await createRequest()
+
+    expect(await findOutcomeSurveyContext(createClaimToken(request.id, 'outcome'))).toEqual({
+      residenceName: 'Résidence Enquête',
+      cityName: expect.stringMatching(/^Ville Test/),
+      ownerName: 'Bailleur Enquête',
+      housingObtained: null,
+    })
+  })
+
+  it('restitue la réponse déjà donnée', async () => {
+    const request = await createRequest({ studentHousingObtained: false, studentAnsweredAt: daysBefore(1) })
+
+    expect(await findOutcomeSurveyContext(createClaimToken(request.id, 'outcome'))).toMatchObject({ housingObtained: false })
+  })
+
+  it('ne renvoie rien pour un jeton d’un autre usage, altéré, ou une demande disparue', async () => {
+    const request = await createRequest()
+    const valid = createClaimToken(request.id, 'outcome')
+
+    expect(await findOutcomeSurveyContext(createClaimToken(request.id, 'confirm'))).toBeNull()
+    expect(await findOutcomeSurveyContext(`${valid}x`)).toBeNull()
+
+    await getTestDb().delete(contactRequests).where(eq(contactRequests.id, request.id))
+    expect(await findOutcomeSurveyContext(valid)).toBeNull()
   })
 })
 

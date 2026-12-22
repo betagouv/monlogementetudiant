@@ -515,6 +515,23 @@ describe('rétention côté gestionnaire', () => {
     })
   })
 
+  it('ne renvoie pas au gestionnaire la réponse de l’étudiant à l’enquête d’attribution', async () => {
+    await setupOwnedResidence('res-outcome-answer-private')
+    const request = await authenticatedCaller.contacts.create({ accommodationSlug: 'res-outcome-answer-private', ...contactInput })
+    await getTestDb()
+      .update(contactRequests)
+      .set({ outcomeSurveySentAt: new Date(), studentHousingObtained: true, studentAnsweredAt: new Date() })
+      .where(eq(contactRequests.id, request!.id))
+
+    const updated = await ownerCaller.bailleur.updateContactStatus({
+      id: request!.id,
+      status: EContactStatus.CONTACTE,
+      source: EContactSource.CONTACT,
+    })
+
+    expect(updated).toEqual({ id: request!.id, status: EContactStatus.CONTACTE })
+  })
+
   it('refuses to mutate an unconfirmed guest request', async () => {
     await setupOwnedResidence('res-ret-mutate-optin')
     const request = await caller.contacts.create({ accommodationSlug: 'res-ret-mutate-optin', ...contactInput })
