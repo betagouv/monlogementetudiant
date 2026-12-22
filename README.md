@@ -1012,6 +1012,7 @@ Au démarrage, le worker attend que toutes les migrations Drizzle du dépôt soi
 | `0 7 * * *` | `expire-alerts` | Tous les jours à 7h |
 | `0 7 * * *` | `send-contact-digest` | Tous les jours à 7h |
 | `0 7 * * *` | `send-goal-reminders` | Tous les jours à 7h |
+| `0 7 * * *` | `send-outcome-surveys` | Tous les jours à 7h |
 | `0 8 * * *` | `detect-alert-jobs` | Tous les jours à 8h |
 | `0 6 * * *` | `check-applications-inactivity` | Tous les jours à 6h |
 | `30 6 * * *` | `reset-stale-availability` | Tous les jours à 6h30 |

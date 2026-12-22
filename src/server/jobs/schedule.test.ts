@@ -19,6 +19,7 @@ const EXPECTED: [string, string, string][] = [
   ['expire-alerts', '0 7 * * *', 'expire-alerts'],
   ['send-contact-digest', '0 7 * * *', 'send-contact-digest'],
   ['send-goal-reminders', '0 7 * * *', 'send-goal-reminders'],
+  ['send-outcome-surveys', '0 7 * * *', 'send-outcome-surveys'],
   ['reset-stale-availability', '30 6 * * *', 'reset-stale-availability'],
   ['detect-alert-jobs', '0 8 * * *', 'detect-alert-jobs'],
   ['capture-monthly-metrics', '30 3 * * *', 'capture-monthly-metrics'],

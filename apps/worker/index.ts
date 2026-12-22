@@ -34,6 +34,7 @@ import { seedAlertSnapshotCommand } from './commands/seed-alert-snapshot'
 import { sendAvailabilityRecapCommand } from './commands/send-availability-recap'
 import { sendContactDigestCommand } from './commands/send-contact-digest'
 import { sendGoalRemindersCommand } from './commands/send-goal-reminders'
+import { sendOutcomeSurveysCommand } from './commands/send-outcome-surveys'
 import { splitDescriptions } from './commands/split-descriptions'
 import { auditStorage } from './commands/storage/auditStorage'
 import { uploadImages } from './commands/upload-images'
@@ -311,6 +312,16 @@ program
   .option('--verbose', 'Afficher le détail par destinataire')
   .option('--force', 'Envoyer les e-mails même hors production (recette)')
   .action((opts) => sendGoalRemindersCommand(opts))
+
+program
+  .command('send-outcome-surveys')
+  .description(
+    'Enquête d’attribution : demande aux étudiants contactés depuis 7 jours s’ils ont obtenu un logement (un seul envoi par demande)',
+  )
+  .option('--dry-run', 'Simuler sans envoyer ni modifier la BDD')
+  .option('--verbose', 'Afficher le détail par destinataire')
+  .option('--force', 'Envoyer les e-mails même hors production (recette)')
+  .action((opts) => sendOutcomeSurveysCommand(opts))
 
 program
   .command('reset-stale-availability')
