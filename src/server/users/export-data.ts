@@ -15,6 +15,7 @@ import {
   studentAlerts,
   studentGoalLists,
   studentGoals,
+  studentSearchOutcomes,
   supportTickets,
   user,
 } from '~/server/db/schema'
@@ -41,63 +42,76 @@ export async function collectStudentData(userId: string) {
   })
   if (!profile) return null
 
-  const [candidatures, favoris, alertes, simulationsBudget, simulationsAides, listesObjectifs, ticketsSupport, dossierFacile] =
-    await Promise.all([
-      db
-        .select({
-          residence: accommodations.name,
-          typeDeLogement: contactRequests.apartmentType,
-          statut: contactRequests.status,
-          deposeLe: contactRequests.createdAt,
-          confirmeeLe: contactRequests.confirmedAt,
-          anonymiseeLe: contactRequests.anonymizedAt,
-          logementObtenuSelonVous: contactRequests.studentHousingObtained,
-          reponseEnqueteLe: contactRequests.studentAnsweredAt,
-        })
-        .from(contactRequests)
-        .innerJoin(accommodations, eq(contactRequests.accommodationId, accommodations.id))
-        .where(eq(contactRequests.userId, userId)),
-      db
-        .select({ residence: accommodations.name, ajouteLe: favoriteAccommodations.createdAt })
-        .from(favoriteAccommodations)
-        .innerJoin(accommodations, eq(favoriteAccommodations.accommodationId, accommodations.id))
-        .where(eq(favoriteAccommodations.userId, userId)),
-      db
-        .select({
-          nom: studentAlerts.name,
-          budgetMax: studentAlerts.maxPrice,
-          ville: cities.name,
-          departement: departments.name,
-          academie: academies.name,
-          notifications: studentAlerts.receiveNotifications,
-          creeLe: studentAlerts.createdAt,
-          expireeLe: studentAlerts.expiredAt,
-        })
-        .from(studentAlerts)
-        .leftJoin(cities, eq(studentAlerts.cityId, cities.id))
-        .leftJoin(departments, eq(studentAlerts.departmentId, departments.id))
-        .leftJoin(academies, eq(studentAlerts.academyId, academies.id))
-        .where(eq(studentAlerts.userId, userId)),
-      db
-        .select({ donnees: budgetSimulations.inputs, misAJourLe: budgetSimulations.updatedAt })
-        .from(budgetSimulations)
-        .where(eq(budgetSimulations.userId, userId)),
-      db
-        .select({ donnees: housingAidSimulations.inputs, misAJourLe: housingAidSimulations.updatedAt })
-        .from(housingAidSimulations)
-        .where(eq(housingAidSimulations.userId, userId)),
-      collectGoalLists(userId),
-      db
-        .select({
-          categorie: supportTickets.category,
-          message: supportTickets.message,
-          statut: supportTickets.status,
-          creeLe: supportTickets.createdAt,
-        })
-        .from(supportTickets)
-        .where(eq(supportTickets.userId, userId)),
-      collectDossierFacile(userId),
-    ])
+  const [
+    candidatures,
+    favoris,
+    alertes,
+    simulationsBudget,
+    simulationsAides,
+    listesObjectifs,
+    ticketsSupport,
+    dossierFacile,
+    issuesDeRecherche,
+  ] = await Promise.all([
+    db
+      .select({
+        residence: accommodations.name,
+        typeDeLogement: contactRequests.apartmentType,
+        statut: contactRequests.status,
+        deposeLe: contactRequests.createdAt,
+        confirmeeLe: contactRequests.confirmedAt,
+        anonymiseeLe: contactRequests.anonymizedAt,
+        logementObtenuSelonVous: contactRequests.studentHousingObtained,
+        reponseEnqueteLe: contactRequests.studentAnsweredAt,
+      })
+      .from(contactRequests)
+      .innerJoin(accommodations, eq(contactRequests.accommodationId, accommodations.id))
+      .where(eq(contactRequests.userId, userId)),
+    db
+      .select({ residence: accommodations.name, ajouteLe: favoriteAccommodations.createdAt })
+      .from(favoriteAccommodations)
+      .innerJoin(accommodations, eq(favoriteAccommodations.accommodationId, accommodations.id))
+      .where(eq(favoriteAccommodations.userId, userId)),
+    db
+      .select({
+        nom: studentAlerts.name,
+        budgetMax: studentAlerts.maxPrice,
+        ville: cities.name,
+        departement: departments.name,
+        academie: academies.name,
+        notifications: studentAlerts.receiveNotifications,
+        creeLe: studentAlerts.createdAt,
+        expireeLe: studentAlerts.expiredAt,
+      })
+      .from(studentAlerts)
+      .leftJoin(cities, eq(studentAlerts.cityId, cities.id))
+      .leftJoin(departments, eq(studentAlerts.departmentId, departments.id))
+      .leftJoin(academies, eq(studentAlerts.academyId, academies.id))
+      .where(eq(studentAlerts.userId, userId)),
+    db
+      .select({ donnees: budgetSimulations.inputs, misAJourLe: budgetSimulations.updatedAt })
+      .from(budgetSimulations)
+      .where(eq(budgetSimulations.userId, userId)),
+    db
+      .select({ donnees: housingAidSimulations.inputs, misAJourLe: housingAidSimulations.updatedAt })
+      .from(housingAidSimulations)
+      .where(eq(housingAidSimulations.userId, userId)),
+    collectGoalLists(userId),
+    db
+      .select({
+        categorie: supportTickets.category,
+        message: supportTickets.message,
+        statut: supportTickets.status,
+        creeLe: supportTickets.createdAt,
+      })
+      .from(supportTickets)
+      .where(eq(supportTickets.userId, userId)),
+    collectDossierFacile(userId),
+    db
+      .select({ reponse: studentSearchOutcomes.answer, reponduLe: studentSearchOutcomes.answeredAt })
+      .from(studentSearchOutcomes)
+      .where(eq(studentSearchOutcomes.userId, userId)),
+  ])
 
   return {
     exporteLe: new Date(),
@@ -105,6 +119,7 @@ export async function collectStudentData(userId: string) {
     candidatures,
     dossierFacile,
     alertes,
+    issueDeRecherche: issuesDeRecherche[0] ?? null,
     favoris,
     simulationsBudget,
     simulationsAidesAuLogement: simulationsAides,

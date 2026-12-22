@@ -1,7 +1,9 @@
 import { and, eq, isNotNull, isNull, lte } from 'drizzle-orm'
+import { ESearchOutcomeSource } from '~/enums/search-outcome'
 import { db } from '~/server/db'
 import { studentAlerts, user } from '~/server/db/schema'
 import { env } from '~/server/env'
+import { buildSearchOutcomeUrls } from '~/server/student/search-outcome'
 import { maskEmail } from '~/utils/mask-email'
 import { DAY_MS } from '~/utils/time'
 import { sendAlertDeactivationEmail, sendAlertExpiryReminderEmail } from './brevo'
@@ -18,7 +20,7 @@ export async function sendExpiryReminders(options: ExpirationOptions = {}): Prom
   const threshold = new Date(now.getTime() - ALERT_LIFETIME_DAYS * DAY_MS)
 
   const candidates = await db
-    .select({ id: studentAlerts.id, name: studentAlerts.name, email: user.email })
+    .select({ id: studentAlerts.id, userId: studentAlerts.userId, name: studentAlerts.name, email: user.email })
     .from(studentAlerts)
     .innerJoin(user, eq(studentAlerts.userId, user.id))
     .where(
@@ -51,7 +53,11 @@ export async function sendExpiryReminders(options: ExpirationOptions = {}): Prom
       .returning({ id: studentAlerts.id })
     if (!claimed) continue
     try {
-      await sendAlertExpiryReminderEmail(alert.email, { alertName: alert.name, alertsUrl: ALERTS_URL })
+      await sendAlertExpiryReminderEmail(alert.email, {
+        alertName: alert.name,
+        alertsUrl: ALERTS_URL,
+        ...buildSearchOutcomeUrls(alert.userId, ESearchOutcomeSource.EXPIRY_REMINDER),
+      })
       if (options.verbose) console.log(`  ↺ relance envoyée : ${maskEmail(alert.email)} — « ${alert.name} »`)
       reminded++
     } catch (error) {
@@ -73,7 +79,7 @@ export async function expireStaleAlerts(options: ExpirationOptions = {}): Promis
   const threshold = new Date(now.getTime() - ALERT_EXPIRY_REMINDER_DAYS * DAY_MS)
 
   const candidates = await db
-    .select({ id: studentAlerts.id, name: studentAlerts.name, email: user.email })
+    .select({ id: studentAlerts.id, userId: studentAlerts.userId, name: studentAlerts.name, email: user.email })
     .from(studentAlerts)
     .innerJoin(user, eq(studentAlerts.userId, user.id))
     .where(
@@ -106,7 +112,11 @@ export async function expireStaleAlerts(options: ExpirationOptions = {}): Promis
       .returning({ id: studentAlerts.id })
     if (!claimed) continue
     try {
-      await sendAlertDeactivationEmail(alert.email, { alertName: alert.name, alertsUrl: ALERTS_URL })
+      await sendAlertDeactivationEmail(alert.email, {
+        alertName: alert.name,
+        alertsUrl: ALERTS_URL,
+        ...buildSearchOutcomeUrls(alert.userId, ESearchOutcomeSource.DEACTIVATION),
+      })
       if (options.verbose) console.log(`  ⨯ alerte désactivée : ${maskEmail(alert.email)} — « ${alert.name} »`)
       deactivated++
     } catch (error) {

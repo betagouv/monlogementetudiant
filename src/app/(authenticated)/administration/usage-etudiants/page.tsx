@@ -3,6 +3,7 @@
 import clsx from 'clsx'
 import { MonthRangeFilter, useMonthRange } from '~/components/administration/metrics/month-range-filter'
 import { MonthlyMetricsTable } from '~/components/administration/metrics/monthly-metrics-table'
+import { SearchOutcomeCard } from '~/components/administration/metrics/search-outcome-card'
 import { useAdminMetricsStudents } from '~/hooks/use-admin-metrics'
 import styles from '../administration.module.css'
 
@@ -29,6 +30,12 @@ export default function UsageEtudiantsPage() {
           {isLoading && <p>Chargement...</p>}
           {isError && <p className="fr-error-text">Période invalide ou données indisponibles</p>}
           {data && <MonthlyMetricsTable series={data} range={range} />}
+        </div>
+      </div>
+
+      <div className={clsx(styles.card, 'fr-mb-3w')}>
+        <div className="fr-p-2w">
+          <SearchOutcomeCard range={range} />
         </div>
       </div>
     </>
