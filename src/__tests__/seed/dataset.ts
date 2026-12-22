@@ -15,9 +15,9 @@
  *
  * Données entièrement fictives et déterministes (graine fixe), dates relatives au jour du lancement.
  */
-import { count } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
-import { reminderEmailEvents, reminderEmailItems, reminderEmails } from '../../server/db/schema'
+import { contactRequests, reminderEmailEvents, reminderEmailItems, reminderEmails } from '../../server/db/schema'
 import { createAcademy, createAccommodation, createCity, createDepartment, createExternalSource } from '../fixtures/factories'
 import { squareBoundary } from '../helpers/geo'
 import { getTestDb } from '../helpers/test-db'
@@ -59,6 +59,10 @@ async function assertMinimalVolumes() {
   for (const [name, table, minimum] of MINIMAL_VOLUMES) {
     const [{ total }] = await db.select({ total: count() }).from(table)
     if (total < minimum) missing.push(`${name} : ${total} ligne(s), ${minimum} attendue(s) au minimum`)
+  }
+  for (const answer of [true, false]) {
+    const [{ total }] = await db.select({ total: count() }).from(contactRequests).where(eq(contactRequests.studentHousingObtained, answer))
+    if (total < 1) missing.push(`contact_request : aucune réponse étudiant « ${answer ? 'oui' : 'non'} » à l'enquête d'attribution`)
   }
   if (missing.length > 0) throw new Error(`Seed incomplet :\n  - ${missing.join('\n  - ')}`)
 }
