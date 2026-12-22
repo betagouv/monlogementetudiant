@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, lte } from 'drizzle-orm'
 import { EContactStatus } from '~/enums/contact-status'
+import { confirmedContactRequest } from '~/server/candidatures/visibility'
 import { createClaimToken, verifyClaimToken } from '~/server/contacts/claim-token'
 import { db } from '~/server/db'
 import { accommodationAddresses, accommodations, cities, contactRequests, owners } from '~/server/db/schema'
@@ -87,7 +88,7 @@ export async function runOutcomeSurveys(options: OutcomeSurveysOptions = {}): Pr
       and(
         eq(contactRequests.status, EContactStatus.CONTACTE),
         lte(contactRequests.contactedAt, contactedBefore),
-        isNotNull(contactRequests.confirmedAt),
+        confirmedContactRequest(),
         isNotNull(contactRequests.email),
         isNull(contactRequests.anonymizedAt),
         isNull(contactRequests.outcomeSurveySentAt),
