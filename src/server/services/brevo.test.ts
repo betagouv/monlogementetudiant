@@ -310,7 +310,7 @@ describe('brevo service', () => {
     it('uses template ID 40 without params', async () => {
       const { sendOwnerWelcomeEmail } = await import('./brevo')
 
-      await sendOwnerWelcomeEmail('owner@test.com', { firstname: 'Jean', lastname: 'Dupont' })
+      await sendOwnerWelcomeEmail('owner@test.com', { firstname: 'Jean', lastname: 'Dupont', isAdministrator: false })
 
       const body = JSON.parse(fetchMock.mock.calls[0][1].body)
       expect(body).toEqual({
@@ -456,7 +456,7 @@ describe('brevo service', () => {
       vi.stubEnv('BREVO_CONTACTS_API_URL', 'https://api.brevo.com/v3/contacts')
       const { syncBrevoOwnerCreated } = await import('./brevo')
 
-      await syncBrevoOwnerCreated('owner@test.com', { firstname: 'Jean', lastname: 'Dupont' })
+      await syncBrevoOwnerCreated('owner@test.com', { firstname: 'Jean', lastname: 'Dupont', isAdministrator: true })
 
       expect(fetchMock).toHaveBeenCalledOnce()
       const [url, options] = fetchMock.mock.calls[0]
@@ -467,6 +467,7 @@ describe('brevo service', () => {
       expect(body.email).toEqual('owner@test.com')
       expect(body.attributes.COMPTE_ESPACE_GESTIONNAIRE).toEqual(true)
       expect(body.attributes.DATE_CREATION_COMPTE_ESPACE_GESTIONNAIRE).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(body.attributes.ADMIN).toEqual(true)
       expect(body.attributes.NOM).toEqual('Dupont')
       expect(body.attributes.PRENOM).toEqual('Jean')
       expect(body.updateEnabled).toEqual(true)
@@ -480,10 +481,26 @@ describe('brevo service', () => {
         firstname: 'Jean',
         lastname: 'Dupont',
         createdAt: new Date('2021-03-15T10:30:00.000Z'),
+        isAdministrator: false,
       })
 
       const body = JSON.parse(fetchMock.mock.calls[0][1].body)
       expect(body.attributes.DATE_CREATION_COMPTE_ESPACE_GESTIONNAIRE).toBe('2021-03-15')
+      expect(body.attributes.ADMIN).toBe(false)
+    })
+  })
+
+  describe('syncBrevoOwnerAdministrator', () => {
+    it('sends only the ADMIN attribute', async () => {
+      vi.stubEnv('BREVO_CONTACTS_API_URL', 'https://api.brevo.com/v3/contacts')
+      const { syncBrevoOwnerAdministrator } = await import('./brevo')
+
+      await syncBrevoOwnerAdministrator('owner@test.com', true)
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+      expect(body.email).toBe('owner@test.com')
+      expect(body.attributes).toEqual({ ADMIN: true })
+      expect(body.updateEnabled).toBe(true)
     })
   })
 
@@ -502,6 +519,7 @@ describe('brevo service', () => {
       expect(body.email).toEqual('student@test.com')
       expect(body.attributes.COMPTE_ESPACE_GESTIONNAIRE).toEqual(false)
       expect(body.attributes.DATE_CREATION_COMPTE_ESPACE_GESTIONNAIRE).toEqual('')
+      expect(body.attributes.ADMIN).toEqual(false)
       expect(body.attributes.NOM).toEqual('Martin')
       expect(body.attributes.PRENOM).toEqual('Marie')
       expect(body.updateEnabled).toEqual(true)

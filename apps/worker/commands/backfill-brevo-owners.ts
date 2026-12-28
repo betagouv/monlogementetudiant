@@ -24,7 +24,7 @@ type BrevoResult = { ok: boolean; status: number; body?: string }
 
 async function upsertOwnerContact(
   email: string,
-  { firstname, lastname, createdAt }: { firstname: string; lastname: string; createdAt: Date },
+  { firstname, lastname, createdAt, isAdministrator }: { firstname: string; lastname: string; createdAt: Date; isAdministrator: boolean },
 ): Promise<BrevoResult> {
   const response = await fetch(env.BREVO_CONTACTS_API_URL, {
     method: 'POST',
@@ -39,6 +39,7 @@ async function upsertOwnerContact(
       attributes: {
         COMPTE_ESPACE_GESTIONNAIRE: true,
         DATE_CREATION_COMPTE_ESPACE_GESTIONNAIRE: createdAt.toISOString().split('T')[0],
+        ADMIN: isAdministrator,
         NOM: lastname,
         PRENOM: firstname,
       },
@@ -62,6 +63,7 @@ export async function backfillBrevoOwners(options: BackfillOwnersOptions = {}): 
         firstname: user.firstname,
         lastname: user.lastname,
         createdAt: user.createdAt,
+        bailleurRole: user.bailleurRole,
       })
       .from(user)
       .where(eq(user.role, 'owner'))
@@ -78,9 +80,10 @@ export async function backfillBrevoOwners(options: BackfillOwnersOptions = {}): 
 
     const processOne = async (o: (typeof owners)[number]): Promise<void> => {
       const date = (o.createdAt ?? new Date()).toISOString().split('T')[0]
+      const isAdministrator = o.bailleurRole === 'administrator'
 
       if (dryRun) {
-        if (verbose) console.log(`  [dry-run] ${o.email} (${o.firstname} ${o.lastname}) date=${date}`)
+        if (verbose) console.log(`  [dry-run] ${o.email} (${o.firstname} ${o.lastname}) date=${date} admin=${isAdministrator}`)
         synced++
         return
       }
@@ -90,6 +93,7 @@ export async function backfillBrevoOwners(options: BackfillOwnersOptions = {}): 
           firstname: o.firstname,
           lastname: o.lastname,
           createdAt: o.createdAt ?? new Date(),
+          isAdministrator,
         })
         bump(result.status)
         if (result.ok) {

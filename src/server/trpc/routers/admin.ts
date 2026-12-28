@@ -41,7 +41,7 @@ import { stats } from '~/server/db/schema/stats'
 import { EVENT_JOBS, IMPORT_JOB_TYPE_BY_IDENTIFIER, SCHEDULED_JOBS } from '~/server/jobs/job-defs'
 import { nextRunAt } from '~/server/jobs/next-run'
 import { logActivity } from '~/server/services/activity-logger'
-import { sendAdminResetPasswordEmail, sendOwnerWelcomeEmail } from '~/server/services/brevo'
+import { sendAdminResetPasswordEmail, sendOwnerWelcomeEmail, syncBrevoOwnerAdministrator } from '~/server/services/brevo'
 import { generateSlug } from '~/server/trpc/utils/accommodation-helpers'
 import { deleteUserAccount } from '~/server/users/delete-account'
 import { findAvailableSlug } from '~/server/utils/slug'
@@ -185,7 +185,11 @@ const usersRouter = createTRPCRouter({
 
       if (created.role === 'owner') {
         try {
-          await sendOwnerWelcomeEmail(created.email, { firstname: input.firstname, lastname: input.lastname })
+          await sendOwnerWelcomeEmail(created.email, {
+            firstname: input.firstname,
+            lastname: input.lastname,
+            isAdministrator: created.bailleurRole === 'administrator',
+          })
         } catch (err) {
           console.error('Erreur envoi email bienvenue gestionnaire', err)
         }
@@ -270,6 +274,16 @@ const usersRouter = createTRPCRouter({
         const [row] = await tx.update(user).set(updateData).where(eq(user.id, id)).returning()
         return row
       })
+
+      const wasAdministrator = current.role === 'owner' && current.bailleurRole === 'administrator'
+      const isAdministrator = updated.role === 'owner' && updated.bailleurRole === 'administrator'
+      if (wasAdministrator !== isAdministrator) {
+        try {
+          await syncBrevoOwnerAdministrator(updated.email, isAdministrator)
+        } catch (err) {
+          console.error('Erreur synchronisation Brevo du statut administrateur', err)
+        }
+      }
 
       return updated
     }),

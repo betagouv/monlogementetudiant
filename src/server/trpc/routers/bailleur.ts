@@ -99,7 +99,7 @@ import { persistTypologies, typologyAggregates, typologyDraft } from '~/server/l
 import { classifyActions, computeDiff } from '~/server/services/accommodation-diff'
 import { logActivity } from '~/server/services/activity-logger'
 import { triggerAlertDetection } from '~/server/services/alert-detection-trigger'
-import { sendOwnerWelcomeEmail, syncBrevoDataUpdated } from '~/server/services/brevo'
+import { sendOwnerWelcomeEmail, syncBrevoDataUpdated, syncBrevoOwnerAdministrator } from '~/server/services/brevo'
 import { computeTypologyDiff } from '~/server/services/typology-diff'
 import { geocodeAddress } from '~/server/trpc/utils/accommodation-helpers'
 import { resolveCityId } from '~/server/trpc/utils/resolve-city'
@@ -1951,7 +1951,11 @@ export const bailleurRouter = createTRPCRouter({
         if (openedCount > 0) await reportOpenedResidences(ctx.session.user, owner, eligibleBefore)
 
         try {
-          await sendOwnerWelcomeEmail(created.email, { firstname: input.firstname, lastname: input.lastname })
+          await sendOwnerWelcomeEmail(created.email, {
+            firstname: input.firstname,
+            lastname: input.lastname,
+            isAdministrator: created.bailleurRole === 'administrator',
+          })
         } catch (err) {
           console.error('Erreur envoi email bienvenue gestionnaire', err)
         }
@@ -2078,6 +2082,14 @@ export const bailleurRouter = createTRPCRouter({
         }
 
         await notifyApplicationsManagementGranted({ userId: target.id, before: managedBefore, owner })
+
+        if (promotes || demotes) {
+          try {
+            await syncBrevoOwnerAdministrator(updated.email, updated.bailleurRole === 'administrator')
+          } catch (err) {
+            console.error('Erreur synchronisation Brevo du statut administrateur', err)
+          }
+        }
 
         return updated
       }),

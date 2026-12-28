@@ -21,6 +21,7 @@ type Row = {
   firstname: string
   lastname: string
   role: string
+  bailleurRole?: 'administrator' | 'gestionnaire' | null
   createdAt: Date
 }
 
@@ -49,7 +50,14 @@ beforeEach(() => {
 describe('backfill-brevo-contacts', () => {
   it('syncs owners with their createdAt and students without a date', async () => {
     mockSelect([
-      { email: 'owner@test.com', firstname: 'Jean', lastname: 'Dupont', role: 'owner', createdAt: new Date('2021-03-15T10:00:00.000Z') },
+      {
+        email: 'owner@test.com',
+        firstname: 'Jean',
+        lastname: 'Dupont',
+        role: 'owner',
+        bailleurRole: 'administrator',
+        createdAt: new Date('2021-03-15T10:00:00.000Z'),
+      },
       { email: 'student@test.com', firstname: 'Marie', lastname: 'Martin', role: 'user', createdAt: new Date('2024-01-02T00:00:00.000Z') },
     ])
 
@@ -60,6 +68,7 @@ describe('backfill-brevo-contacts', () => {
       firstname: 'Jean',
       lastname: 'Dupont',
       createdAt: new Date('2021-03-15T10:00:00.000Z'),
+      isAdministrator: true,
     })
 
     expect(syncBrevoStudentCreated).toHaveBeenCalledOnce()
