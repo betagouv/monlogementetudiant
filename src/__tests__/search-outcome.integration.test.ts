@@ -78,6 +78,46 @@ describe('liens de réponse dans les e-mails d’alerte', () => {
   })
 })
 
+describe('envoi hors production', () => {
+  it('ne force rien par défaut', async () => {
+    reminderEmail.mockClear()
+    deactivationEmail.mockClear()
+    await createAlert({ userId: 'so-force-1', maxPrice: 500, receiveNotifications: true, renewedAt: daysAgo(91) })
+    await createAlert({
+      userId: 'so-force-2',
+      maxPrice: 500,
+      receiveNotifications: true,
+      renewedAt: daysAgo(100),
+      expiryReminderSentAt: daysAgo(8),
+    })
+
+    await sendExpiryReminders()
+    await expireStaleAlerts()
+
+    expect(reminderEmail.mock.calls[0]?.[2]).toEqual({ force: undefined })
+    expect(deactivationEmail.mock.calls[0]?.[2]).toEqual({ force: undefined })
+  })
+
+  it('force l’envoi des deux e-mails quand on le demande', async () => {
+    reminderEmail.mockClear()
+    deactivationEmail.mockClear()
+    await createAlert({ userId: 'so-force-3', maxPrice: 500, receiveNotifications: true, renewedAt: daysAgo(91) })
+    await createAlert({
+      userId: 'so-force-4',
+      maxPrice: 500,
+      receiveNotifications: true,
+      renewedAt: daysAgo(100),
+      expiryReminderSentAt: daysAgo(8),
+    })
+
+    await sendExpiryReminders({ sendOutsideProduction: true })
+    await expireStaleAlerts({ sendOutsideProduction: true })
+
+    expect(reminderEmail.mock.calls[0]?.[2]).toEqual({ force: true })
+    expect(deactivationEmail.mock.calls[0]?.[2]).toEqual({ force: true })
+  })
+})
+
 describe('alerts.answerSearchOutcome', () => {
   it('enregistre la réponse sans connexion', async () => {
     await createUser({ id: 'so-1' })

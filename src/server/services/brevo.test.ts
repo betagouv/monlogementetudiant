@@ -38,6 +38,41 @@ describe('brevo service', () => {
     mockEnv({ NEXT_PUBLIC_APP_ENV: 'production' })
   })
 
+  describe('e-mails de péremption des alertes', () => {
+    const PARAMS = {
+      alertName: 'Lyon',
+      alertsUrl: 'a',
+      foundViaMleUrl: 'm',
+      foundElsewhereUrl: 'e',
+      stillSearchingUrl: 's',
+      noLongerSearchingUrl: 'n',
+    }
+
+    it.each([
+      'sendAlertExpiryReminderEmail',
+      'sendAlertDeactivationEmail',
+    ] as const)('%s ne part pas en staging sans force', async (name) => {
+      mockEnv({ NEXT_PUBLIC_APP_ENV: 'staging' })
+      const brevo = await import('./brevo')
+
+      await brevo[name]('user@test.com', PARAMS)
+
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      'sendAlertExpiryReminderEmail',
+      'sendAlertDeactivationEmail',
+    ] as const)('%s part en staging avec force, liens compris', async (name) => {
+      mockEnv({ NEXT_PUBLIC_APP_ENV: 'staging' })
+      const brevo = await import('./brevo')
+
+      await brevo[name]('user@test.com', PARAMS, { force: true })
+
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body).params).toEqual(PARAMS)
+    })
+  })
+
   describe('redirection hors production', () => {
     const REDIRECTED = 'user.at.test.com@qa-mail.monlogementetudiant.beta.gouv.fr'
 
