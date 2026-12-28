@@ -18,6 +18,7 @@ import {
   sendContactRequestNotRetainedEmail,
   sendContactResidencesUpdatedEmail,
 } from '~/server/services/brevo'
+import { buildStudentRelaunchLinks } from '~/utils/student-relaunch-links'
 
 export type ManagedResidences = { mode: 'all' | 'restricted'; residences: Array<{ id: number; name: string; cityName: string | null }> }
 
@@ -163,7 +164,7 @@ export async function notifyContactResidencesUpdated({
 export async function notifyContactRequestNotRetained({ email, accommodationId }: { email: string; accommodationId: number }) {
   try {
     const [residence] = await db
-      .select({ residenceName: accommodations.name, cityName: cities.name, ownerName: owners.name })
+      .select({ residenceName: accommodations.name, cityName: cities.name, citySlug: cities.slug, ownerName: owners.name })
       .from(accommodations)
       .leftJoin(
         accommodationAddresses,
@@ -179,6 +180,7 @@ export async function notifyContactRequestNotRetained({ email, accommodationId }
       residenceName: residence.residenceName,
       cityName: residence.cityName ?? '',
       ownerName: residence.ownerName ?? '',
+      ...buildStudentRelaunchLinks(env.BASE_URL, residence.citySlug),
     })
   } catch (err) {
     console.error('Erreur envoi email demande non retenue', err)

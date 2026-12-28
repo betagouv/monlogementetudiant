@@ -217,7 +217,7 @@ export async function sendApplicationsSuspendedEmail(
 
 export async function sendContactRequestNotRetainedEmail(
   email: string,
-  params: { residenceName: string; cityName: string; ownerName: string },
+  params: { residenceName: string; cityName: string; ownerName: string; searchUrl: string; alertUrl: string },
   { force = false }: { force?: boolean } = {},
 ): Promise<void> {
   // Email adressé à un étudiant : jamais d'envoi depuis un environnement de dev/recette,
@@ -234,6 +234,8 @@ export async function sendContactRequestNotRetainedEmail(
       RESIDENCE_NAME: params.residenceName,
       VILLE_NAME: params.cityName,
       OWNER_NAME: params.ownerName,
+      SEARCH_LINK: params.searchUrl,
+      ALERT_LINK: params.alertUrl,
     },
   })
 }
