@@ -10,6 +10,7 @@ import { useAdminMetricsContactPath, useAdminOwnersToTarget } from '~/hooks/use-
 import type { TOwnerToTarget } from '~/server/admin-metrics/contact-path'
 import styles from '../../../app/(authenticated)/administration/administration.module.css'
 import statStyles from '../../../app/(authenticated)/administration/statistiques/statistiques.module.css'
+import { ContactDeactivationReasonsCard } from './contact-deactivation-reasons-card'
 import { MetricSourceBadge } from './metric-source-badge'
 import { MonthRangeFilter, useMonthRange } from './month-range-filter'
 
@@ -118,6 +119,12 @@ export const ContactPathTab = () => {
           ) : (
             <div className={statStyles.noData}>Pas encore de relevé pour cette période.</div>
           )}
+        </div>
+      </div>
+
+      <div className={clsx(styles.card, 'fr-mb-3w')}>
+        <div className="fr-p-2w">
+          <ContactDeactivationReasonsCard range={range} />
         </div>
       </div>
 

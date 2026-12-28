@@ -13,6 +13,7 @@
  * Chaque changement de statut est tracé dans `activity_log` (`contact.status_updated`), comme le fait
  * le routeur bailleur : c'est la source des délais de traitement des métriques admin.
  */
+import { CONTACT_DEACTIVATION_REASONS, EContactDeactivationReason } from '../../../enums/contact-deactivation-reason'
 import { DF_COLUMNS, EContactStatus } from '../../../enums/contact-status'
 import { ELoginAttemptStatus } from '../../../enums/login-attempt-status'
 import { EReminderType } from '../../../enums/reminder-email'
@@ -38,6 +39,7 @@ import {
   importJobs,
   keyInfoSnapshots,
   loginAttempts,
+  ownerContactDeactivationReasons,
   ownerFeedback,
   placementSurveyAnswers,
   placementSurveyOwners,
@@ -694,6 +696,43 @@ async function seedOwnerSide(db: Db, ref: DemoReferential, random: Random, clock
     }
   }
   await insertInBatches(logs, (chunk) => db.insert(activityLog).values(chunk))
+
+  // Motifs de désactivation du parcours contact : Campus Horizon l'a coupé deux fois, Habitat Démo une
+  // fois (deux administrateurs ont répondu différemment), plus une réponse dont le compte a disparu.
+  const firstDeactivation = clock.daysAgo(120)
+  const secondDeactivation = clock.daysAgo(20)
+  const habitatDeactivation = clock.daysAgo(60)
+  const reasons: (typeof ownerContactDeactivationReasons.$inferInsert)[] = [
+    {
+      ownerId: ref.owners.none.id,
+      userId: ref.owners.none.managerIds[0],
+      reason: EContactDeactivationReason.TOO_MANY_REQUESTS,
+      deactivatedAt: firstDeactivation,
+      answeredAt: clock.daysAgo(119),
+    },
+    {
+      ownerId: ref.owners.none.id,
+      userId: ref.owners.none.managerIds[0],
+      reason: EContactDeactivationReason.NO_AVAILABILITY,
+      deactivatedAt: secondDeactivation,
+      answeredAt: clock.daysAgo(20),
+    },
+    {
+      ownerId: ref.owners.none.id,
+      userId: null,
+      reason: EContactDeactivationReason.OTHER_CHANNEL,
+      deactivatedAt: firstDeactivation,
+      answeredAt: clock.daysAgo(110),
+    },
+    ...ref.owners.contacts.managerIds.map((userId, index) => ({
+      ownerId: ref.owners.contacts.id,
+      userId,
+      reason: CONTACT_DEACTIVATION_REASONS[index % CONTACT_DEACTIVATION_REASONS.length] ?? EContactDeactivationReason.OTHER_CHANNEL,
+      deactivatedAt: habitatDeactivation,
+      answeredAt: clock.daysAgo(59 - index * 3),
+    })),
+  ]
+  await db.insert(ownerContactDeactivationReasons).values(reasons)
 
   // Enquête boursiers : réponses d'Habitat Démo (enquête complétée).
   const surveyed = ref.residences.filter((r) => r.ownerId === ref.owners.contacts.id && r.published)

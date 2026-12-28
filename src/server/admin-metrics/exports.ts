@@ -175,6 +175,7 @@ const exportModeration = async ({ item, month }: Extract<TExportRequest, { kind:
 
 type TTensionCsvRow = {
   ville: string
+  recherches: number
   disponibles: number | string
   total_renseigne: number | string
   total_publie: number | string
@@ -184,6 +185,7 @@ type TTensionCsvRow = {
 
 const tensionColumns: TCsvColumn<TTensionCsvRow>[] = [
   { key: 'ville', header: 'ville' },
+  { key: 'recherches', header: 'recherches' },
   { key: 'disponibles', header: 'disponibles' },
   { key: 'total_renseigne', header: 'total_renseigne' },
   { key: 'total_publie', header: 'total_publie' },
@@ -194,6 +196,7 @@ const tensionColumns: TCsvColumn<TTensionCsvRow>[] = [
 type TZonesCsvRow = {
   ville: string
   recherches: number
+  tension: number | string
   residences_ouvertes: number | string
   sans_contact: number | string
   part_sans_contact: number | string
@@ -202,6 +205,7 @@ type TZonesCsvRow = {
 const zonesColumns: TCsvColumn<TZonesCsvRow>[] = [
   { key: 'ville', header: 'ville' },
   { key: 'recherches', header: 'recherches' },
+  { key: 'tension', header: 'tension' },
   { key: 'residences_ouvertes', header: 'residences_ouvertes' },
   { key: 'sans_contact', header: 'sans_contact' },
   { key: 'part_sans_contact', header: 'part_sans_contact' },
@@ -214,6 +218,7 @@ const exportCities = async ({ item, month }: Extract<TExportRequest, { kind: 'mo
     const rows = cities.map(
       (c): TTensionCsvRow => ({
         ville: c.cityName,
+        recherches: c.recherches,
         disponibles: cell(c.disponibles),
         total_renseigne: cell(c.totalRenseigne),
         total_publie: cell(c.totalPublie),
@@ -227,6 +232,7 @@ const exportCities = async ({ item, month }: Extract<TExportRequest, { kind: 'mo
     (c): TZonesCsvRow => ({
       ville: c.cityName,
       recherches: c.recherches,
+      tension: percent(c.tension),
       residences_ouvertes: cell(c.residencesOuvertes),
       sans_contact: cell(c.residencesOuvertesSansContact),
       part_sans_contact: percent(c.partSansContact),
