@@ -30,7 +30,7 @@ describe('lien de connexion expiré', () => {
   it('place une errorCallbackURL dans le lien envoyé au gestionnaire', async () => {
     await createUser({ id: 'gest-expire', name: 'Gestionnaire', email: 'gest-expire@bailleur.fr', role: 'owner' })
 
-    await sendMagicLink('gest-expire@bailleur.fr', 'owner', '/bailleur/tableau-de-bord')
+    await sendMagicLink('gest-expire@bailleur.fr', '/bailleur/tableau-de-bord')
 
     expect(sentEmails).toHaveLength(1)
     const verifyUrl = verifyUrlFromEmail(sentEmails[0].url)
@@ -41,7 +41,7 @@ describe('lien de connexion expiré', () => {
   it("renvoie vers la page d'erreur, et non vers le tableau de bord qui rendrait un 404", async () => {
     await createUser({ id: 'gest-404', name: 'Gestionnaire', email: 'gest-404@bailleur.fr', role: 'owner' })
 
-    await sendMagicLink('gest-404@bailleur.fr', 'owner', '/bailleur/tableau-de-bord')
+    await sendMagicLink('gest-404@bailleur.fr', '/bailleur/tableau-de-bord')
     const verifyUrl = new URL(verifyUrlFromEmail(sentEmails[0].url)!)
     // Un jeton inconnu produit la même issue qu'un jeton périmé ou déjà consommé : Better Auth
     // purge la ligne de `verification` dès la première ouverture.
@@ -56,17 +56,11 @@ describe('lien de connexion expiré', () => {
     expect(location.searchParams.get('error')).toBe('INVALID_TOKEN')
   })
 
-  it("ramène l'administrateur vers le formulaire d'administration", async () => {
+  it("n'envoie aucun lien à un administrateur, qui se connecte par ProConnect", async () => {
     await createUser({ id: 'admin-expire', name: 'Admin', email: 'admin-expire@mle.fr', role: 'admin' })
 
-    await sendMagicLink('admin-expire@mle.fr', 'admin', '/administration/tableau-de-bord')
-    const verifyUrl = new URL(verifyUrlFromEmail(sentEmails[0].url)!)
-    verifyUrl.searchParams.set('token', 'jeton-perime')
+    await sendMagicLink('admin-expire@mle.fr', '/administration/tableau-de-bord')
 
-    const response = await GET(new Request(verifyUrl.toString()))
-
-    const location = new URL(response.headers.get('location')!)
-    expect(location.pathname).toBe('/verification/erreur')
-    expect(location.searchParams.get('role')).toBe('admin')
+    expect(sentEmails).toHaveLength(0)
   })
 })

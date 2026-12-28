@@ -31,10 +31,11 @@ export async function signOut(options: { callbackUrl?: string; redirect?: boolea
   const { callbackUrl = '/', redirect = true } = options
   trackEvent({ category: 'Authentification', action: 'deconnexion' })
 
-  await authClient.signOut()
+  // Une session ouverte par ProConnect se ferme aussi chez lui : il renvoie alors vers l'accueil.
+  const { data } = await authClient.signOut({ state: crypto.randomUUID(), disableRedirect: true })
 
   if (redirect) {
-    window.location.href = callbackUrl
+    window.location.href = data?.url ?? callbackUrl
   }
 
   return { success: true }

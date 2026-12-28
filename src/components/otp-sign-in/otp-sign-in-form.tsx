@@ -17,9 +17,8 @@ import styles from './otp-sign-in-form.module.css'
 
 const RESEND_COOLDOWN_SECONDS = 30
 
-export const OtpSignInForm: FC<{ email: string; role: 'owner' | 'admin'; callbackURL: string; isCodeExpired?: boolean }> = ({
+export const OtpSignInForm: FC<{ email: string; callbackURL: string; isCodeExpired?: boolean }> = ({
   email,
-  role,
   callbackURL,
   isCodeExpired = false,
 }) => {
@@ -72,7 +71,7 @@ export const OtpSignInForm: FC<{ email: string; role: 'owner' | 'admin'; callbac
   const onResend = async () => {
     setCooldown(RESEND_COOLDOWN_SECONDS)
     try {
-      await sendMagicLink(email, role, callbackURL)
+      await sendMagicLink(email, callbackURL)
       failures.current = 0
       setIsExhausted(false)
       reset({ code: '' })

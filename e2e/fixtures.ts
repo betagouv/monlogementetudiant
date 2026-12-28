@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { test as base, expect, type Page } from '@playwright/test'
 import { eq } from 'drizzle-orm'
-import { createAccommodation, createOwner, type createUser } from '../src/__tests__/fixtures/factories'
+import { createAccommodation, createOwner, createUser } from '../src/__tests__/fixtures/factories'
+import { createAdminSessionCookie, SESSION_COOKIE_NAME } from '../src/__tests__/helpers/admin-session'
 import { getTestDb, teardownTestDb } from '../src/__tests__/helpers/test-db'
 import { createCredentialUser, SEED_PASSWORD } from '../src/__tests__/seed/accounts'
 import { EOwnerContactMode } from '../src/enums/owner-contact-mode'
@@ -42,7 +43,7 @@ export function createStudent(overrides: Partial<Parameters<typeof createUser>[0
 /** Administrateur de la plateforme. */
 export function createAdmin() {
   const id = `e2e-admin-${uniqueId()}`
-  return createCredentialUser({ id, email: `${id}@e2e.test`, name: 'Alex Admin', firstname: 'Alex', lastname: 'Admin', role: 'admin' })
+  return createUser({ id, email: `${id}@e2e.test`, name: 'Alex Admin', firstname: 'Alex', lastname: 'Admin', role: 'admin' })
 }
 
 /**
@@ -129,10 +130,9 @@ export async function getCityId(slug: string) {
 }
 
 /**
- * Connexion par mot de passe pour tous les rôles. Pour les gestionnaires et admins, l'UI n'offre que
- * le magic link, mais l'endpoint `/sign-in/email` ne filtre pas le rôle : on s'appuie dessus pour
- * éviter de tester l'envoi d'email. Si cet endpoint est un jour restreint aux étudiants, il faudra
- * créer la session directement en base.
+ * Connexion par mot de passe des étudiants et des gestionnaires. Pour ces derniers, l'UI n'offre que
+ * le magic link, mais l'endpoint `/sign-in/email` ne filtre pas leur rôle : on s'appuie dessus pour
+ * éviter de tester l'envoi d'email. Les administrateurs passent par `signInAsAdmin`.
  */
 export async function signIn(page: Page, email: string) {
   const response = await page.request.post('/api/auth/sign-in/email', {
@@ -140,6 +140,14 @@ export async function signIn(page: Page, email: string) {
     headers: { origin: process.env.BASE_URL as string },
   })
   expect(response.ok(), `Connexion e2e refusée pour ${email} (${response.status()})`).toBeTruthy()
+}
+
+/** Les administrateurs n'entrent que par ProConnect : leur session est posée directement en base. */
+export async function signInAsAdmin(page: Page, userId: string) {
+  const value = await createAdminSessionCookie(userId)
+  await page
+    .context()
+    .addCookies([{ name: SESSION_COOKIE_NAME, value, url: process.env.BASE_URL as string, httpOnly: true, sameSite: 'Lax' }])
 }
 
 type TSentEmail = { to: string; templateId: number; params: Record<string, string>; receivedAt: number }

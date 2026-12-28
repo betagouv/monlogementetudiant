@@ -14,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Le lien de connexion étant propre à un espace, on ramène l'utilisateur au bon formulaire. */
 const LOGIN_PATH_BY_ROLE: Record<string, string> = {
   owner: '/gestionnaire/se-connecter',
-  admin: '/administration/se-connecter',
 }
 
 const DEFAULT_LOGIN_PATH = '/se-connecter'

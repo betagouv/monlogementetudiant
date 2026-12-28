@@ -150,6 +150,11 @@ export const envSchema = z.object({
   DOSSIERFACILE_SCOPE: requiredInProd,
   DOSSIERFACILE_WEBHOOK_API_KEY: requiredInProd,
 
+  // ProConnect (connexion des administrateurs)
+  PROCONNECT_CLIENT_ID: requiredInProd,
+  PROCONNECT_CLIENT_SECRET: requiredInProd,
+  PROCONNECT_ISSUER: requiredInProdUrl,
+
   // Sentry : endpoint « security » qui reçoit les violations de la CSP Report-Only (src/proxy.ts).
   // URL complète, telle que donnée par Sentry (Project Settings > Security Headers). Optionnelle même en
   // production : sans elle la CSP Report-Only ne remonte rien, mais son absence ne doit pas bloquer le boot.
@@ -229,6 +234,9 @@ export const WEB_ONLY_ENV = [
   'NEXT_PUBLIC_MATOMO_SITE_ID',
   'NEXT_PUBLIC_MATOMO_URL',
   'NEXT_PUBLIC_TALLY_URL',
+  'PROCONNECT_CLIENT_ID',
+  'PROCONNECT_CLIENT_SECRET',
+  'PROCONNECT_ISSUER',
   'SENTRY_CSP_REPORT_URI',
   'SUPPORT_TICKET_EMAIL',
   'WP_FAQ_PAGE_ID',
