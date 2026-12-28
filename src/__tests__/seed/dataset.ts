@@ -17,9 +17,17 @@
  */
 import { and, count, eq, isNotNull, isNull, ne, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
+import { CONTACT_DEACTIVATION_REASONS } from '../../enums/contact-deactivation-reason'
 import { EContactStatus } from '../../enums/contact-status'
 import { ESearchOutcomeSource, SEARCH_OUTCOME_ANSWERS } from '../../enums/search-outcome'
-import { contactRequests, reminderEmailEvents, reminderEmailItems, reminderEmails, studentSearchOutcomes } from '../../server/db/schema'
+import {
+  contactRequests,
+  ownerContactDeactivationReasons,
+  reminderEmailEvents,
+  reminderEmailItems,
+  reminderEmails,
+  studentSearchOutcomes,
+} from '../../server/db/schema'
 import { createAcademy, createAccommodation, createCity, createDepartment, createExternalSource } from '../fixtures/factories'
 import { squareBoundary } from '../helpers/geo'
 import { getTestDb } from '../helpers/test-db'
@@ -54,6 +62,7 @@ const MINIMAL_VOLUMES: [string, PgTable, number][] = [
   ['reminder_email_item', reminderEmailItems, 30],
   ['reminder_email_event', reminderEmailEvents, 60],
   ['student_search_outcome', studentSearchOutcomes, 8],
+  ['owner_contact_deactivation_reason', ownerContactDeactivationReasons, 5],
 ]
 
 async function assertMinimalVolumes() {
@@ -92,6 +101,13 @@ async function assertMinimalVolumes() {
     .from(studentSearchOutcomes)
     .where(isNull(studentSearchOutcomes.userId))
   if (orphanOutcomes < 1) missing.push('student_search_outcome : aucune réponse conservée après suppression du compte')
+  for (const reason of CONTACT_DEACTIVATION_REASONS) {
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(ownerContactDeactivationReasons)
+      .where(eq(ownerContactDeactivationReasons.reason, reason))
+    if (total < 1) missing.push(`owner_contact_deactivation_reason : aucune réponse « ${reason} »`)
+  }
   if (missing.length > 0) throw new Error(`Seed incomplet :\n  - ${missing.join('\n  - ')}`)
 }
 

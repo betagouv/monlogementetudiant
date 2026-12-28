@@ -2990,5 +2990,29 @@
     "invalidTitle": "Ce lien n’est plus valide",
     "invalidDescription": "Le lien reçu par e-mail a expiré ou est incomplet. Votre réponse n’a pas été enregistrée.",
     "home": "Retour à l’accueil"
+  },
+  "contactDeactivationReason": {
+    "pageTitle": "Désactivation des demandes de contact",
+    "question": "Pourquoi avez-vous désactivé la réception des demandes de contact pour {ownerName} ?",
+    "choices": {
+      "no_availability": "Plus de disponibilités",
+      "too_many_requests": "Trop de demandes",
+      "other_channel": "Je passe par un autre canal"
+    },
+    "answered": {
+      "no_availability": "Vous avez indiqué ne plus avoir de disponibilités.",
+      "too_many_requests": "Vous avez indiqué recevoir trop de demandes.",
+      "other_channel": "Vous avez indiqué passer par un autre canal."
+    },
+    "saving": "Enregistrement de votre réponse…",
+    "thanksTitle": "Merci, votre réponse a bien été enregistrée",
+    "edit": "Modifier ma réponse",
+    "manageContacts": "Accéder à mon espace gestionnaire",
+    "error": "Votre réponse n’a pas pu être enregistrée, veuillez réessayer.",
+    "linkError": "Ce lien n’est plus valide : votre réponse n’a pas pu être enregistrée.",
+    "purpose": "Votre réponse nous aide à améliorer le parcours de demandes de contact. Elle ne modifie pas vos paramètres : vous pouvez réactiver la réception à tout moment depuis l’onglet Contacts.",
+    "invalidTitle": "Ce lien n’est plus valide",
+    "invalidDescription": "Le lien reçu par e-mail a expiré ou est incomplet. Votre réponse n’a pas été enregistrée.",
+    "home": "Retour à l’accueil"
   }
 }

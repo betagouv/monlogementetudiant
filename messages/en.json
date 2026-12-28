@@ -2990,5 +2990,29 @@
     "invalidTitle": "This link is no longer valid",
     "invalidDescription": "The link you received by email has expired or is incomplete. Your answer has not been saved.",
     "home": "Back to home"
+  },
+  "contactDeactivationReason": {
+    "pageTitle": "Contact requests deactivation",
+    "question": "Why did you turn off contact requests for {ownerName}?",
+    "choices": {
+      "no_availability": "No more availability",
+      "too_many_requests": "Too many requests",
+      "other_channel": "I use another channel"
+    },
+    "answered": {
+      "no_availability": "You said you have no more availability.",
+      "too_many_requests": "You said you receive too many requests.",
+      "other_channel": "You said you use another channel."
+    },
+    "saving": "Saving your answer…",
+    "thanksTitle": "Thank you, your answer has been saved",
+    "edit": "Change my answer",
+    "manageContacts": "Go to my manager space",
+    "error": "Your answer could not be saved, please try again.",
+    "linkError": "This link is no longer valid: your answer could not be saved.",
+    "purpose": "Your answer helps us improve the contact request flow. It does not change your settings: you can turn contact requests back on at any time from the Contacts tab.",
+    "invalidTitle": "This link is no longer valid",
+    "invalidDescription": "The link you received by email has expired or is incomplete. Your answer has not been saved.",
+    "home": "Back to home"
   }
 }

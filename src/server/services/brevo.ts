@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { EReminderType, REASON_TAGS, REMINDER_TAGS } from '~/enums/reminder-email'
+import type { TContactDeactivationReasonUrls } from '~/server/bailleur/contact-deactivation-reason'
 import type { InactivityReason } from '~/server/bailleur/inactivity-rules'
 import { env } from '~/server/env'
 import type { TSearchOutcomeUrls } from '~/server/student/search-outcome'
@@ -267,11 +268,19 @@ export async function sendContactModeActivatedEmail(email: string, params: { own
   })
 }
 
-export async function sendContactModeDeactivatedEmail(email: string, params: { ownerName: string }): Promise<void> {
+export async function sendContactModeDeactivatedEmail(
+  email: string,
+  params: { ownerName: string } & TContactDeactivationReasonUrls,
+): Promise<void> {
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_CONTACT_MODE_DEACTIVATED,
-    params: { OWNER_NAME: params.ownerName },
+    params: {
+      OWNER_NAME: params.ownerName,
+      NO_AVAILABILITY_URL: params.noAvailabilityUrl,
+      TOO_MANY_REQUESTS_URL: params.tooManyRequestsUrl,
+      OTHER_CHANNEL_URL: params.otherChannelUrl,
+    },
   })
 }
 
