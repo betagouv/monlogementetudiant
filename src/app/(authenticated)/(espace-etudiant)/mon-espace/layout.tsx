@@ -1,4 +1,5 @@
-import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { ImpersonationBanner } from '~/components/impersonation/impersonation-banner'
 import { StudentSpaceNavigation } from '~/components/student-space/navigation/student-space-navigation'
@@ -10,6 +11,7 @@ import { CommonFooter } from '~/components/ui/footer/footer'
 import { CommonHeader } from '~/components/ui/header/common-header'
 import { canAccessStudentSpace } from '~/lib/roles'
 import { getServerSession } from '~/services/better-auth'
+import { safeCallbackPath } from '~/utils/safe-callback-path'
 
 export const generateMetadata = async () => {
   const t = await getTranslations('metadata')
@@ -34,7 +36,12 @@ export default async function WorkspaceLayout({
 }>) {
   const auth = await getServerSession()
 
-  if (!auth || !canAccessStudentSpace(auth.user.role)) {
+  if (!auth) {
+    const callbackPath = safeCallbackPath((await headers()).get('x-pathname'), '/mon-espace')
+    redirect(callbackPath ? `/se-connecter?callbackUrl=${encodeURIComponent(callbackPath)}` : '/se-connecter')
+  }
+
+  if (!canAccessStudentSpace(auth.user.role)) {
     return notFound()
   }
 
