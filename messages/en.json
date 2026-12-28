@@ -1150,6 +1150,13 @@
   "login": {
     "studentTitle": "Sign in to my student area",
     "ownerTitle": "Sign in to my manager area",
+    "admin": {
+      "metaTitle": "Administration sign-in",
+      "title": "Sign in to the Administration area",
+      "description": "Area reserved for the Mon Logement Étudiant team. Sign-in is only available with ProConnect.",
+      "noAdminAccount": "Sign-in failed: no administrator account is linked to this ProConnect address.",
+      "unavailable": "ProConnect sign-in is unavailable. Please try again."
+    },
     "requiredFieldsNotice": "Unless otherwise stated, all fields are required.",
     "labels": {
       "email": "Email",
