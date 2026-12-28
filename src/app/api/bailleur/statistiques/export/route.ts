@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { getOwnerForUser } from '~/server/bailleur/get-owner-for-user'
-import { getDateRange, listAccommodationStats, ZStatisticsPeriod } from '~/server/statistics/accommodation-stats'
+import { countTerritorySearches, getDateRange, listAccommodationStats, ZStatisticsPeriod } from '~/server/statistics/accommodation-stats'
 import { getServerSession } from '~/services/better-auth'
 import { type TCsvColumn, toCsv } from '~/utils/csv'
 import { formatIsoDate } from '~/utils/date-helpers'
@@ -13,6 +13,8 @@ type TStatsCsvRow = {
   vues: number
   consultationsOffre: number
   favoris: number
+  recherchesVille: number
+  recherchesDepartement: number
   periodeDebut: string
   periodeFin: string
 }
@@ -25,6 +27,9 @@ const COLUMNS: TCsvColumn<TStatsCsvRow>[] = [
   { key: 'vues', header: 'Vues de la fiche' },
   { key: 'consultationsOffre', header: "Consultations de l'offre" },
   { key: 'favoris', header: 'Mises en favori' },
+  // Comptées par territoire : identiques pour toutes les résidences d'une même ville, à ne pas additionner.
+  { key: 'recherchesVille', header: 'Recherches dans la ville' },
+  { key: 'recherchesDepartement', header: 'Recherches dans le département' },
   // Répétées sur chaque ligne : un fichier détaché de son nom reste interprétable.
   { key: 'periodeDebut', header: 'Début de période' },
   { key: 'periodeFin', header: 'Fin de période' },
@@ -48,7 +53,10 @@ export async function GET(request: NextRequest) {
   if (!owner) return new Response('Forbidden', { status: 403 })
 
   const { from, to } = getDateRange(period.data)
-  const stats = await listAccommodationStats({ ownerId: owner.id, period: period.data })
+  const [stats, searches] = await Promise.all([
+    listAccommodationStats({ ownerId: owner.id, period: period.data }),
+    countTerritorySearches({ ownerId: owner.id, period: period.data }),
+  ])
 
   const csv = toCsv(
     COLUMNS,
@@ -60,6 +68,8 @@ export async function GET(request: NextRequest) {
       vues: row.nbViews,
       consultationsOffre: row.nbConsultOffer,
       favoris: row.nbFavorites,
+      recherchesVille: row.cityId === null ? 0 : (searches.byCity.get(row.cityId) ?? 0),
+      recherchesDepartement: row.departmentId === null ? 0 : (searches.byDepartment.get(row.departmentId) ?? 0),
       periodeDebut: formatIsoDate(from),
       periodeFin: formatIsoDate(to),
     })),

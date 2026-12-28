@@ -15,6 +15,8 @@ import {
   getPreviousDateRange,
   listAccommodationStats,
   TYPE_CONSULT_OFFER,
+  TYPE_SEARCH_CITY,
+  TYPE_SEARCH_DEPARTMENT,
   TYPE_VIEWED,
   ZStatisticsPeriod,
 } from '~/server/statistics/accommodation-stats'
@@ -86,9 +88,6 @@ async function withQueryLogging<T>(label: string, fn: () => Promise<T>): Promise
     throw err
   }
 }
-
-const TYPE_SEARCH_CITY = 'search.city'
-const TYPE_SEARCH_DEPARTMENT = 'search.department'
 
 async function countAlerts(ownerId: number, cityIds: number[], departmentIds: number[], from: Date, to: Date): Promise<number> {
   if (cityIds.length === 0 && departmentIds.length === 0) return 0
