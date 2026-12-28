@@ -4,9 +4,11 @@ import { and, eq, gte, isNull, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { APARTMENT_TYPES } from '~/enums/apartment-type'
 import { EOwnerContactMode } from '~/enums/owner-contact-mode'
+import { ZContactDeactivationReasonAnswer } from '~/schemas/contacts/deactivation-reason'
 import { ZOutcomeSurveyAnswer } from '~/schemas/contacts/outcome-survey'
 import { createZStudyYear, ZBirthDate, ZScholarshipStatus, ZStudyInstitution, ZWorkStudy } from '~/schemas/student-profile/student-profile'
 import { acceptsContactRequests, isOpenToApplications } from '~/server/bailleur/applications-open'
+import { saveContactDeactivationReason } from '~/server/bailleur/contact-deactivation-reason'
 import { contactRetentionCutoff } from '~/server/candidatures/visibility'
 import { createClaimToken } from '~/server/contacts/claim-token'
 import { saveOutcomeSurveyAnswer } from '~/server/contacts/outcome-survey'
@@ -230,5 +232,12 @@ export const contactsRouter = createTRPCRouter({
     if (result === 'invalid_token') throw new TRPCError({ code: 'BAD_REQUEST', message: "Ce lien n'est plus valide." })
     if (result === 'not_found') throw new TRPCError({ code: 'NOT_FOUND', message: 'Demande introuvable' })
     return { housingObtained: input.housingObtained }
+  }),
+
+  answerDeactivationReason: baseProcedure.input(ZContactDeactivationReasonAnswer).mutation(async ({ input }) => {
+    const result = await saveContactDeactivationReason(input.token, input.reason)
+    if (result === 'invalid_token') throw new TRPCError({ code: 'BAD_REQUEST', message: "Ce lien n'est plus valide." })
+    if (result === 'not_found') throw new TRPCError({ code: 'NOT_FOUND', message: 'Compte introuvable' })
+    return { reason: input.reason }
   }),
 })
