@@ -31,6 +31,7 @@ export async function backfillBrevoContacts(options: BackfillOptions = {}): Prom
         firstname: user.firstname,
         lastname: user.lastname,
         role: user.role,
+        bailleurRole: user.bailleurRole,
         createdAt: user.createdAt,
       })
       .from(user)
@@ -64,6 +65,7 @@ export async function backfillBrevoContacts(options: BackfillOptions = {}): Prom
             firstname: u.firstname,
             lastname: u.lastname,
             createdAt: u.createdAt,
+            isAdministrator: u.bailleurRole === 'administrator',
           })
         } else {
           await syncBrevoStudentCreated(u.email, {
