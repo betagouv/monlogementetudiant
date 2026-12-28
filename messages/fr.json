@@ -1150,6 +1150,13 @@
   "login": {
     "studentTitle": "Se connecter à mon espace étudiant",
     "ownerTitle": "Se connecter à mon espace gestionnaire",
+    "admin": {
+      "metaTitle": "Connexion Administration",
+      "title": "Se connecter à l'Espace Administration",
+      "description": "Espace réservé à l'équipe Mon Logement Étudiant. La connexion se fait uniquement avec ProConnect.",
+      "noAdminAccount": "La connexion a échoué : aucun compte administrateur n'est associé à cette adresse ProConnect.",
+      "unavailable": "La connexion à ProConnect est indisponible. Veuillez réessayer."
+    },
     "requiredFieldsNotice": "Sauf mention contraire, tous les champs sont obligatoires.",
     "labels": {
       "email": "Email",

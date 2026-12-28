@@ -5,7 +5,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
 import { admin, emailOTP, genericOAuth, magicLink } from 'better-auth/plugins'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { cache } from 'react'
 import type { EOwnerContactMode } from '~/enums/owner-contact-mode'
@@ -57,8 +57,11 @@ export const isProConnectCallback = (ctx: TAuthHookContext): boolean =>
   ctx?.path === '/callback/:id' && ctx.params?.id === PROCONNECT_PROVIDER_ID
 
 const isAdminEmail = async (email: string) => {
-  const account = await db.query.user.findFirst({ where: eq(schema.user.email, email), columns: { role: true } })
-  return account?.role === 'admin'
+  const account = await db.query.user.findFirst({
+    where: and(eq(schema.user.email, email), eq(schema.user.role, 'admin')),
+    columns: { id: true },
+  })
+  return !!account
 }
 
 /** Actif en production seulement (défaut de Better Auth) ; exporté pour être testé contre la base. */
