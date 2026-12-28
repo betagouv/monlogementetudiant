@@ -486,13 +486,13 @@ export async function sendOwnerAccountActivated(email: string, url: string): Pro
 
 export async function sendOwnerWelcomeEmail(
   email: string,
-  { firstname, lastname }: { firstname: string; lastname: string },
+  { firstname, lastname, isAdministrator }: { firstname: string; lastname: string; isAdministrator: boolean },
 ): Promise<void> {
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_OWNER_WELCOME,
   })
-  await syncBrevoOwnerCreated(email, { firstname, lastname })
+  await syncBrevoOwnerCreated(email, { firstname, lastname, isAdministrator })
 }
 
 export async function sendAdminResetPasswordEmail(email: string): Promise<void> {
@@ -604,14 +604,21 @@ type BrevoEspaceGestionnaire = {
   COMPTE_ESPACE_GESTIONNAIRE: boolean
   // Date 'YYYY-MM-DD' pour les gestionnaires, chaîne vide pour vider l'attribut (étudiants)
   DATE_CREATION_COMPTE_ESPACE_GESTIONNAIRE: string
+  ADMIN: boolean
   NOM: string
   PRENOM: string
 }
 type BrevoDataUpdated = {
   DATE_DERNIERE_MAJ_DONNEES: string
 }
+type BrevoAdministrator = {
+  ADMIN: boolean
+}
 
-async function updateBrevoContactAttributes(email: string, attributes: BrevoDataUpdated | BrevoEspaceGestionnaire): Promise<void> {
+async function updateBrevoContactAttributes(
+  email: string,
+  attributes: BrevoDataUpdated | BrevoEspaceGestionnaire | BrevoAdministrator,
+): Promise<void> {
   const response = await fetch(env.BREVO_CONTACTS_API_URL, {
     method: 'POST',
     headers: brevoHeaders,
@@ -631,11 +638,12 @@ async function updateBrevoContactAttributes(email: string, attributes: BrevoData
 
 export async function syncBrevoOwnerCreated(
   email: string,
-  { firstname, lastname, createdAt }: { firstname: string; lastname: string; createdAt?: Date },
+  { firstname, lastname, createdAt, isAdministrator }: { firstname: string; lastname: string; createdAt?: Date; isAdministrator: boolean },
 ): Promise<void> {
   await updateBrevoContactAttributes(email, {
     COMPTE_ESPACE_GESTIONNAIRE: true,
     DATE_CREATION_COMPTE_ESPACE_GESTIONNAIRE: (createdAt ?? new Date()).toISOString().split('T')[0],
+    ADMIN: isAdministrator,
     NOM: lastname,
     PRENOM: firstname,
   })
@@ -648,9 +656,14 @@ export async function syncBrevoStudentCreated(
   await updateBrevoContactAttributes(email, {
     COMPTE_ESPACE_GESTIONNAIRE: false,
     DATE_CREATION_COMPTE_ESPACE_GESTIONNAIRE: '',
+    ADMIN: false,
     NOM: lastname,
     PRENOM: firstname,
   })
+}
+
+export async function syncBrevoOwnerAdministrator(email: string, isAdministrator: boolean): Promise<void> {
+  await updateBrevoContactAttributes(email, { ADMIN: isAdministrator })
 }
 
 export async function syncBrevoDataUpdated(email: string): Promise<void> {
