@@ -7,6 +7,8 @@ export { type TStatisticsPeriod, ZStatisticsPeriod }
 
 export const TYPE_VIEWED = 'accommodation.viewed'
 export const TYPE_CONSULT_OFFER = 'accommodation.consult_offer'
+export const TYPE_SEARCH_CITY = 'search.city'
+export const TYPE_SEARCH_DEPARTMENT = 'search.department'
 
 /** `'30d'` → `30`. Le suffixe est fixé par `ZStatisticsPeriod`, le parse ne peut pas échouer. */
 export function periodToDays(period: TStatisticsPeriod): number {
@@ -34,6 +36,8 @@ export type TAccommodationStatsRow = {
   published: boolean
   postalCode: string | null
   cityName: string | null
+  cityId: number | null
+  departmentId: number | null
   nbViews: number
   nbConsultOffer: number
   nbFavorites: number
@@ -74,6 +78,8 @@ export async function listAccommodationStats({
       a.published AS "published",
       addr.postal_code AS "postalCode",
       c.name AS "cityName",
+      c.id::int AS "cityId",
+      c.department_id::int AS "departmentId",
       (
         SELECT count(*)::int FROM tracking_event te
         WHERE te.accommodation_id = a.id
@@ -102,4 +108,56 @@ export async function listAccommodationStats({
   `)
 
   return [...rows]
+}
+
+export type TTerritorySearches = {
+  byCity: Map<number, number>
+  byDepartment: Map<number, number>
+}
+
+export async function countTerritorySearches({
+  ownerId,
+  period,
+}: {
+  ownerId: number
+  period: TStatisticsPeriod
+}): Promise<TTerritorySearches> {
+  const { from, to } = getDateRange(period)
+  const fromIso = from.toISOString()
+  const toIso = to.toISOString()
+
+  const [cityRows, departmentRows] = await Promise.all([
+    db.execute<{ id: number; count: number }>(sql`
+      SELECT te.city_id::int AS "id", count(*)::int AS "count"
+      FROM tracking_event te
+      WHERE te.type = ${TYPE_SEARCH_CITY}
+        AND te.city_id IN (
+          SELECT addr.city_id
+          FROM accommodation a
+          JOIN accommodation_address addr ON addr.accommodation_id = a.id AND addr.is_main = true
+          WHERE a.owner_id = ${ownerId} AND addr.city_id IS NOT NULL
+        )
+        AND te.created_at BETWEEN ${fromIso}::timestamptz AND ${toIso}::timestamptz
+      GROUP BY te.city_id
+    `),
+    db.execute<{ id: number; count: number }>(sql`
+      SELECT te.department_id::int AS "id", count(*)::int AS "count"
+      FROM tracking_event te
+      WHERE te.type = ${TYPE_SEARCH_DEPARTMENT}
+        AND te.department_id IN (
+          SELECT c.department_id
+          FROM accommodation a
+          JOIN accommodation_address addr ON addr.accommodation_id = a.id AND addr.is_main = true
+          JOIN city c ON c.id = addr.city_id
+          WHERE a.owner_id = ${ownerId}
+        )
+        AND te.created_at BETWEEN ${fromIso}::timestamptz AND ${toIso}::timestamptz
+      GROUP BY te.department_id
+    `),
+  ])
+
+  return {
+    byCity: new Map([...cityRows].map((row) => [row.id, row.count])),
+    byDepartment: new Map([...departmentRows].map((row) => [row.id, row.count])),
+  }
 }

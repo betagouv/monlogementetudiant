@@ -138,6 +138,8 @@ describe('GET /api/bailleur/statistiques/export', () => {
       'Vues de la fiche',
       "Consultations de l'offre",
       'Mises en favori',
+      'Recherches dans la ville',
+      'Recherches dans le département',
       'Début de période',
       'Fin de période',
     ])
@@ -152,6 +154,33 @@ describe('GET /api/bailleur/statistiques/export', () => {
 
     const residenceB = rows.find((row) => row.Résidence === 'Résidence B')
     expect(residenceB?.['Vues de la fiche']).toBe('0')
+  })
+
+  it('compte les recherches sur la ville et le département de chaque résidence', async () => {
+    const { owner, city } = await setupOwnerWithStats()
+    const otherCity = await createCityWithDeps('Paris', 'paris')
+    await createAccommodation({ slug: 'res-b', name: 'Résidence B', ownerId: owner.id, cityId: city.id })
+    await createAccommodation({ slug: 'res-c', name: 'Résidence C', ownerId: owner.id, cityId: otherCity.id })
+    const elsewhere = await createCityWithDeps('Lille', 'lille')
+
+    await createTrackingEvent({ type: 'search.city', cityId: city.id })
+    await createTrackingEvent({ type: 'search.city', cityId: city.id })
+    await createTrackingEvent({ type: 'search.city', cityId: otherCity.id })
+    await createTrackingEvent({ type: 'search.city', cityId: elsewhere.id })
+    await createTrackingEvent({ type: 'search.department', departmentId: city.departmentId })
+    await createTrackingEvent({ type: 'search.department', departmentId: elsewhere.departmentId })
+    await createTrackingEvent({ type: 'search.city', cityId: city.id, createdAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) })
+
+    const { rows } = await readCsv(await GET(request()))
+    const searches = Object.fromEntries(
+      rows.map((row) => [row.Résidence, [row['Recherches dans la ville'], row['Recherches dans le département']]]),
+    )
+
+    expect(searches).toEqual({
+      'Résidence A': ['2', '1'],
+      'Résidence B': ['2', '1'],
+      'Résidence C': ['1', '0'],
+    })
   })
 
   it('n’expose que les résidences du gestionnaire connecté', async () => {
