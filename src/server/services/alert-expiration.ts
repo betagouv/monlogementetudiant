@@ -13,7 +13,7 @@ export const ALERT_EXPIRY_REMINDER_DAYS = 7
 
 const ALERTS_URL = `${env.BASE_URL}/mon-espace/alertes`
 
-type ExpirationOptions = { dryRun?: boolean; verbose?: boolean; now?: Date }
+type ExpirationOptions = { dryRun?: boolean; verbose?: boolean; now?: Date; sendOutsideProduction?: boolean }
 
 export async function sendExpiryReminders(options: ExpirationOptions = {}): Promise<{ reminded: number }> {
   const now = options.now ?? new Date()
@@ -53,11 +53,15 @@ export async function sendExpiryReminders(options: ExpirationOptions = {}): Prom
       .returning({ id: studentAlerts.id })
     if (!claimed) continue
     try {
-      await sendAlertExpiryReminderEmail(alert.email, {
-        alertName: alert.name,
-        alertsUrl: ALERTS_URL,
-        ...buildSearchOutcomeUrls(alert.userId, ESearchOutcomeSource.EXPIRY_REMINDER),
-      })
+      await sendAlertExpiryReminderEmail(
+        alert.email,
+        {
+          alertName: alert.name,
+          alertsUrl: ALERTS_URL,
+          ...buildSearchOutcomeUrls(alert.userId, ESearchOutcomeSource.EXPIRY_REMINDER),
+        },
+        { force: options.sendOutsideProduction },
+      )
       if (options.verbose) console.log(`  ↺ relance envoyée : ${maskEmail(alert.email)} — « ${alert.name} »`)
       reminded++
     } catch (error) {
@@ -112,11 +116,15 @@ export async function expireStaleAlerts(options: ExpirationOptions = {}): Promis
       .returning({ id: studentAlerts.id })
     if (!claimed) continue
     try {
-      await sendAlertDeactivationEmail(alert.email, {
-        alertName: alert.name,
-        alertsUrl: ALERTS_URL,
-        ...buildSearchOutcomeUrls(alert.userId, ESearchOutcomeSource.DEACTIVATION),
-      })
+      await sendAlertDeactivationEmail(
+        alert.email,
+        {
+          alertName: alert.name,
+          alertsUrl: ALERTS_URL,
+          ...buildSearchOutcomeUrls(alert.userId, ESearchOutcomeSource.DEACTIVATION),
+        },
+        { force: options.sendOutsideProduction },
+      )
       if (options.verbose) console.log(`  ⨯ alerte désactivée : ${maskEmail(alert.email)} — « ${alert.name} »`)
       deactivated++
     } catch (error) {

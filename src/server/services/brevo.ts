@@ -553,8 +553,12 @@ export async function sendAlertCreationConfirmationEmail(
 
 type TAlertExpirationEmailParams = { alertName: string; alertsUrl: string } & TSearchOutcomeUrls
 
-export async function sendAlertExpiryReminderEmail(email: string, params: TAlertExpirationEmailParams): Promise<void> {
-  if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
+export async function sendAlertExpiryReminderEmail(
+  email: string,
+  params: TAlertExpirationEmailParams,
+  { force = false }: { force?: boolean } = {},
+): Promise<void> {
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] relance de péremption non envoyée à ${maskEmail(email)}`)
     return
   }
@@ -566,8 +570,12 @@ export async function sendAlertExpiryReminderEmail(email: string, params: TAlert
   })
 }
 
-export async function sendAlertDeactivationEmail(email: string, params: TAlertExpirationEmailParams): Promise<void> {
-  if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
+export async function sendAlertDeactivationEmail(
+  email: string,
+  params: TAlertExpirationEmailParams,
+  { force = false }: { force?: boolean } = {},
+): Promise<void> {
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] désactivation d'alerte non envoyée à ${maskEmail(email)}`)
     return
   }

@@ -285,6 +285,7 @@ program
   .description('Relance les alertes de plus de 3 mois (template 46) puis désactive celles sans réaction après 7 jours (template 48)')
   .option('--dry-run', 'Simuler sans envoyer ni modifier la BDD')
   .option('--verbose', 'Afficher le détail des alertes relancées/désactivées')
+  .option('--force', 'Envoyer et désactiver même hors production (recette)')
   .action((opts) => expireAlertsCommand(opts))
 
 program

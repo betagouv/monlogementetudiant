@@ -703,6 +703,7 @@ Tâches Graphile du worker (`src/server/jobs/tasks/`) :
 ```bash
 pnpm cli expire-alerts --dry-run --verbose
 pnpm cli expire-alerts
+pnpm cli expire-alerts --force --verbose   # recette : agit aussi hors production
 ```
 
 Cycle de vie d'une alerte, piloté par la date de référence `renewed_at` (initialisée à la création, réinitialisée à chaque **édition de critères** dans l'espace étudiant — qui renvoie aussi le template 43 de confirmation) :
@@ -712,7 +713,7 @@ Cycle de vie d'une alerte, piloté par la date de référence `renewed_at` (init
 
 À jouer en cron **quotidien** (`0 6 * * *`). Suivi dans `import_job` (type `alert-expiration`, visible dans l'admin « Tâches planifiées »).
 
-> **Garde-fou anti-spam** : double verrou. La commande `return` hors production (comme `send-alert-batch`), et `sendAlertExpiryReminderEmail` / `sendAlertDeactivationEmail` refusent aussi d'envoyer hors `NEXT_PUBLIC_APP_ENV === 'production'`. En dev/staging : aucune relance, aucune désactivation, aucun mail.
+> **Garde-fou anti-spam** : double verrou. La commande `return` hors production (comme `send-alert-batch`), et `sendAlertExpiryReminderEmail` / `sendAlertDeactivationEmail` refusent aussi d'envoyer hors `NEXT_PUBLIC_APP_ENV === 'production'`. En dev/staging : aucune relance, aucune désactivation, aucun mail. Exception pour la recette : `--force` lève les deux verrous (les mails partent alors vers le Mailpit de la QA, comme tout envoi hors production).
 
 Variables d'env requises : `DATABASE_URL`, `BREVO_API_KEY`, `BREVO_TEMPLATE_ALERT_EXPIRY_REMINDER`, `BREVO_TEMPLATE_ALERT_DEACTIVATION`.
 
