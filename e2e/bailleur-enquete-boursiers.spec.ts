@@ -1,4 +1,4 @@
-import { createAdmin, createBailleur, createResidence, expect, gotoHydrated, signIn, test } from './fixtures'
+import { createAdmin, createBailleur, createResidence, expect, gotoHydrated, signIn, signInAsAdmin, test } from './fixtures'
 
 // Parcours : enquête flash sur la part d'étudiants boursiers, résidence par résidence.
 
@@ -103,7 +103,7 @@ test.describe('Enquête flash boursiers', () => {
     const { owner } = await createBailleur({ scholarshipSurveyPending: true })
     const residence = await createResidence({ ownerId: owner.id })
 
-    await signIn(page, admin.email)
+    await signInAsAdmin(page, admin.id)
     await gotoHydrated(page, '/administration/enquete-boursiers?status=unanswered&search=' + encodeURIComponent(residence.name))
 
     await expect(page.getByRole('heading', { level: 1, name: SURVEY_TITLE })).toBeVisible()

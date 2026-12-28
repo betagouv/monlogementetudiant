@@ -39,7 +39,7 @@ describe('lien de connexion', () => {
   it('ne stocke pas le jeton en clair, et le lien reste utilisable', async () => {
     await createUser({ id: 'gest-hash', name: 'Gestionnaire', email: 'gest-hash@bailleur.fr', role: 'owner' })
 
-    await sendMagicLink('gest-hash@bailleur.fr', 'owner', '/bailleur/tableau-de-bord')
+    await sendMagicLink('gest-hash@bailleur.fr', '/bailleur/tableau-de-bord')
     const verifyUrl = verifyUrlFromEmail(sentEmails[0]!.url)
     const token = verifyUrl.searchParams.get('token')!
 
@@ -54,7 +54,7 @@ describe('lien de connexion', () => {
   it('retrouve le compte quelle que soit la casse saisie', async () => {
     await createUser({ id: 'gest-casse', name: 'Gestionnaire', email: 'gest-casse@bailleur.fr', role: 'owner' })
 
-    await sendMagicLink('  Gest-Casse@Bailleur.FR ', 'owner', '/bailleur/tableau-de-bord')
+    await sendMagicLink('  Gest-Casse@Bailleur.FR ', '/bailleur/tableau-de-bord')
 
     expect(sentEmails.map((sent) => sent.email)).toEqual(['gest-casse@bailleur.fr'])
   })
@@ -72,7 +72,7 @@ describe('lien de connexion', () => {
 
   it("ne crée pas de compte quand l'adresse du lien ne correspond plus à aucun utilisateur", async () => {
     await createUser({ id: 'gest-gone', name: 'Gestionnaire', email: 'gest-gone@bailleur.fr', role: 'owner' })
-    await sendMagicLink('gest-gone@bailleur.fr', 'owner', '/bailleur/tableau-de-bord')
+    await sendMagicLink('gest-gone@bailleur.fr', '/bailleur/tableau-de-bord')
     const verifyUrl = verifyUrlFromEmail(sentEmails[0]!.url)
     await getTestDb().delete(user).where(eq(user.id, 'gest-gone'))
 
@@ -84,19 +84,19 @@ describe('lien de connexion', () => {
 })
 
 describe('connexion par lien des rôles qui n’utilisent pas le mot de passe', () => {
-  const DASHBOARD_BY_ROLE = { owner: '/bailleur/tableau-de-bord', admin: '/administration/tableau-de-bord' } as const
+  const DASHBOARD = '/bailleur/tableau-de-bord'
 
-  const openSessionWithMagicLink = async (email: string, role: 'owner' | 'admin') => {
-    await sendMagicLink(email, role, DASHBOARD_BY_ROLE[role])
+  const openSessionWithMagicLink = async (email: string) => {
+    await sendMagicLink(email, DASHBOARD)
     const response = await GET(new Request(verifyUrlFromEmail(sentEmails.at(-1)!.url).toString()))
     return new URL(response.headers.get('location')!, env.BASE_URL)
   }
 
   const sessionsOf = (userId: string) => getTestDb().select().from(session).where(eq(session.userId, userId))
 
-  it.each(['owner', 'admin'] as const)('ouvre une session pour un %s qui a gardé un mot de passe', async (role) => {
-    const id = `${role}-avec-mdp`
-    await createUser({ id, name: 'Compte', email: `${id}@test.com`, role })
+  it('ouvre une session pour un gestionnaire qui a gardé un mot de passe', async () => {
+    const id = 'owner-avec-mdp'
+    await createUser({ id, name: 'Compte', email: `${id}@test.com`, role: 'owner' })
     await getTestDb()
       .insert(account)
       .values({
@@ -107,22 +107,22 @@ describe('connexion par lien des rôles qui n’utilisent pas le mot de passe', 
         password: await hashPassword('motDePasseHerite123!'),
       })
 
-    const location = await openSessionWithMagicLink(`${id}@test.com`, role)
+    const location = await openSessionWithMagicLink(`${id}@test.com`)
 
     expect(location.searchParams.get('error')).toBeNull()
-    expect(location.pathname).toBe(DASHBOARD_BY_ROLE[role])
+    expect(location.pathname).toBe(DASHBOARD)
     expect(await sessionsOf(id)).toHaveLength(1)
   })
 
-  it.each(['owner', 'admin'] as const)('ouvre une session pour un %s sans aucune ligne credential', async (role) => {
-    const id = `${role}-sans-mdp`
-    await createUser({ id, name: 'Compte', email: `${id}@test.com`, role })
+  it('ouvre une session pour un gestionnaire sans aucune ligne credential', async () => {
+    const id = 'owner-sans-mdp'
+    await createUser({ id, name: 'Compte', email: `${id}@test.com`, role: 'owner' })
     expect(await getTestDb().select().from(account).where(eq(account.userId, id))).toHaveLength(0)
 
-    const location = await openSessionWithMagicLink(`${id}@test.com`, role)
+    const location = await openSessionWithMagicLink(`${id}@test.com`)
 
     expect(location.searchParams.get('error')).toBeNull()
-    expect(location.pathname).toBe(DASHBOARD_BY_ROLE[role])
+    expect(location.pathname).toBe(DASHBOARD)
     expect(await sessionsOf(id)).toHaveLength(1)
   })
 })

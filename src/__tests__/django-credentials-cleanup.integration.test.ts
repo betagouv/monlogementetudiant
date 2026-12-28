@@ -170,14 +170,15 @@ describe('migration 0071 — mots de passe des rôles qui se connectent par lien
     expect(await credentialsOf(id)).toHaveLength(0)
   })
 
-  it.each(['owner', 'admin'] as const)('laisse le %s se connecter par lien une fois son mot de passe supprimé', async (role) => {
+  it('laisse le gestionnaire se connecter par lien une fois son mot de passe supprimé', async () => {
+    const role = 'owner'
     const id = `${role}-lien`
     const email = await seedAccount({ id, role, password: await hashPassword('motDePasseSupprime123!'), accountId: id, legacy: false })
 
     await runNonStudentPurge()
     expect(await credentialsOf(id)).toHaveLength(0)
 
-    await sendMagicLink(email, role, DASHBOARD_BY_ROLE[role])
+    await sendMagicLink(email, DASHBOARD_BY_ROLE[role])
     const verifyUrl = new URL(new URL(sentEmails.at(-1)!.url).searchParams.get('url')!)
     const response = await GET(new Request(verifyUrl.toString()))
 

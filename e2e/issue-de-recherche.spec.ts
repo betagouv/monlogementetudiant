@@ -3,7 +3,7 @@ import { getTestDb } from '../src/__tests__/helpers/test-db'
 import { ESearchOutcomeAnswer, ESearchOutcomeSource } from '../src/enums/search-outcome'
 import { studentSearchOutcomes } from '../src/server/db/schema'
 import { createSearchOutcomeToken } from '../src/server/student/search-outcome-token'
-import { createAdmin, createStudent, expect, gotoHydrated, signIn, test } from './fixtures'
+import { createAdmin, createStudent, expect, gotoHydrated, signInAsAdmin, test } from './fixtures'
 
 // Parcours : l'étudiant clique sur une des quatre réponses des e-mails d'expiration d'alerte.
 
@@ -78,7 +78,7 @@ test.describe('Issue de la recherche de logement', () => {
       .values({ userId: student.id, answer: ESearchOutcomeAnswer.FOUND_VIA_MLE, source: ESearchOutcomeSource.EXPIRY_REMINDER })
     const admin = await createAdmin()
 
-    await signIn(page, admin.email)
+    await signInAsAdmin(page, admin.id)
     await gotoHydrated(page, '/administration/usage-etudiants')
 
     await expect(page.getByRole('heading', { level: 2, name: 'Issue de la recherche' })).toBeVisible()
