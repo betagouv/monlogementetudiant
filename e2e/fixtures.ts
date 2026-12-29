@@ -133,13 +133,15 @@ export async function getCityId(slug: string) {
  * Connexion par mot de passe des étudiants et des gestionnaires. Pour ces derniers, l'UI n'offre que
  * le magic link, mais l'endpoint `/sign-in/email` ne filtre pas leur rôle : on s'appuie dessus pour
  * éviter de tester l'envoi d'email. Les administrateurs passent par `signInAsAdmin`.
+ * Le rappel de mise à jour annuelle, qui recouvre l'espace gestionnaire à la connexion, est écarté par défaut.
  */
-export async function signIn(page: Page, email: string) {
+export async function signIn(page: Page, email: string, { annualUpdateReminder = false } = {}) {
   const response = await page.request.post('/api/auth/sign-in/email', {
     data: { email, password: PASSWORD },
     headers: { origin: process.env.BASE_URL as string },
   })
   expect(response.ok(), `Connexion e2e refusée pour ${email} (${response.status()})`).toBeTruthy()
+  if (!annualUpdateReminder) await page.addInitScript(() => sessionStorage.setItem('jde-annual-update-dismissed', 'true'))
 }
 
 /** Les administrateurs n'entrent que par ProConnect : leur session est posée directement en base. */
