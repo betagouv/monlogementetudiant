@@ -48,6 +48,7 @@ export type DemoResidence = {
   ownerId: number
   cityId: number
   published: boolean
+  socialHousingRequired: boolean
   acceptsApplications: boolean
   typologyTypes: TypologyDraft['type'][]
 }
@@ -567,6 +568,7 @@ export async function seedReferential(lyonAcademyId: number, random: Random, clo
     },
   ]
 
+  const SOCIAL_HOUSING_CYCLE = [true, false, null]
   const residences: DemoResidence[] = []
   for (const def of RESIDENCES) {
     const target = city(def.cityKey)
@@ -587,6 +589,7 @@ export async function seedReferential(lyonAcademyId: number, random: Random, clo
         createdAt: clock.daysAgo(random.int(200, 400)),
         updatedAt: clock.daysAgo(random.int(0, 30)),
         geom: { type: 'Point', coordinates: [target.center[0] + def.offset[0], target.center[1] + def.offset[1]] },
+        socialHousingRequired: SOCIAL_HOUSING_CYCLE[residences.length % SOCIAL_HOUSING_CYCLE.length],
         ...def.extra,
       },
       def.typologies,
@@ -608,6 +611,7 @@ export async function seedReferential(lyonAcademyId: number, random: Random, clo
       ownerId: def.owner.id,
       cityId: target.id,
       published,
+      socialHousingRequired: created.socialHousingRequired === true,
       acceptsApplications: created.acceptsApplications,
       typologyTypes: def.typologies.map((t) => t.type),
     })
