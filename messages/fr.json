@@ -2133,6 +2133,30 @@
       }
     },
     "annualUpdate": {
+      "tunnel": {
+        "title": "Mise à jour annuelle {year}",
+        "backToList": "Retour à la liste des résidences",
+        "skip": "Passer cette résidence",
+        "saveAndNext": "Enregistrer et passer à la suivante",
+        "saveAndFinish": "Enregistrer et terminer"
+      },
+      "leaveModal": {
+        "title": "Vous n'avez pas terminé la mise à jour",
+        "description": "Il vous reste {remaining} {remaining, plural, one {résidence} other {résidences}} à mettre à jour. Vous pourrez reprendre plus tard depuis votre tableau de bord.",
+        "stay": "Continuer la mise à jour",
+        "leave": "Quitter"
+      },
+      "start": "Commencer la mise à jour",
+      "resume": "Continuer la mise à jour",
+      "allDoneTitle": "Toutes vos résidences sont à jour",
+      "allDoneDescription": "Merci, la mise à jour annuelle {year} est terminée. Vous pouvez toujours modifier une fiche si besoin.",
+      "backToDashboard": "Retour au tableau de bord",
+      "loginModal": {
+        "title": "Mise à jour annuelle {year} de vos résidences",
+        "description": "Les loyers sont réévalués en janvier. Merci de confirmer les loyers {year} et de compléter les infos clés de chacune de vos résidences.",
+        "later": "Plus tard",
+        "update": "Mettre à jour mes résidences"
+      },
       "breadcrumbDashboard": "Tableau de bord",
       "breadcrumbCurrent": "Mise à jour annuelle {year}",
       "title": "Mise à jour annuelle de vos résidences",

@@ -104,6 +104,11 @@ export function getOwnerAnnualUpdateResidences(ownerId: number, scope: Accommoda
   return loadResidences(and(eq(accommodations.ownerId, ownerId), scopeAccommodationIdCondition(scope)))
 }
 
+export async function isAnnualUpdatePendingForUser(ownerId: number, scope: AccommodationScope): Promise<boolean> {
+  if (!(await isAnnualUpdateActive())) return false
+  return (await getOwnerAnnualUpdateResidences(ownerId, scope)).some((r) => !isResidenceUpToDate(r))
+}
+
 export async function getResidenceAnnualUpdate(accommodationId: number): Promise<AnnualUpdateResidence | null> {
   const [residence] = await loadResidences(eq(accommodations.id, accommodationId))
   return residence ?? null
