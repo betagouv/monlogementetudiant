@@ -2133,6 +2133,30 @@
       }
     },
     "annualUpdate": {
+      "tunnel": {
+        "title": "{year} annual update",
+        "backToList": "Back to the list of residences",
+        "skip": "Skip this residence",
+        "saveAndNext": "Save and go to the next one",
+        "saveAndFinish": "Save and finish"
+      },
+      "leaveModal": {
+        "title": "You have not finished the update",
+        "description": "You still have {remaining} {remaining, plural, one {residence} other {residences}} to update. You can resume later from your dashboard.",
+        "stay": "Continue the update",
+        "leave": "Leave"
+      },
+      "start": "Start the update",
+      "resume": "Continue the update",
+      "allDoneTitle": "All your residences are up to date",
+      "allDoneDescription": "Thank you, the {year} annual update is complete. You can still edit a listing if needed.",
+      "backToDashboard": "Back to dashboard",
+      "loginModal": {
+        "title": "{year} annual update of your residences",
+        "description": "Rents are reassessed in January. Please confirm the {year} rents and complete the key information of each of your residences.",
+        "later": "Later",
+        "update": "Update my residences"
+      },
       "breadcrumbDashboard": "Dashboard",
       "breadcrumbCurrent": "{year} annual update",
       "title": "Annual update of your residences",

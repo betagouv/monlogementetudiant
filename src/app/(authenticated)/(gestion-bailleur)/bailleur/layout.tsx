@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
+import { AnnualUpdateLoginModal } from '~/components/bailleur/annual-update/annual-update-login-modal'
 import { ContactModePromoBanner } from '~/components/bailleur/contact-mode-promo-banner'
 import { PlacementSurveyLoginModal } from '~/components/bailleur/placement-survey/placement-survey-login-modal'
 import { ScholarshipSurveyLoginModal } from '~/components/bailleur/scholarship-survey/scholarship-survey-login-modal'
@@ -8,6 +9,7 @@ import { ImpersonationBanner } from '~/components/impersonation/impersonation-ba
 import { CommonFooter } from '~/components/ui/footer/footer'
 import { WorkspaceHeaderComponent } from '~/components/ui/header/workspace-header'
 import { canAccessOwnerSpace } from '~/lib/roles'
+import { ANNUAL_UPDATE_YEAR, isAnnualUpdatePendingForUser } from '~/server/annual-update/service'
 import { getAccommodationScope } from '~/server/bailleur/accommodation-scope'
 import { hasPermission } from '~/server/bailleur/permissions'
 import { isPlacementSurveyPendingForUser, PLACEMENT_SURVEY_SCHOOL_YEAR } from '~/server/placement-survey/service'
@@ -66,6 +68,12 @@ export default async function WorkspaceLayout({
   const showPlacementSurveyModal = !!surveyOwnerId && !!surveyScope && (await isPlacementSurveyPendingForUser(surveyOwnerId, surveyScope))
   const showScholarshipSurveyModal =
     !showPlacementSurveyModal && !!surveyOwnerId && !!surveyScope && (await isSurveyPendingForUser(surveyOwnerId, surveyScope))
+  const showAnnualUpdateModal =
+    !showPlacementSurveyModal &&
+    !showScholarshipSurveyModal &&
+    !!surveyOwnerId &&
+    !!surveyScope &&
+    (await isAnnualUpdatePendingForUser(surveyOwnerId, surveyScope))
 
   return (
     <>
@@ -75,6 +83,7 @@ export default async function WorkspaceLayout({
       <main className={styles.container}>{children}</main>
       {showPlacementSurveyModal && <PlacementSurveyLoginModal schoolYear={PLACEMENT_SURVEY_SCHOOL_YEAR} />}
       {showScholarshipSurveyModal && <ScholarshipSurveyLoginModal schoolYear={SCHOLARSHIP_SURVEY_SCHOOL_YEAR} />}
+      {showAnnualUpdateModal && <AnnualUpdateLoginModal year={ANNUAL_UPDATE_YEAR} />}
       <CommonFooter />
     </>
   )

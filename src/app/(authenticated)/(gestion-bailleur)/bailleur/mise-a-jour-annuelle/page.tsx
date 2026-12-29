@@ -1,3 +1,4 @@
+import Alert from '@codegouvfr/react-dsfr/Alert'
 import Badge from '@codegouvfr/react-dsfr/Badge'
 import Breadcrumb from '@codegouvfr/react-dsfr/Breadcrumb'
 import Button from '@codegouvfr/react-dsfr/Button'
@@ -6,6 +7,7 @@ import Tag from '@codegouvfr/react-dsfr/Tag'
 import clsx from 'clsx'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
+import { AnnualUpdateProgress } from '~/components/bailleur/annual-update/annual-update-progress'
 import {
   ANNUAL_UPDATE_YEAR,
   getOwnerAnnualUpdateResidences,
@@ -35,6 +37,7 @@ export default async function AnnualUpdatePage({ searchParams }: PageProps) {
   ])
   const summary = summarizeAnnualUpdate(residences)
   const year = ANNUAL_UPDATE_YEAR
+  const allDone = summary.total > 0 && summary.upToDate === summary.total
 
   return (
     <div className="fr-container fr-pb-12w">
@@ -52,6 +55,22 @@ export default async function AnnualUpdatePage({ searchParams }: PageProps) {
         </div>
       </div>
 
+      {allDone && (
+        <Alert
+          className="fr-mb-4w"
+          severity="success"
+          title={t('allDoneTitle')}
+          description={
+            <>
+              <p className="fr-mb-2w">{t('allDoneDescription', { year })}</p>
+              <Button priority="secondary" size="small" linkProps={{ href: buildHref('/bailleur/tableau-de-bord', awaitedSearchParams) }}>
+                {t('backToDashboard')}
+              </Button>
+            </>
+          }
+        />
+      )}
+
       <div className={clsx('fr-p-3w fr-p-md-6w', styles.card)}>
         <div
           className={clsx(
@@ -60,15 +79,25 @@ export default async function AnnualUpdatePage({ searchParams }: PageProps) {
           )}
         >
           <h2 className="fr-h5 fr-mb-0">{t('residencesTitle')}</h2>
-          <p className="fr-text--sm fr-text-mention--grey fr-mb-0">{t('progress', { upToDate: summary.upToDate, total: summary.total })}</p>
+          {summary.total > 0 && !allDone && (
+            <Button linkProps={{ href: buildHref('/bailleur/mise-a-jour-annuelle/suivante', awaitedSearchParams) }}>
+              {t(summary.upToDate > 0 ? 'resume' : 'start')}
+            </Button>
+          )}
         </div>
+
+        {summary.total > 0 && (
+          <div className="fr-pt-3w">
+            <AnnualUpdateProgress upToDate={summary.upToDate} total={summary.total} />
+          </div>
+        )}
 
         {residences.length === 0 && <p className="fr-pt-3w fr-mb-0">{t('noResidences')}</p>}
 
         <ul className={styles.list}>
           {residences.map((residence) => {
             const upToDate = isResidenceUpToDate(residence)
-            const href = buildHref(`/bailleur/residences/${residence.slug}`, awaitedSearchParams)
+            const href = buildHref(`/bailleur/mise-a-jour-annuelle/residence/${residence.slug}`, awaitedSearchParams)
             return (
               <li key={residence.id} className={clsx('fr-grid-row fr-grid-row--middle fr-py-3w', styles.separator)}>
                 <div className="fr-col-12 fr-col-md-4 fr-mb-2w fr-mb-md-0">
