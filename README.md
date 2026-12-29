@@ -78,13 +78,21 @@ Comptes créés (mot de passe `Mot-de-passe-e2e-123`) :
 
 | Rôle | E-mail | Connexion |
 |---|---|---|
-| Admin | `admin@seed.mle.local` | lien magique (affiché dans la console de `pnpm dev`) |
-| Admin référent (suit 2 bailleurs) | `admin-referent@seed.mle.local` | lien magique |
-| Bailleur « Habitat Démo » (mode contact) | `bailleur@seed.mle.local` | lien magique |
+| Admin | `admin@seed.mle.local` | ProConnect (voir ci-dessous) |
+| Admin référent (suit 2 bailleurs) | `admin-referent@seed.mle.local` | ProConnect |
+| Bailleur « Habitat Démo » (mode contact) | `bailleur@seed.mle.local` | lien magique (affiché dans la console de `pnpm dev`) |
 | Gestionnaire Habitat Démo (limité à Villeurbanne) | `gestionnaire@seed.mle.local` | lien magique |
 | Bailleur « Études & Logis Démo » (DossierFacile) | `bailleur-dossierfacile@seed.mle.local` | lien magique |
 | Bailleur « Campus Horizon Démo » (sans contact) | `bailleur-sans-contact@seed.mle.local` | lien magique |
 | Étudiant (favoris, alerte, simulations, objectifs) | `etudiant@seed.mle.local` | e-mail + mot de passe |
+
+**Connexion à l'administration** : uniquement par ProConnect (`/administration/se-connecter`), pour un compte
+`role = 'admin'` déjà présent en base dont l'adresse est celle de l'identité ProConnect ; aucun compte n'est créé
+à la connexion, et toute autre voie (lien magique, code, mot de passe) est refusée à un administrateur. En local,
+renseigner `PROCONNECT_CLIENT_ID`, `PROCONNECT_CLIENT_SECRET` et `PROCONNECT_ISSUER` (environnement d'intégration)
+et donner à un compte admin l'adresse de son identité de test. Sans ces variables, l'administration est
+inaccessible. À déclarer côté ProConnect : l'URL de retour `<BASE_URL>/api/auth/callback/proconnect` et l'URL de
+déconnexion `<BASE_URL>/`. Les tests e2e posent la session admin directement en base (`signInAsAdmin`).
 
 Le seed e2e (`pnpm e2e:seed`, lancé par `pnpm test:e2e`) utilise le même jeu de données sur la base `mle_e2e`.
 Toute modification du seed doit donc passer `pnpm test:e2e`. Les données propres à un test restent créées dans
@@ -703,6 +711,7 @@ Tâches Graphile du worker (`src/server/jobs/tasks/`) :
 ```bash
 pnpm cli expire-alerts --dry-run --verbose
 pnpm cli expire-alerts
+pnpm cli expire-alerts --force --verbose   # recette : agit aussi hors production
 ```
 
 Cycle de vie d'une alerte, piloté par la date de référence `renewed_at` (initialisée à la création, réinitialisée à chaque **édition de critères** dans l'espace étudiant — qui renvoie aussi le template 43 de confirmation) :
@@ -712,7 +721,7 @@ Cycle de vie d'une alerte, piloté par la date de référence `renewed_at` (init
 
 À jouer en cron **quotidien** (`0 6 * * *`). Suivi dans `import_job` (type `alert-expiration`, visible dans l'admin « Tâches planifiées »).
 
-> **Garde-fou anti-spam** : double verrou. La commande `return` hors production (comme `send-alert-batch`), et `sendAlertExpiryReminderEmail` / `sendAlertDeactivationEmail` refusent aussi d'envoyer hors `NEXT_PUBLIC_APP_ENV === 'production'`. En dev/staging : aucune relance, aucune désactivation, aucun mail.
+> **Garde-fou anti-spam** : double verrou. La commande `return` hors production (comme `send-alert-batch`), et `sendAlertExpiryReminderEmail` / `sendAlertDeactivationEmail` refusent aussi d'envoyer hors `NEXT_PUBLIC_APP_ENV === 'production'`. En dev/staging : aucune relance, aucune désactivation, aucun mail. Exception pour la recette : `--force` lève les deux verrous (les mails partent alors vers le Mailpit de la QA, comme tout envoi hors production).
 
 Variables d'env requises : `DATABASE_URL`, `BREVO_API_KEY`, `BREVO_TEMPLATE_ALERT_EXPIRY_REMINDER`, `BREVO_TEMPLATE_ALERT_DEACTIVATION`.
 
@@ -1012,6 +1021,7 @@ Au démarrage, le worker attend que toutes les migrations Drizzle du dépôt soi
 | `0 7 * * *` | `expire-alerts` | Tous les jours à 7h |
 | `0 7 * * *` | `send-contact-digest` | Tous les jours à 7h |
 | `0 7 * * *` | `send-goal-reminders` | Tous les jours à 7h |
+| `0 7 * * *` | `send-outcome-surveys` | Tous les jours à 7h |
 | `0 8 * * *` | `detect-alert-jobs` | Tous les jours à 8h |
 | `0 6 * * *` | `check-applications-inactivity` | Tous les jours à 6h |
 | `30 6 * * *` | `reset-stale-availability` | Tous les jours à 6h30 |

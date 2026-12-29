@@ -4,6 +4,7 @@ import Button from '@codegouvfr/react-dsfr/Button'
 import Tag from '@codegouvfr/react-dsfr/Tag'
 import { zodResolver } from '@hookform/resolvers/zod'
 import clsx from 'clsx'
+import { useRouter } from 'next/navigation'
 import { useFormatter, useTranslations } from 'next-intl'
 import { type ReactNode, useMemo, useRef } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
@@ -31,14 +32,19 @@ import styles from './update-residence-form.module.css'
 export const UpdateResidenceForm = ({
   accommodation,
   annualUpdateAlert,
+  saveLabel,
+  afterSaveHref,
 }: {
   accommodation: TAccomodationMy
   annualUpdateAlert?: ReactNode
+  saveLabel?: string
+  afterSaveHref?: string
 }) => {
   const t = useTranslations('bailleur.residences.details.form')
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZUpdateResidenceForm(tSchemas), [tSchemas])
   const format = useFormatter()
+  const router = useRouter()
   const { city } = accommodation
   const redirectUri = `/trouver-un-logement-etudiant/ville/${encodeURIComponent(city)}/${accommodation.slug}`
 
@@ -101,11 +107,16 @@ export const UpdateResidenceForm = ({
     trackEvent({ category: 'Espace Gestionnaire', action: 'mise a jour residence', name: accommodation.slug })
   }
 
+  const onSave = async (data: TUpdateResidence) => {
+    await onSubmit(data)
+    if (afterSaveHref) router.push(afterSaveHref)
+  }
+
   return (
     <FormProvider {...form}>
       {/* noValidate : la validation est assurée par Zod/RHF. La validation native du navigateur
           court-circuiterait le resolver et remplacerait les messages DSFR par ses propres bulles. */}
-      <form ref={formRef} onSubmit={form.handleSubmit(onSubmit, onInvalid)} noValidate>
+      <form ref={formRef} onSubmit={form.handleSubmit(onSave, onInvalid)} noValidate>
         <div className="fr-flex fr-direction-row fr-justify-content-space-between fr-align-items-md-center fr-flex-gap-4v">
           <div className="fr-flex fr-flex-gap-2v fr-align-items-center">
             <h1 className="fr-mb-0">{accommodation.name}</h1>
@@ -134,7 +145,7 @@ export const UpdateResidenceForm = ({
             <ResidencePhone className="fr-border-top fr-mt-4w" />
             <div className="fr-flex fr-flex-gap-4v fr-justify-content-center fr-p-2w fr-p-md-4w">
               <Button type="submit" iconId="ri-save-line" disabled={updateMutation.isPending}>
-                {t('save')}
+                {saveLabel ?? t('save')}
               </Button>
               <Button
                 priority="secondary"

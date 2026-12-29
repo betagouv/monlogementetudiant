@@ -13,7 +13,7 @@ import { trackEvent } from '~/lib/tracking'
 import { createZMagicLinkSignInForm, TMagicLinkSignInForm } from '~/schemas/magic-link-sign-in/magic-link-sign-in'
 import { sendMagicLink } from './actions'
 
-export const MagicLinkSignInForm: FC<{ callbackURL?: string; type?: 'owner' | 'admin' }> = ({ callbackURL, type = 'owner' }) => {
+export const MagicLinkSignInForm: FC<{ callbackURL?: string }> = ({ callbackURL }) => {
   const t = useTranslations('login')
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZMagicLinkSignInForm(tSchemas), [tSchemas])
@@ -29,7 +29,7 @@ export const MagicLinkSignInForm: FC<{ callbackURL?: string; type?: 'owner' | 'a
   const onSubmit = async () => {
     const { email } = getValues()
     try {
-      await sendMagicLink(email, type, callbackURL)
+      await sendMagicLink(email, callbackURL)
       trackEvent({ category: 'Authentification', action: 'connexion gestionnaire', name: 'succes' })
       createToast({
         priority: 'success',

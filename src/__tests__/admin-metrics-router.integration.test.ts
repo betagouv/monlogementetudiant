@@ -89,8 +89,8 @@ describe('GET /api/admin/metriques/export', () => {
       'moderation',
       'gestionnaire;segment;recus;boursiers;a_traiter;traites;jamais_traites;part_jamais_traites;contactes;part_contactes;delai_moyen_jours;alertes;suspensions',
     ],
-    ['tension-marche', 'ville;disponibles;total_renseigne;total_publie;tension;couverture'],
-    ['zones-detendues', 'ville;recherches;residences_ouvertes;sans_contact;part_sans_contact'],
+    ['tension-marche', 'ville;recherches;disponibles;total_renseigne;total_publie;tension;couverture'],
+    ['zones-detendues', 'ville;recherches;tension;residences_ouvertes;sans_contact;part_sans_contact'],
   ])('exporte %s par mois', async (item, expected) => {
     mockSession.current = { user: { role: 'admin' } }
     const response = await GET(exportRequest({ item, month: '2026-02' }))

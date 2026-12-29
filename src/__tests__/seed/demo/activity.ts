@@ -13,9 +13,11 @@
  * Chaque changement de statut est tracé dans `activity_log` (`contact.status_updated`), comme le fait
  * le routeur bailleur : c'est la source des délais de traitement des métriques admin.
  */
+import { CONTACT_DEACTIVATION_REASONS, EContactDeactivationReason } from '../../../enums/contact-deactivation-reason'
 import { DF_COLUMNS, EContactStatus } from '../../../enums/contact-status'
 import { ELoginAttemptStatus } from '../../../enums/login-attempt-status'
 import { EReminderType } from '../../../enums/reminder-email'
+import { ESearchOutcomeAnswer, ESearchOutcomeSource, SEARCH_OUTCOME_ANSWERS } from '../../../enums/search-outcome'
 import { EXPENSE_TYPES, INCOME_TYPES, type TBudgetSimulation } from '../../../schemas/budget-simulation'
 import type { TImportJobType } from '../../../schemas/import-jobs'
 import type { InactivityReason } from '../../../server/bailleur/inactivity-rules'
@@ -37,6 +39,7 @@ import {
   importJobs,
   keyInfoSnapshots,
   loginAttempts,
+  ownerContactDeactivationReasons,
   ownerFeedback,
   placementSurveyAnswers,
   placementSurveyOwners,
@@ -48,6 +51,7 @@ import {
   studentAlerts,
   studentGoalLists,
   studentGoals,
+  studentSearchOutcomes,
   supportTickets,
   trackingEvents,
   user,
@@ -215,6 +219,18 @@ function buildStatusHistory(
   return { reviewedAt, contactedAt, logs }
 }
 
+function buildOutcomeSurvey(random: Random, clock: Clock, status: EContactStatus, contactedAt: Date | null) {
+  const empty = { outcomeSurveySentAt: null, studentHousingObtained: null, studentAnsweredAt: null }
+  const decided = status === EContactStatus.LOGEMENT_ATTRIBUE || status === EContactStatus.NON_RETENU
+  if (!contactedAt || (status !== EContactStatus.CONTACTE && !decided)) return empty
+  if (decided && !random.chance(0.2)) return empty
+  const sentAt = new Date(contactedAt.getTime() + 7 * 86_400_000)
+  if (sentAt >= clock.now || random.chance(0.15)) return empty
+  if (random.chance(0.45)) return { ...empty, outcomeSurveySentAt: sentAt }
+  const answeredAt = new Date(Math.min(clock.now.getTime(), sentAt.getTime() + random.int(1, 72) * 3_600_000))
+  return { outcomeSurveySentAt: sentAt, studentHousingObtained: random.chance(0.6), studentAnsweredAt: answeredAt }
+}
+
 async function seedContactRequests(db: Db, ref: DemoReferential, students: Student[], random: Random, clock: Clock) {
   const owner = ref.owners.contacts
   const residences = ref.residences.filter((r) => r.ownerId === owner.id && r.published)
@@ -281,6 +297,7 @@ async function seedContactRequests(db: Db, ref: DemoReferential, students: Stude
       status: final,
       reviewedAt: history.reviewedAt,
       contactedAt: history.contactedAt,
+      ...buildOutcomeSurvey(random, clock, final, history.contactedAt),
       createdAt,
       updatedAt: history.logs.at(-1)?.createdAt ?? createdAt,
     })
@@ -425,6 +442,26 @@ async function seedStudentSpace(db: Db, ref: DemoReferential, students: Student[
     })
   }
   await db.insert(studentAlerts).values(alerts)
+
+  // Issue de la recherche : une partie des étudiants alertés a répondu depuis un des deux e-mails.
+  const outcomes: (typeof studentSearchOutcomes.$inferInsert)[] = [
+    {
+      userId: null,
+      answer: ESearchOutcomeAnswer.FOUND_ELSEWHERE,
+      source: ESearchOutcomeSource.DEACTIVATION,
+      answeredAt: clock.daysAgo(150),
+    },
+  ]
+  const respondents = [...new Set(alerts.map((alert) => alert.userId))].slice(0, 10)
+  respondents.forEach((userId, index) => {
+    outcomes.push({
+      userId,
+      answer: SEARCH_OUTCOME_ANSWERS[index % SEARCH_OUTCOME_ANSWERS.length] ?? ESearchOutcomeAnswer.STILL_SEARCHING,
+      source: index % 3 === 0 ? ESearchOutcomeSource.DEACTIVATION : ESearchOutcomeSource.EXPIRY_REMINDER,
+      answeredAt: clock.daysAgo(random.int(0, 90)),
+    })
+  })
+  await db.insert(studentSearchOutcomes).values(outcomes)
 
   // Simulations d'aides et de budget. Un tiers des étudiants a plusieurs versions (historique) ; la ville
   // est parfois saisie sans l'autocomplétion (casse, tirets) pour exercer le regroupement par ville.
@@ -659,6 +696,43 @@ async function seedOwnerSide(db: Db, ref: DemoReferential, random: Random, clock
     }
   }
   await insertInBatches(logs, (chunk) => db.insert(activityLog).values(chunk))
+
+  // Motifs de désactivation du parcours contact : Campus Horizon l'a coupé deux fois, Habitat Démo une
+  // fois (deux administrateurs ont répondu différemment), plus une réponse dont le compte a disparu.
+  const firstDeactivation = clock.daysAgo(120)
+  const secondDeactivation = clock.daysAgo(20)
+  const habitatDeactivation = clock.daysAgo(60)
+  const reasons: (typeof ownerContactDeactivationReasons.$inferInsert)[] = [
+    {
+      ownerId: ref.owners.none.id,
+      userId: ref.owners.none.managerIds[0],
+      reason: EContactDeactivationReason.TOO_MANY_REQUESTS,
+      deactivatedAt: firstDeactivation,
+      answeredAt: clock.daysAgo(119),
+    },
+    {
+      ownerId: ref.owners.none.id,
+      userId: ref.owners.none.managerIds[0],
+      reason: EContactDeactivationReason.NO_AVAILABILITY,
+      deactivatedAt: secondDeactivation,
+      answeredAt: clock.daysAgo(20),
+    },
+    {
+      ownerId: ref.owners.none.id,
+      userId: null,
+      reason: EContactDeactivationReason.OTHER_CHANNEL,
+      deactivatedAt: firstDeactivation,
+      answeredAt: clock.daysAgo(110),
+    },
+    ...ref.owners.contacts.managerIds.map((userId, index) => ({
+      ownerId: ref.owners.contacts.id,
+      userId,
+      reason: CONTACT_DEACTIVATION_REASONS[index % CONTACT_DEACTIVATION_REASONS.length] ?? EContactDeactivationReason.OTHER_CHANNEL,
+      deactivatedAt: habitatDeactivation,
+      answeredAt: clock.daysAgo(59 - index * 3),
+    })),
+  ]
+  await db.insert(ownerContactDeactivationReasons).values(reasons)
 
   // Enquête boursiers : réponses d'Habitat Démo (enquête complétée).
   const surveyed = ref.residences.filter((r) => r.ownerId === ref.owners.contacts.id && r.published)

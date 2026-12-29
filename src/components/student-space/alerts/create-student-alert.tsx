@@ -6,22 +6,25 @@ import { createModal } from '@codegouvfr/react-dsfr/Modal'
 import { zodResolver } from '@hookform/resolvers/zod'
 import clsx from 'clsx'
 import { useTranslations } from 'next-intl'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { StudentAlertLocation } from '~/components/student-space/alerts/student-alert-location'
 import { Range } from '~/components/ui/range'
 import { ToggleSwitch } from '~/components/ui/toggle-switch'
 import { useCreateAlert } from '~/hooks/use-create-alert'
+import { useDsfrModalIsBound } from '~/hooks/use-dsfr-modal-is-bound'
 import { trackEvent } from '~/lib/tracking'
 import { createZCreateAlertRequest, type TCreateAlertRequest } from '~/schemas/alerts/create-alert'
 import styles from './student-alerts.module.css'
 
+const createStudentAlertModalId = 'create-alert-modal'
+
 export const createStudentAlertModal = createModal({
-  id: 'create-alert-modal',
+  id: createStudentAlertModalId,
   isOpenedByDefault: false,
 })
 
-export const CreateStudentAlert = () => {
+export const CreateStudentAlert = ({ prefillCity }: { prefillCity?: { id: number; name: string } }) => {
   const t = useTranslations('student.alerts')
   const tSchemas = useTranslations('schemas')
   const schema = useMemo(() => createZCreateAlertRequest(tSchemas), [tSchemas])
@@ -30,12 +33,22 @@ export const CreateStudentAlert = () => {
   const form = useForm<TCreateAlertRequest>({
     resolver: zodResolver(schema),
     defaultValues: {
-      name: '',
+      name: prefillCity?.name ?? '',
+      cityId: prefillCity?.id,
       maxPrice: 1000,
       hasColiving: false,
       isAccessible: false,
     },
   })
+  const isBound = useDsfrModalIsBound(createStudentAlertModalId)
+  const [autoOpened, setAutoOpened] = useState(false)
+
+  useEffect(() => {
+    if (prefillCity && isBound && !autoOpened) {
+      setAutoOpened(true)
+      createStudentAlertModal.open()
+    }
+  }, [prefillCity, isBound, autoOpened])
 
   const handleCancel = () => {
     form.reset()
@@ -79,7 +92,10 @@ export const CreateStudentAlert = () => {
                 ...form.register('name'),
               }}
             />
-            <StudentAlertLocation error={form.formState.errors.cityId?.message || form.formState.errors.departmentId?.message} />
+            <StudentAlertLocation
+              error={form.formState.errors.cityId?.message || form.formState.errors.departmentId?.message}
+              initialLocation={prefillCity?.name}
+            />
 
             <Range
               label={t('maxPriceLabel')}

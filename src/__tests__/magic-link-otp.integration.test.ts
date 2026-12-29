@@ -63,7 +63,7 @@ const scannerOpens = async (bufferUrl: string) => {
 async function requestLink(id: string) {
   const email = `${id}@bailleur.fr`
   await createUser({ id, name: 'Gestionnaire', email, role: 'owner' })
-  await sendMagicLink(email, 'owner', '/bailleur/tableau-de-bord')
+  await sendMagicLink(email, '/bailleur/tableau-de-bord')
   return sentEmails.at(-1)!
 }
 
@@ -199,7 +199,7 @@ describe('connexion gestionnaire : code de secours quand un scanner a consommé 
 
   it('ne garde valable que le dernier code envoyé', async () => {
     const first = await requestLink('otp-renvoi')
-    await sendMagicLink(first.email, 'owner', '/bailleur/tableau-de-bord')
+    await sendMagicLink(first.email, '/bailleur/tableau-de-bord')
     const second = sentEmails.at(-1)!
 
     if (first.otp !== second.otp) {
@@ -211,7 +211,7 @@ describe('connexion gestionnaire : code de secours quand un scanner a consommé 
   it('plafonne à 3 envois par email sur 10 minutes, sans le signaler', async () => {
     const { email } = await requestLink('otp-plafond')
     for (let i = 0; i < 3; i++) {
-      expect(await sendMagicLink(email, 'owner', '/bailleur/tableau-de-bord')).toEqual({ success: true })
+      expect(await sendMagicLink(email, '/bailleur/tableau-de-bord')).toEqual({ success: true })
     }
 
     expect(sentEmails).toHaveLength(3)

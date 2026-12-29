@@ -1,4 +1,5 @@
 import { and, asc, eq, ne } from 'drizzle-orm'
+import { buildContactDeactivationReasonUrls } from '~/server/bailleur/contact-deactivation-reason'
 import { inReceptionList } from '~/server/bailleur/reception-list'
 import { residenceLabel } from '~/server/bailleur/residence-label'
 import { db } from '~/server/db'
@@ -17,6 +18,7 @@ import {
   sendContactRequestNotRetainedEmail,
   sendContactResidencesUpdatedEmail,
 } from '~/server/services/brevo'
+import { buildStudentRelaunchLinks } from '~/utils/student-relaunch-links'
 
 export type ManagedResidences = { mode: 'all' | 'restricted'; residences: Array<{ id: number; name: string; cityName: string | null }> }
 
@@ -92,14 +94,14 @@ export async function notifyApplicationsManagementGranted({
 async function readOwnerAdministrators(ownerId: number) {
   return db.query.user.findMany({
     where: and(eq(user.ownerId, ownerId), eq(user.role, 'owner'), eq(user.bailleurRole, 'administrator'), eq(user.banned, false)),
-    columns: { email: true },
+    columns: { id: true, email: true },
   })
 }
 
-async function notifyOwnerAdministrators(owner: OwnerRef, label: string, send: (email: string) => Promise<void>) {
+async function notifyOwnerAdministrators(owner: OwnerRef, label: string, send: (email: string, userId: string) => Promise<void>) {
   try {
     const administrators = await readOwnerAdministrators(owner.id)
-    const results = await Promise.allSettled(administrators.map((admin) => send(admin.email)))
+    const results = await Promise.allSettled(administrators.map((admin) => send(admin.email, admin.id)))
     for (const result of results) {
       if (result.status === 'rejected') console.error(`Erreur envoi email ${label}`, result.reason)
     }
@@ -115,8 +117,12 @@ export async function notifyContactModeActivated({ owner }: { owner: OwnerRef })
 }
 
 export async function notifyContactModeDeactivated({ owner }: { owner: OwnerRef }) {
-  await notifyOwnerAdministrators(owner, 'désactivation du parcours contact', (email) =>
-    sendContactModeDeactivatedEmail(email, { ownerName: owner.name }),
+  const deactivatedAt = new Date()
+  await notifyOwnerAdministrators(owner, 'désactivation du parcours contact', (email, userId) =>
+    sendContactModeDeactivatedEmail(email, {
+      ownerName: owner.name,
+      ...buildContactDeactivationReasonUrls({ ownerId: owner.id, userId, deactivatedAt }),
+    }),
   )
 }
 
@@ -158,7 +164,7 @@ export async function notifyContactResidencesUpdated({
 export async function notifyContactRequestNotRetained({ email, accommodationId }: { email: string; accommodationId: number }) {
   try {
     const [residence] = await db
-      .select({ residenceName: accommodations.name, cityName: cities.name, ownerName: owners.name })
+      .select({ residenceName: accommodations.name, cityName: cities.name, citySlug: cities.slug, ownerName: owners.name })
       .from(accommodations)
       .leftJoin(
         accommodationAddresses,
@@ -174,6 +180,7 @@ export async function notifyContactRequestNotRetained({ email, accommodationId }
       residenceName: residence.residenceName,
       cityName: residence.cityName ?? '',
       ownerName: residence.ownerName ?? '',
+      ...buildStudentRelaunchLinks(env.BASE_URL, residence.citySlug),
     })
   } catch (err) {
     console.error('Erreur envoi email demande non retenue', err)

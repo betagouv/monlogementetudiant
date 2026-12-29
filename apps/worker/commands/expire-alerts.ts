@@ -7,11 +7,14 @@ import { expireStaleAlerts, sendExpiryReminders } from '~/server/services/alert-
 interface ExpireAlertsOptions {
   dryRun?: boolean
   verbose?: boolean
+  force?: boolean
 }
 
 export async function expireAlertsCommand(options: ExpireAlertsOptions): Promise<void> {
-  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !options.dryRun) {
-    console.info(`[${env.NEXT_PUBLIC_APP_ENV}] expire-alerts ignoré hors production (utilisez --dry-run pour simuler)`)
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !options.dryRun && !options.force) {
+    console.info(
+      `[${env.NEXT_PUBLIC_APP_ENV}] expire-alerts ignoré hors production (utilisez --dry-run pour simuler ou --force pour envoyer)`,
+    )
     return
   }
 
@@ -27,8 +30,16 @@ export async function expireAlertsCommand(options: ExpireAlertsOptions): Promise
   }
 
   try {
-    const { reminded } = await sendExpiryReminders({ dryRun: options.dryRun, verbose: options.verbose })
-    const { deactivated } = await expireStaleAlerts({ dryRun: options.dryRun, verbose: options.verbose })
+    const { reminded } = await sendExpiryReminders({
+      dryRun: options.dryRun,
+      verbose: options.verbose,
+      sendOutsideProduction: options.force,
+    })
+    const { deactivated } = await expireStaleAlerts({
+      dryRun: options.dryRun,
+      verbose: options.verbose,
+      sendOutsideProduction: options.force,
+    })
 
     if (options.dryRun) {
       console.log(`\n  [dry-run] ${reminded} relance(s) auraient été envoyées`)

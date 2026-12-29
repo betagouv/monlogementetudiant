@@ -1,26 +1,31 @@
 import clsx from 'clsx'
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import { getTranslations } from 'next-intl/server'
-import { MagicLinkSignInForm } from '~/components/magic-link-sign-in/magic-link-sign-in'
+import { ProConnectSignIn } from '~/components/administration/proconnect-sign-in'
 import background from '~/images/connexion.svg'
 import authStyles from '../../auth.module.css'
 
-export const metadata = {
-  title: 'Connexion Administration',
-  robots: { index: false, follow: false },
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('login.admin')
+  return { title: t('metaTitle'), robots: { index: false, follow: false } }
 }
 
-export default async function AdminLoginPage() {
-  const t = await getTranslations('login')
+interface AdminLoginPageProps {
+  searchParams: Promise<{ error?: string }>
+}
+
+export default async function AdminLoginPage({ searchParams }: AdminLoginPageProps) {
+  const [{ error }, t] = await Promise.all([searchParams, getTranslations('login.admin')])
   return (
     <>
       <div className={authStyles.imageContainer}>
         <Image className={authStyles.image} src={background} alt="" priority quality={100} />
       </div>
       <div className={clsx(authStyles.container, 'fr-container')}>
-        <h1>Se connecter à l'Espace Administration</h1>
-        <p>{t('requiredFieldsNotice')}</p>
-        <MagicLinkSignInForm callbackURL="/administration/tableau-de-bord" type="admin" />
+        <h1>{t('title')}</h1>
+        <p>{t('description')}</p>
+        <ProConnectSignIn hasError={Boolean(error)} />
       </div>
     </>
   )

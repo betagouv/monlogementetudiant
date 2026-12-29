@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { EReminderType, REASON_TAGS, REMINDER_TAGS } from '~/enums/reminder-email'
+import type { TContactDeactivationReasonUrls } from '~/server/bailleur/contact-deactivation-reason'
 import type { InactivityReason } from '~/server/bailleur/inactivity-rules'
 import { env } from '~/server/env'
+import type { TSearchOutcomeUrls } from '~/server/student/search-outcome'
 import { formatLongDay } from '~/utils/formatDate'
 import { maskEmail } from '~/utils/mask-email'
 import { redirectEmail } from '~/utils/redirect-email'
@@ -215,7 +217,7 @@ export async function sendApplicationsSuspendedEmail(
 
 export async function sendContactRequestNotRetainedEmail(
   email: string,
-  params: { residenceName: string; cityName: string; ownerName: string },
+  params: { residenceName: string; cityName: string; ownerName: string; searchUrl: string; alertUrl: string },
   { force = false }: { force?: boolean } = {},
 ): Promise<void> {
   // Email adressé à un étudiant : jamais d'envoi depuis un environnement de dev/recette,
@@ -232,6 +234,30 @@ export async function sendContactRequestNotRetainedEmail(
       RESIDENCE_NAME: params.residenceName,
       VILLE_NAME: params.cityName,
       OWNER_NAME: params.ownerName,
+      SEARCH_LINK: params.searchUrl,
+      ALERT_LINK: params.alertUrl,
+    },
+  })
+}
+
+export async function sendContactOutcomeSurveyEmail(
+  email: string,
+  params: { residenceName: string; cityName: string; ownerName: string; url: string },
+  { force = false }: { force?: boolean } = {},
+): Promise<void> {
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
+    console.info(`[${env.NEXT_PUBLIC_APP_ENV}] enquête d'attribution non envoyée à ${maskEmail(email)}`)
+    return
+  }
+
+  await sendTemplateEmail({
+    to: email,
+    templateId: env.BREVO_TEMPLATE_CONTACT_OUTCOME_SURVEY,
+    params: {
+      RESIDENCE_NAME: params.residenceName,
+      VILLE_NAME: params.cityName,
+      OWNER_NAME: params.ownerName,
+      LINK: params.url,
     },
   })
 }
@@ -244,11 +270,19 @@ export async function sendContactModeActivatedEmail(email: string, params: { own
   })
 }
 
-export async function sendContactModeDeactivatedEmail(email: string, params: { ownerName: string }): Promise<void> {
+export async function sendContactModeDeactivatedEmail(
+  email: string,
+  params: { ownerName: string } & TContactDeactivationReasonUrls,
+): Promise<void> {
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_CONTACT_MODE_DEACTIVATED,
-    params: { OWNER_NAME: params.ownerName },
+    params: {
+      OWNER_NAME: params.ownerName,
+      NO_AVAILABILITY_URL: params.noAvailabilityUrl,
+      TOO_MANY_REQUESTS_URL: params.tooManyRequestsUrl,
+      OTHER_CHANNEL_URL: params.otherChannelUrl,
+    },
   })
 }
 
@@ -528,8 +562,14 @@ export async function sendAlertCreationConfirmationEmail(
   }
 }
 
-export async function sendAlertExpiryReminderEmail(email: string, params: { alertName: string; alertsUrl: string }): Promise<void> {
-  if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
+type TAlertExpirationEmailParams = { alertName: string; alertsUrl: string } & TSearchOutcomeUrls
+
+export async function sendAlertExpiryReminderEmail(
+  email: string,
+  params: TAlertExpirationEmailParams,
+  { force = false }: { force?: boolean } = {},
+): Promise<void> {
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] relance de péremption non envoyée à ${maskEmail(email)}`)
     return
   }
@@ -537,12 +577,16 @@ export async function sendAlertExpiryReminderEmail(email: string, params: { aler
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_ALERT_EXPIRY_REMINDER,
-    params: { alertName: params.alertName, alertsUrl: params.alertsUrl },
+    params,
   })
 }
 
-export async function sendAlertDeactivationEmail(email: string, params: { alertName: string; alertsUrl: string }): Promise<void> {
-  if (env.NEXT_PUBLIC_APP_ENV !== 'production') {
+export async function sendAlertDeactivationEmail(
+  email: string,
+  params: TAlertExpirationEmailParams,
+  { force = false }: { force?: boolean } = {},
+): Promise<void> {
+  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
     console.info(`[${env.NEXT_PUBLIC_APP_ENV}] désactivation d'alerte non envoyée à ${maskEmail(email)}`)
     return
   }
@@ -550,7 +594,7 @@ export async function sendAlertDeactivationEmail(email: string, params: { alertN
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_ALERT_DEACTIVATION,
-    params: { alertName: params.alertName, alertsUrl: params.alertsUrl },
+    params,
   })
 }
 

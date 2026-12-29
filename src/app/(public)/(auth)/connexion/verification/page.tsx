@@ -64,7 +64,7 @@ export default async function VerificationBufferPage({ searchParams }: Verificat
     outcome.kind === 'otp' ? (
       <>
         <p>{outcome.isCodeExpired ? t('expiredDescription') : t('consumedDescription')}</p>
-        <OtpSignInForm email={outcome.email} role={outcome.role} callbackURL={outcome.callbackURL} isCodeExpired={outcome.isCodeExpired} />
+        <OtpSignInForm email={outcome.email} callbackURL={outcome.callbackURL} isCodeExpired={outcome.isCodeExpired} />
       </>
     ) : null
 

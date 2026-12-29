@@ -223,13 +223,13 @@ describe('sendMagicLink', () => {
     })
     stubBrevo([])
 
-    const result = await sendMagicLink('Unsub@bailleur.fr', 'owner')
+    const result = await sendMagicLink('Unsub@bailleur.fr')
 
     expect(result).toEqual({ success: true })
     expect(calls).toEqual(['DELETE unsub@bailleur.fr', 'signInMagicLink'])
   })
 
-  it('ne tente aucun déblocage pour une demande côté administration', async () => {
+  it('ne tente ni déblocage ni envoi pour un administrateur', async () => {
     await createUser({ id: 'adm', name: 'Admin', email: 'adm@bailleur.fr', role: 'admin' })
     await db.insert(brevoBlockedContacts).values({
       email: 'adm@bailleur.fr',
@@ -240,9 +240,9 @@ describe('sendMagicLink', () => {
     })
     stubBrevo([])
 
-    await sendMagicLink('adm@bailleur.fr', 'admin')
+    await sendMagicLink('adm@bailleur.fr')
 
-    expect(calls).toEqual(['signInMagicLink'])
+    expect(calls).toEqual([])
   })
 
   it('envoie le lien malgré un appel Brevo qui ne répond pas, et journalise une erreur', async () => {
@@ -264,7 +264,7 @@ describe('sendMagicLink', () => {
       ),
     )
 
-    await sendMagicLink('unsub@bailleur.fr', 'owner')
+    await sendMagicLink('unsub@bailleur.fr')
 
     expect(calls).toEqual(['signInMagicLink'])
     const [event] = await db.select().from(brevoUnblockEvents)
@@ -282,7 +282,7 @@ describe('sendMagicLink', () => {
     })
     stubBrevo([], () => 500)
 
-    await sendMagicLink('unsub@bailleur.fr', 'owner')
+    await sendMagicLink('unsub@bailleur.fr')
 
     expect(calls).toEqual(['DELETE unsub@bailleur.fr', 'signInMagicLink'])
   })

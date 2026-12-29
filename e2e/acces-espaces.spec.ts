@@ -3,10 +3,10 @@ import { createBailleur, createStudent, expect, signIn, test } from './fixtures'
 // Parcours : accès aux espaces connectés selon le rôle.
 
 test.describe('Accès aux espaces connectés', () => {
-  test("refuse l'espace étudiant à un visiteur non connecté", async ({ page }) => {
-    const response = await page.goto('/mon-espace/tableau-de-bord')
+  test("redirige un visiteur non connecté de l'espace étudiant vers la connexion", async ({ page }) => {
+    await page.goto('/mon-espace/alertes?ville=lyon')
 
-    expect(response?.status()).toBe(404)
+    await expect(page).toHaveURL(/\/se-connecter\?callbackUrl=%2Fmon-espace%2Falertes%3Fville%3Dlyon/)
   })
 
   test("ouvre l'espace étudiant à un étudiant connecté", async ({ page }) => {

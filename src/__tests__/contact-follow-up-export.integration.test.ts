@@ -238,6 +238,26 @@ describe('GET /api/admin/residences/suivi-coordonnees/export', () => {
     expect([row['Attribution : oui'], row['Attribution : non'], row['Attribution : non renseigné']]).toEqual(['1', '1', '2'])
   })
 
+  it('comble les attributions non renseignées avec la réponse de l’étudiant, sans primer sur le gestionnaire', async () => {
+    const owner = await createOwner({ name: 'Bailleur Enquête', slug: 'bailleur-enquete-export' })
+    const residence = await createAccommodation({ name: 'Résidence Enquête', slug: 'residence-enquete-export', ownerId: owner.id })
+    const base = { accommodationId: residence.id, confirmedAt: daysAgo(12), createdAt: daysAgo(12), contactedAt: daysAgo(9) }
+    await getTestDb()
+      .insert(contactRequests)
+      .values([
+        { ...base, email: 'oui@x.fr', status: EContactStatus.CONTACTE, studentHousingObtained: true },
+        { ...base, email: 'non@x.fr', status: EContactStatus.CONTACTE, studentHousingObtained: false },
+        { ...base, email: 'nr@x.fr', status: EContactStatus.CONTACTE },
+        { ...base, email: 'attribue@x.fr', status: EContactStatus.LOGEMENT_ATTRIBUE, studentHousingObtained: false },
+        { ...base, email: 'refuse@x.fr', status: EContactStatus.NON_RETENU, studentHousingObtained: true },
+      ])
+
+    const rows = await readCsv(await GET())
+    const row = rows.find((item) => item['Résidence'] === 'Résidence Enquête')!
+
+    expect([row['Attribution : oui'], row['Attribution : non'], row['Attribution : non renseigné']]).toEqual(['2', '2', '1'])
+  })
+
   it('indique la ville, le nombre de logements disponibles et la dernière mise à jour de la disponibilité', async () => {
     const db = getTestDb()
     const academy = await createAcademy({ name: 'Académie Suivi Ville' })

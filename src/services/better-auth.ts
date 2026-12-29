@@ -1,16 +1,15 @@
 import { apiKey } from '@better-auth/api-key'
 import * as Sentry from '@sentry/nextjs'
-import { type BetterAuthOptions, betterAuth } from 'better-auth'
+import { BASE_ERROR_CODES, type BetterAuthOptions, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
-import { admin, emailOTP, magicLink } from 'better-auth/plugins'
-import { eq } from 'drizzle-orm'
+import { admin, emailOTP, genericOAuth, magicLink } from 'better-auth/plugins'
+import { and, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { cache } from 'react'
 import type { EOwnerContactMode } from '~/enums/owner-contact-mode'
 import { LOGIN_OTP_ALLOWED_ATTEMPTS, LOGIN_OTP_LENGTH } from '~/lib/login-otp'
-import { canAccessOwnerSpace } from '~/lib/roles'
 import { linkGuestContactRequestsSafely } from '~/server/contacts/link-guest-requests'
 import { getClientIp, hashIp } from '~/server/contacts/rate-limit'
 import { db } from '~/server/db'
@@ -28,6 +27,7 @@ import {
 } from '~/server/services/login-attempts'
 import { bindLoginRequestToBrowser, LOGIN_BINDING_COOKIE } from '~/server/services/login-binding'
 import { createLoginOtp } from '~/server/services/login-otp'
+import { fetchProConnectUserInfo, getProConnectConfig, PROCONNECT_PROVIDER_ID } from '~/server/services/proconnect'
 import { syncStudentBrevoContactOnSignup } from '~/server/student/sync-brevo-contact'
 
 export const oneDay = 24 * 60 * 60
@@ -47,6 +47,21 @@ const sendStudentWelcomeEmailSafely = async (userId: string, email: string) => {
   } catch (error) {
     Sentry.captureException(error, { tags: { step: 'sendStudentWelcomeEmail' }, extra: { userId } })
   }
+}
+
+const proConnect = getProConnectConfig()
+
+type TAuthHookContext = { path?: string; params?: Record<string, unknown> } | null | undefined
+
+export const isProConnectCallback = (ctx: TAuthHookContext): boolean =>
+  ctx?.path === '/callback/:id' && ctx.params?.id === PROCONNECT_PROVIDER_ID
+
+const isAdminEmail = async (email: string) => {
+  const account = await db.query.user.findFirst({
+    where: and(eq(schema.user.email, email), eq(schema.user.role, 'admin')),
+    columns: { id: true },
+  })
+  return !!account
 }
 
 /** Actif en production seulement (défaut de Better Auth) ; exporté pour être testé contre la base. */
@@ -119,7 +134,7 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      // Bailleurs et admins se connectent uniquement par lien : pas de réinitialisation de mot de passe.
+      // Bailleurs (lien) et admins (ProConnect) n'ont pas de mot de passe : pas de réinitialisation.
       // La réponse HTTP est identique dans tous les cas.
       const account = await db.query.user.findFirst({ where: eq(schema.user.id, user.id), columns: { role: true } })
       if (account?.role !== 'user') return
@@ -153,8 +168,8 @@ export const auth = betterAuth({
           where: eq(schema.user.email, email),
           columns: { role: true },
         })
-        // Liens de connexion réservés aux bailleurs et admins : jamais aux étudiants ni à un rôle inattendu.
-        if (!canAccessOwnerSpace(usr?.role)) return
+        // Liens de connexion réservés aux bailleurs : les admins passent par ProConnect.
+        if (usr?.role !== 'owner') return
         // On n'envoie pas le lien de vérification Better Auth directement : les scanners
         // de mail d'entreprise (Safe Links, Proofpoint…) pré-ouvrent les liens en GET et
         // brûleraient le token à usage unique. On passe par une page tampon qui ne
@@ -197,6 +212,35 @@ export const auth = betterAuth({
     admin({
       impersonationSessionDuration: 60 * 60,
     }),
+    genericOAuth({
+      config: proConnect
+        ? [
+            {
+              providerId: PROCONNECT_PROVIDER_ID,
+              clientId: proConnect.clientId,
+              clientSecret: proConnect.clientSecret,
+              discoveryUrl: `${proConnect.issuer}/.well-known/openid-configuration`,
+              scopes: ['openid', 'email', 'given_name', 'usual_name'],
+              pkce: true,
+              disableImplicitSignUp: true,
+              disableSignUp: true,
+              postLogoutRedirectURI: '/',
+              getUserInfo: async ({ accessToken }) => {
+                if (!accessToken) return null
+                const info = await fetchProConnectUserInfo(proConnect, accessToken)
+                // Refusé avant tout rattachement : seul un compte administrateur existant peut être lié.
+                if (!info || !(await isAdminEmail(info.email))) return null
+                return {
+                  id: info.sub,
+                  email: info.email,
+                  name: `${info.given_name ?? ''} ${info.usual_name ?? ''}`.trim(),
+                  emailVerified: true,
+                }
+              },
+            },
+          ]
+        : [],
+    }),
     nextCookies(),
   ],
   hooks: {
@@ -227,6 +271,9 @@ export const auth = betterAuth({
       await revokeSessionsFromConsumedLinks(email)
     }),
   },
+  account: {
+    accountLinking: { enabled: true, trustedProviders: [PROCONNECT_PROVIDER_ID] },
+  },
   databaseHooks: {
     user: {
       create: {
@@ -237,6 +284,13 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        // Un administrateur n'entre que par ProConnect, et ProConnect n'ouvre que l'administration.
+        before: async (createdSession, ctx) => {
+          const usr = await db.query.user.findFirst({ where: eq(schema.user.id, createdSession.userId), columns: { role: true } })
+          if ((usr?.role === 'admin') !== isProConnectCallback(ctx)) {
+            throw APIError.from('UNAUTHORIZED', BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD)
+          }
+        },
         // Filet de sécurité : couvre l'étudiant qui avait déjà un compte et a laissé ses coordonnées
         // en étant déconnecté (le hook de vérification d'e-mail, lui, ne joue qu'à l'inscription).
         after: async (createdSession) => {
