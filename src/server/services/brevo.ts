@@ -218,15 +218,7 @@ export async function sendApplicationsSuspendedEmail(
 export async function sendContactRequestNotRetainedEmail(
   email: string,
   params: { residenceName: string; cityName: string; ownerName: string; searchUrl: string; alertUrl: string },
-  { force = false }: { force?: boolean } = {},
 ): Promise<void> {
-  // Email adressé à un étudiant : jamais d'envoi depuis un environnement de dev/recette,
-  // dont les bases contiennent de vraies adresses.
-  if (env.NEXT_PUBLIC_APP_ENV !== 'production' && !force) {
-    console.info(`[${env.NEXT_PUBLIC_APP_ENV}] email « demande non retenue » non envoyé à ${maskEmail(email)}`)
-    return
-  }
-
   await sendTemplateEmail({
     to: email,
     templateId: env.BREVO_TEMPLATE_CONTACT_NOT_RETAINED,
