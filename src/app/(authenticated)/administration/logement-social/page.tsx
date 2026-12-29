@@ -13,7 +13,7 @@ const percent = (value: number | null) =>
 
 const monthHeader = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' })
 
-const longDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+const longMonth = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
 
 const departmentLabel = (code: string | null, name: string | null) => (code === null ? 'Département inconnu' : `${code} – ${name}`)
 
@@ -132,7 +132,7 @@ export default function SocialHousingPage() {
             ) : (
               <>
                 <p className="fr-text--sm fr-text-mention--grey">
-                  Clics comptés depuis le {longDate(clicks.data.trackedSince)}, selon le département de la résidence
+                  Relevé mis à jour chaque nuit, depuis {longMonth(clicks.data.trackedSince)}. Le département est celui de la résidence.
                 </p>
                 <ClicksTable clicks={clicks.data} />
               </>

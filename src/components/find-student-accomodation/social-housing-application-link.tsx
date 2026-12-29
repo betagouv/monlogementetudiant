@@ -15,8 +15,8 @@ export const SocialHousingApplicationLink: FC<SocialHousingApplicationLinkProps>
   const trpcClient = useTRPCClient()
 
   const handleClick = () => {
-    trackEvent({ category: 'Logement', action: 'demande logement social', name: accommodationSlug })
     trpcClient.tracking.logSocialHousingClick.mutate({ accommodationSlug }).catch(() => undefined)
+    trackEvent({ category: 'Logement', action: 'demande logement social', name: accommodationSlug })
   }
 
   return (

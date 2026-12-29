@@ -24,7 +24,7 @@ import {
 } from '~/server/db/schema'
 
 export type TApplicationChannel = 'contact' | 'dossier_facile'
-export type TMetricScope = 'global' | 'owner' | 'city'
+export type TMetricScope = 'global' | 'owner' | 'city' | 'department'
 
 type TMetricRow = { metric: EMonthlyMetric; scope: TMetricScope; scopeId: number; value: number; boursiers: number | null }
 
@@ -178,6 +178,12 @@ const countCounters = async (month: TMonth): Promise<TMetricRow[]> => {
     .from(trackingEvents)
     .where(and(eq(trackingEvents.type, 'owner.landing_click'), inMonth(trackingEvents.createdAt, month)))
 
+  const socialHousingClicks = await db
+    .select({ departmentId: trackingEvents.departmentId, value: count() })
+    .from(trackingEvents)
+    .where(and(eq(trackingEvents.type, 'accommodation.social_housing_click'), inMonth(trackingEvents.createdAt, month)))
+    .groupBy(trackingEvents.departmentId)
+
   const searches = await db
     .select({ cityId: trackingEvents.cityId, value: count() })
     .from(trackingEvents)
@@ -212,6 +218,15 @@ const countCounters = async (month: TMonth): Promise<TMetricRow[]> => {
     global(EMonthlyMetric.ALERT_HOUSINGS_SIMILAR, sent.similar),
     global(EMonthlyMetric.ALERT_STUDENTS_NOTIFIED, sent.students),
     global(EMonthlyMetric.ALERT_EMAILS_FAILED, failed.emails),
+    ...socialHousingClicks.map(
+      (row): TMetricRow => ({
+        metric: EMonthlyMetric.SOCIAL_HOUSING_CLICK,
+        scope: 'department',
+        scopeId: Number(row.departmentId ?? 0),
+        value: row.value,
+        boursiers: null,
+      }),
+    ),
     ...searches.map(
       (row): TMetricRow => ({
         metric: EMonthlyMetric.SEARCH_CITY,
