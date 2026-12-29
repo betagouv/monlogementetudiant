@@ -104,6 +104,23 @@ describe('brevo service', () => {
       expect(JSON.parse(fetchMock.mock.calls[0][1].body).to).toEqual([{ email: 'ops@beta.gouv.fr' }])
     })
 
+    it.each(['staging', 'development'])('envoie le refus d’une demande de contact vers le Mailpit en %s', async (appEnv) => {
+      mockEnv({ NEXT_PUBLIC_APP_ENV: appEnv, BREVO_TEMPLATE_CONTACT_NOT_RETAINED: 67 })
+      const { sendContactRequestNotRetainedEmail } = await import('./brevo')
+
+      await sendContactRequestNotRetainedEmail('user@test.com', {
+        residenceName: 'Courtilles',
+        cityName: 'Chartres',
+        ownerName: '3F',
+        searchUrl: 's',
+        alertUrl: 'a',
+      })
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+      expect(body.to).toEqual([{ email: REDIRECTED }])
+      expect(body.templateId).toBe(67)
+    })
+
     it('utilise BREVO_REDIRECT_DOMAIN', async () => {
       mockEnv({ NEXT_PUBLIC_APP_ENV: 'staging', BREVO_REDIRECT_DOMAIN: 'qa.example.org' })
       const { sendTemplateEmail } = await import('./brevo')
