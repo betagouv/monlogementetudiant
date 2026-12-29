@@ -43,3 +43,13 @@ export const useAdminCityMetrics = (month: string) => {
   const trpc = useTRPC()
   return useQuery(trpc.admin.metrics.cities.queryOptions({ month }))
 }
+
+export const useAdminSocialHousingScope = () => {
+  const trpc = useTRPC()
+  return useQuery(trpc.admin.metrics.socialHousingScope.queryOptions())
+}
+
+export const useAdminSocialHousingClicks = (range: TMonthRange) => {
+  const trpc = useTRPC()
+  return useQuery(trpc.admin.metrics.socialHousingClicks.queryOptions({ range }))
+}
