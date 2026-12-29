@@ -24,6 +24,18 @@ test.describe("Fiche d'une résidence", () => {
     await expect(offerLink).toHaveAttribute('target', '_blank')
   })
 
+  test('enregistre le clic vers la demande de logement social', async ({ page, context }) => {
+    await gotoHydrated(page, '/trouver-un-logement-etudiant/ville/lyon/residence-demo-confluence')
+
+    const link = page.getByRole('link', { name: /Faire une demande de logement social/ })
+    await expect(link).toHaveAttribute('target', '_blank')
+    await context.route('https://www.demande-logement-social.gouv.fr/**', (route) => route.fulfill({ body: 'ok' }))
+
+    const tracked = page.waitForResponse((response) => response.url().includes('tracking.logSocialHousingClick'))
+    await link.click()
+    expect((await tracked).ok()).toBe(true)
+  })
+
   test('propose d’appeler la résidence', async ({ page }) => {
     await page.goto(FICHE_CENTRE)
 

@@ -554,6 +554,8 @@ async function seedStudentSpace(db: Db, ref: DemoReferential, students: Student[
 async function seedTrackingEvents(db: Db, ref: DemoReferential, students: Student[], random: Random, clock: Clock) {
   const published = ref.residences.filter((r) => r.published)
   const withLanding = [ref.owners.contacts, ref.owners.dossierFacile, ref.owners.none]
+  const socialHousing = published.filter((r) => r.socialHousingRequired)
+  const departmentByCity = new Map(ref.cities.map((c) => [c.id, c.departmentId]))
   const rows: (typeof trackingEvents.$inferInsert)[] = []
   const session = () => fakeHash(random).slice(0, 32)
 
@@ -605,6 +607,19 @@ async function seedTrackingEvents(db: Db, ref: DemoReferential, students: Studen
           createdAt: new Date(createdAt.getTime() + 30_000),
         })
       }
+    }
+    for (let i = 0; i < (socialHousing.length > 0 ? 1 + (day % 2) : 0); i++) {
+      const residence = socialHousing[(day + i) % socialHousing.length]!
+      rows.push({
+        type: 'accommodation.social_housing_click',
+        accommodationId: residence.id,
+        ownerId: residence.ownerId,
+        cityId: residence.cityId,
+        departmentId: departmentByCity.get(residence.cityId) ?? null,
+        userId: (day + i) % 4 === 0 ? (students[(day + i) % students.length]?.id ?? null) : null,
+        sessionId: `seed-social-${day}-${i}`,
+        createdAt: clock.daysAgo(day + 0.3 + 0.2 * i),
+      })
     }
     for (let i = 0; i < volume(1); i++) {
       rows.push({ type: 'owner.landing_click', ownerId: random.pick(withLanding).id, sessionId: session(), createdAt: at() })

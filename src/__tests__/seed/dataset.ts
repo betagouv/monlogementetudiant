@@ -15,7 +15,7 @@
  *
  * Données entièrement fictives et déterministes (graine fixe), dates relatives au jour du lancement.
  */
-import { and, count, eq, isNotNull, isNull, ne, type SQL } from 'drizzle-orm'
+import { and, count, countDistinct, eq, isNotNull, isNull, ne, type SQL } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { CONTACT_DEACTIVATION_REASONS } from '../../enums/contact-deactivation-reason'
 import { EContactStatus } from '../../enums/contact-status'
@@ -27,6 +27,7 @@ import {
   reminderEmailItems,
   reminderEmails,
   studentSearchOutcomes,
+  trackingEvents,
 } from '../../server/db/schema'
 import { createAcademy, createAccommodation, createCity, createDepartment, createExternalSource } from '../fixtures/factories'
 import { squareBoundary } from '../helpers/geo'
@@ -71,6 +72,17 @@ async function assertMinimalVolumes() {
   for (const [name, table, minimum] of MINIMAL_VOLUMES) {
     const [{ total }] = await db.select({ total: count() }).from(table)
     if (total < minimum) missing.push(`${name} : ${total} ligne(s), ${minimum} attendue(s) au minimum`)
+  }
+  const socialHousingClick = eq(trackingEvents.type, 'accommodation.social_housing_click')
+  const [socialHousingClicks] = await db
+    .select({ total: count(), departments: countDistinct(trackingEvents.departmentId) })
+    .from(trackingEvents)
+    .where(socialHousingClick)
+  if (socialHousingClicks.total < 20) {
+    missing.push(`tracking_event (accommodation.social_housing_click) : ${socialHousingClicks.total} ligne(s), 20 attendue(s) au minimum`)
+  }
+  if (socialHousingClicks.departments < 2) {
+    missing.push('tracking_event (accommodation.social_housing_click) : clics attendus dans au moins deux départements')
   }
   const surveyCases: [string, SQL | undefined][] = [
     ['réponse étudiant « oui »', eq(contactRequests.studentHousingObtained, true)],
