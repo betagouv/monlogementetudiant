@@ -11,6 +11,7 @@ export type TrackingEventType =
   | 'accommodation.viewed'
   | 'accommodation.consult_offer'
   | 'owner.landing_click'
+  | 'accommodation.social_housing_click'
 
 type LogTrackingEventParams = {
   type: TrackingEventType
