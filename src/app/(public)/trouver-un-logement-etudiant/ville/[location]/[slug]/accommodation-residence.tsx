@@ -1,10 +1,9 @@
 import Alert from '@codegouvfr/react-dsfr/Alert'
 import Button from '@codegouvfr/react-dsfr/Button'
 import clsx from 'clsx'
-import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
+import { SocialHousingApplicationLink } from '~/components/find-student-accomodation/social-housing-application-link'
 import { TooltipHoverOnly } from '~/components/tooltip-hover-only'
-import { NewWindowHint } from '~/components/ui/new-window'
 import { EResidenceType } from '~/enums/residence-type'
 import { ETargetAudience } from '~/enums/target-audience'
 import { TAccomodationDetails } from '~/schemas/accommodations/accommodations'
@@ -131,15 +130,9 @@ export const AccommodationResidence = async ({ accommodation }: AccommodationRes
                   })}
                   &nbsp;
                 </span>
-                <Link
-                  className="fr-link fr-link--icon-right fr-icon-arrow-right-line fr-text--sm fr-mt-1v"
-                  href={socialHousingApplicationLink.url}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
+                <SocialHousingApplicationLink href={socialHousingApplicationLink.url} accommodationSlug={accommodation.slug}>
                   {t('socialHousingRequiredLink')}
-                  <NewWindowHint />
-                </Link>
+                </SocialHousingApplicationLink>
               </div>
             )}
           </div>

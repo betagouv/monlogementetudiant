@@ -4,6 +4,7 @@ import { hashIp } from '~/server/contacts/rate-limit'
 import { db } from '~/server/db'
 import { accommodationAddresses } from '~/server/db/schema/accommodation-addresses'
 import { accommodations } from '~/server/db/schema/accommodations'
+import { cities } from '~/server/db/schema/cities'
 import { isTrackingThrottled, logAccommodationView, logTrackingEvent, TRACKING_DEDUPE } from '~/server/services/tracking-event-logger'
 import { getOrCreateTrackingSessionId } from '~/server/services/tracking-session'
 import { baseProcedure, createTRPCRouter } from '../init'
@@ -12,7 +13,7 @@ import { baseProcedure, createTRPCRouter } from '../init'
 const throttled = (clientIp: string | null) => isTrackingThrottled(hashIp(clientIp))
 
 const logAccommodationClick = async (
-  type: 'accommodation.consult_offer' | 'owner.landing_click',
+  type: 'accommodation.consult_offer' | 'owner.landing_click' | 'accommodation.social_housing_click',
   slug: string,
   userId: string | undefined,
 ) => {
@@ -21,12 +22,14 @@ const logAccommodationClick = async (
       id: accommodations.id,
       ownerId: accommodations.ownerId,
       cityId: accommodationAddresses.cityId,
+      departmentId: cities.departmentId,
     })
     .from(accommodations)
     .leftJoin(
       accommodationAddresses,
       and(eq(accommodationAddresses.accommodationId, accommodations.id), eq(accommodationAddresses.isMain, true)),
     )
+    .leftJoin(cities, eq(cities.id, accommodationAddresses.cityId))
     .where(and(eq(accommodations.slug, slug), eq(accommodations.published, true)))
     .limit(1)
   if (!accom) return
@@ -37,6 +40,7 @@ const logAccommodationClick = async (
     accommodationId: accom.id,
     ownerId: accom.ownerId ?? undefined,
     cityId: accom.cityId ?? undefined,
+    departmentId: type === 'accommodation.social_housing_click' ? (accom.departmentId ?? undefined) : undefined,
     userId,
     sessionId,
     dedupeSeconds: TRACKING_DEDUPE.CONSULT_OFFER_SECONDS,
@@ -89,5 +93,10 @@ export const trackingRouter = createTRPCRouter({
   logOwnerLandingClick: baseProcedure.input(z.object({ accommodationSlug: z.string().min(1) })).mutation(async ({ ctx, input }) => {
     if (await throttled(ctx.clientIp)) return
     await logAccommodationClick('owner.landing_click', input.accommodationSlug, ctx.session?.user.id)
+  }),
+
+  logSocialHousingClick: baseProcedure.input(z.object({ accommodationSlug: z.string().min(1) })).mutation(async ({ ctx, input }) => {
+    if (await throttled(ctx.clientIp)) return
+    await logAccommodationClick('accommodation.social_housing_click', input.accommodationSlug, ctx.session?.user.id)
   }),
 })
