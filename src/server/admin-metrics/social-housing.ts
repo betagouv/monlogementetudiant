@@ -1,13 +1,11 @@
-import { addMonths, format } from 'date-fns'
-import { and, eq, gte, lt, min, sql } from 'drizzle-orm'
+import { and, eq, gte, lte, min, sql } from 'drizzle-orm'
+import { EMonthlyMetric } from '~/enums/monthly-metric'
 import type { TMonthRange } from '~/schemas/admin-metrics/month-range'
-import { listMonths, monthOf, monthStart, share, type TMonth } from '~/server/admin-metrics/months'
+import { listMonths, share, type TMonth } from '~/server/admin-metrics/months'
 import { db } from '~/server/db'
 import { accommodations } from '~/server/db/schema/accommodations'
+import { monthlyMetrics } from '~/server/db/schema/admin-metrics'
 import { departments } from '~/server/db/schema/departments'
-import { trackingEvents } from '~/server/db/schema/tracking-events'
-
-const CLICK_TYPE = 'accommodation.social_housing_click'
 
 export type TSocialHousingScope = {
   owners: number
@@ -29,7 +27,7 @@ export type TSocialHousingClicks = {
   totals: number[]
   total: number
   rows: TSocialHousingClickRow[]
-  trackedSince: string | null
+  trackedSince: TMonth | null
 }
 
 export const getSocialHousingScope = async (): Promise<TSocialHousingScope> => {
@@ -52,27 +50,24 @@ const sum = (values: number[]) => values.reduce((acc, value) => acc + value, 0)
 
 export const getSocialHousingClicks = async (range: TMonthRange): Promise<TSocialHousingClicks> => {
   const months = listMonths(range)
-  const from = monthStart(range.from)
-  const to = monthStart(format(addMonths(new Date(`${range.to}-01T00:00:00`), 1), 'yyyy-MM'))
-  const month = monthOf(trackingEvents.createdAt)
+  const isClick = and(eq(monthlyMetrics.metric, EMonthlyMetric.SOCIAL_HOUSING_CLICK), eq(monthlyMetrics.scope, 'department'))
 
   const [counts, [first]] = await Promise.all([
     db
       .select({
-        month,
-        departmentId: trackingEvents.departmentId,
+        month: monthlyMetrics.month,
+        departmentId: monthlyMetrics.scopeId,
         code: departments.code,
         name: departments.name,
-        value: sql<number>`count(*)::int`,
+        value: monthlyMetrics.value,
       })
-      .from(trackingEvents)
-      .leftJoin(departments, eq(departments.id, trackingEvents.departmentId))
-      .where(and(eq(trackingEvents.type, CLICK_TYPE), gte(trackingEvents.createdAt, from), lt(trackingEvents.createdAt, to)))
-      .groupBy(month, trackingEvents.departmentId, departments.code, departments.name),
+      .from(monthlyMetrics)
+      .leftJoin(departments, eq(departments.id, monthlyMetrics.scopeId))
+      .where(and(isClick, gte(monthlyMetrics.month, range.from), lte(monthlyMetrics.month, range.to))),
     db
-      .select({ since: min(trackingEvents.createdAt) })
-      .from(trackingEvents)
-      .where(eq(trackingEvents.type, CLICK_TYPE)),
+      .select({ since: min(monthlyMetrics.month) })
+      .from(monthlyMetrics)
+      .where(isClick),
   ])
 
   const byDepartment = new Map<number | null, TSocialHousingClickRow>()
@@ -82,7 +77,7 @@ export const getSocialHousingClicks = async (range: TMonthRange): Promise<TSocia
     const key = count.code === null ? null : count.departmentId
     const row = byDepartment.get(key) ?? {
       departmentCode: count.code,
-      departmentName: count.name,
+      departmentName: count.code === null ? null : count.name,
       values: months.map(() => 0),
       total: 0,
     }
@@ -98,5 +93,5 @@ export const getSocialHousingClicks = async (range: TMonthRange): Promise<TSocia
   })
   const totals = months.map((_, index) => sum(rows.map((row) => row.values[index] ?? 0)))
 
-  return { months, totals, total: sum(totals), rows, trackedSince: first?.since?.toISOString() ?? null }
+  return { months, totals, total: sum(totals), rows, trackedSince: first?.since ?? null }
 }

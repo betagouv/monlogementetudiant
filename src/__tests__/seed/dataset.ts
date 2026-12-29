@@ -19,9 +19,11 @@ import { and, count, countDistinct, eq, isNotNull, isNull, ne, type SQL } from '
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { CONTACT_DEACTIVATION_REASONS } from '../../enums/contact-deactivation-reason'
 import { EContactStatus } from '../../enums/contact-status'
+import { EMonthlyMetric } from '../../enums/monthly-metric'
 import { ESearchOutcomeSource, SEARCH_OUTCOME_ANSWERS } from '../../enums/search-outcome'
 import {
   contactRequests,
+  monthlyMetrics,
   ownerContactDeactivationReasons,
   reminderEmailEvents,
   reminderEmailItems,
@@ -80,6 +82,13 @@ async function assertMinimalVolumes() {
     .where(socialHousingClick)
   if (socialHousingClicks.total < 20) {
     missing.push(`tracking_event (accommodation.social_housing_click) : ${socialHousingClicks.total} ligne(s), 20 attendue(s) au minimum`)
+  }
+  const [socialHousingMetrics] = await db
+    .select({ months: countDistinct(monthlyMetrics.month), departments: countDistinct(monthlyMetrics.scopeId) })
+    .from(monthlyMetrics)
+    .where(eq(monthlyMetrics.metric, EMonthlyMetric.SOCIAL_HOUSING_CLICK))
+  if (socialHousingMetrics.months < 3 || socialHousingMetrics.departments < 2) {
+    missing.push('monthly_metric (social_housing_click) : relevé attendu sur au moins trois mois et deux départements')
   }
   if (socialHousingClicks.departments < 2) {
     missing.push('tracking_event (accommodation.social_housing_click) : clics attendus dans au moins deux départements')

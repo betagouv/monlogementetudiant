@@ -386,6 +386,7 @@ export async function seedReferential(lyonAcademyId: number, random: Random, clo
         typology('t2', 690, 780, [35, 45], 10, 0),
       ],
       extra: {
+        socialHousingRequired: true,
         ...EQUIPMENT_FULL,
         nbAccessibleApartments: 4,
         externalUrl: 'https://habitat-demo.example.com/confluence',

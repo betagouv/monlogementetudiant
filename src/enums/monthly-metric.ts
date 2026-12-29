@@ -1,6 +1,7 @@
 export enum EMonthlyMetric {
   CONSULT_OFFER = 'consult_offer',
   OWNER_LANDING_CLICK = 'owner_landing_click',
+  SOCIAL_HOUSING_CLICK = 'social_housing_click',
   SEARCH_CITY = 'search_city',
   CITY_AVAILABLE = 'city_available',
   CITY_KNOWN_TOTAL = 'city_known_total',
