@@ -222,6 +222,7 @@ export const auth = betterAuth({
               discoveryUrl: `${proConnect.issuer}/.well-known/openid-configuration`,
               scopes: ['openid', 'email', 'given_name', 'usual_name'],
               pkce: true,
+              prompt: 'login',
               disableImplicitSignUp: true,
               disableSignUp: true,
               postLogoutRedirectURI: '/',
