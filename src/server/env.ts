@@ -131,6 +131,10 @@ export const envSchema = z.object({
   // cache-handler.mjs, comme IMAGE_CACHE_MEMORY_MB.
   IMAGE_CACHE_S3_DISABLED: z.enum(['0', '1', 'true', 'false']).default('0'),
 
+  // À n'activer qu'une fois `backfill-image-variants` passé sur le bucket : les photos de résidences
+  // sont alors servies depuis leurs variantes S3 au lieu de `/_next/image`. Inlinée au build.
+  NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED: z.enum(['0', '1']).default('0'),
+
   // Geocoding
   GEOCODING_API_URL: z.url().default('https://data.geopf.fr/geocodage/search'),
 
@@ -231,6 +235,7 @@ export const WEB_ONLY_ENV = [
   'NEXT_PUBLIC_CALENDLY_URL',
   'NEXT_PUBLIC_DOSSIERFACILE_LOCATAIRE_URL',
   'NEXT_PUBLIC_GITBOOK_URL',
+  'NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED',
   'NEXT_PUBLIC_MATOMO_SITE_ID',
   'NEXT_PUBLIC_MATOMO_URL',
   'NEXT_PUBLIC_TALLY_URL',

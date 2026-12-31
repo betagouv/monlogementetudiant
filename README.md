@@ -253,6 +253,23 @@ dernier est importé par un chemin interne à Next, non couvert par son semver p
 revérifier à chaque montée de version majeure** — le handler échoue au boot plutôt que de
 dégrader le cache en silence.
 
+##### Variantes pré-calculées des photos de résidences
+
+`uploadFile` dépose, à côté de chaque photo (jpeg, png, webp, avif), ses variantes WebP en 256, 640,
+828, 1200 et 1920 px sous `image-variants/<clé de la photo>/<largeur>.webp`, publiques et immuables.
+`deleteFile` et `audit-storage --write` les suppriment avec leur source.
+
+Le composant `MediaImage` (`src/components/ui/media-image.tsx`) sert ces variantes directement depuis
+S3 quand `NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED=1`, et passe par `/_next/image` sinon : les containers
+web n'encodent alors plus les photos avec sharp. La variable est inlinée au build, la changer demande
+un redéploiement.
+
+Mise en service :
+
+1. déployer, puis lancer `pnpm cli backfill-image-variants` (reprenable, `--dry-run` pour compter) ;
+2. relancer la commande jusqu'à « 0 image(s) sans variantes complètes » ;
+3. poser `NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED=1` sur l'app web et redéployer.
+
 #### `purge-logs` — Purger les tables append-only
 
 ```bash

@@ -1,7 +1,7 @@
 'use client'
 
-import Image from 'next/image'
 import { accommodationPicturesModal } from '~/components/accommodation/accommodation-images'
+import { MediaImage } from '~/components/ui/media-image'
 import styles from './accommodation-image.module.css'
 
 export const AccommodationImage = ({
@@ -23,7 +23,7 @@ export const AccommodationImage = ({
   openModalLabel?: string
   withModal: boolean
 }) => {
-  const image = <Image src={src} alt={alt} width={width} height={height} className={className} />
+  const image = <MediaImage src={src} alt={alt} width={width} height={height} className={className} />
 
   if (!withModal) return image
 

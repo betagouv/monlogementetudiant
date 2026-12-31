@@ -10,6 +10,7 @@ import { backfillBrevoContacts } from './commands/backfill-brevo-contacts'
 import { backfillBrevoOwners } from './commands/backfill-brevo-owners'
 import { backfillCacheControl } from './commands/backfill-cache-control'
 import { backfillGeocoding } from './commands/backfill-geocoding'
+import { backfillImageVariants } from './commands/backfill-image-variants'
 import { backfillReminderEventsCommand } from './commands/backfill-reminder-events'
 import { backupDb } from './commands/backup-db'
 import { captureAvailabilitySnapshotCommand } from './commands/capture-availability-snapshot'
@@ -86,6 +87,16 @@ program
     (value: string, previous: string[] | undefined) => [...(previous ?? []), value],
   )
   .action((opts) => backfillCacheControl(opts))
+
+program
+  .command('backfill-image-variants')
+  .description("Génère les variantes WebP des photos S3 déposées avant leur calcul à l'upload")
+  .option('--dry-run', 'Compter les images à traiter sans écrire')
+  .option('--verbose', 'Afficher chaque image traitée')
+  .option('--limit <n>', "Limiter le nombre d'images", parseInt)
+  .option('--concurrency <n>', "Nombre d'images traitées en parallèle (défaut : 2)", parseInt)
+  .option('--prefix <prefix>', 'Préfixe S3 à traiter (défaut : tout le bucket)')
+  .action((opts) => backfillImageVariants(opts))
 
 program
   .command('demote-bailleur-admins')

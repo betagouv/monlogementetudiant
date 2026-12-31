@@ -1,6 +1,7 @@
 import { CopyObjectCommand, HeadObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { env } from '~/server/env'
 import { IMAGE_CACHE_PREFIX, IMMUTABLE_CACHE_CONTROL, PURGE_ARCHIVE_PREFIX, s3 } from '~/server/services/s3'
+import { IMAGE_VARIANT_PREFIX } from '~/utils/image-variants'
 
 /**
  * Rattrape le `Cache-Control` des médias déjà en place.
@@ -45,7 +46,7 @@ const DEFAULT_CONCURRENCY = 20
  *
  * Le premier attrape ce que le second laisserait passer, et réciproquement.
  */
-const EXCLUDED_PREFIXES = [IMAGE_CACHE_PREFIX, PURGE_ARCHIVE_PREFIX]
+const EXCLUDED_PREFIXES = [IMAGE_CACHE_PREFIX, IMAGE_VARIANT_PREFIX, PURGE_ARCHIVE_PREFIX]
 
 const DEFAULT_PREFIXES = ['']
 

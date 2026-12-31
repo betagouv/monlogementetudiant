@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '~/server/db'
 import { accommodations } from '~/server/db/schema/accommodations'
 import { env } from '~/server/env'
+import { hasImageVariants, imageVariantKeys } from '~/utils/image-variants'
 import { createS3Client } from './findStorageIssues'
 import type { BrokenUrl, UnreferencedFile } from './types'
 
@@ -73,6 +74,19 @@ export async function fixUnreferencedFiles(
       freedBytes += batch.slice(0, batchDeleted).reduce((sum, f) => sum + f.size, 0)
     } catch {
       errorCount += batch.length
+      continue
+    }
+
+    const variantKeys = batch.flatMap((f) => (hasImageVariants(f.key) ? imageVariantKeys(f.key) : []))
+    for (let j = 0; j < variantKeys.length; j += DELETE_BATCH_SIZE) {
+      await s3
+        .send(
+          new DeleteObjectsCommand({
+            Bucket: env.S3_BUCKET,
+            Delete: { Objects: variantKeys.slice(j, j + DELETE_BATCH_SIZE).map((Key) => ({ Key })), Quiet: true },
+          }),
+        )
+        .catch(() => undefined)
     }
   }
 
