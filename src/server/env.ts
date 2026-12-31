@@ -120,21 +120,6 @@ export const envSchema = z.object({
    */
   S3_BACKUP_BUCKET: requiredInProdOnly,
 
-  // Taille du cache d'images en mémoire de chaque container, en Mo. Lu directement par
-  // cache-handler.mjs, qui tourne hors du graphe de modules de l'app : déclaré ici pour
-  // rester documenté et validé au démarrage, pas pour y être importé.
-  IMAGE_CACHE_MEMORY_MB: z.coerce.number().int().positive().default(128),
-
-  // Coupe l'étage S3 du cache d'images : seul le cache mémoire du process reste actif.
-  // Destiné au développement local, où les identifiants S3 pointent sur un bucket partagé
-  // dont l'écriture du préfixe `image-cache/` n'est pas accordée. Lu directement par
-  // cache-handler.mjs, comme IMAGE_CACHE_MEMORY_MB.
-  IMAGE_CACHE_S3_DISABLED: z.enum(['0', '1', 'true', 'false']).default('0'),
-
-  // À n'activer qu'une fois `backfill-image-variants` passé sur le bucket : les photos de résidences
-  // sont alors servies depuis leurs variantes S3 au lieu de `/_next/image`. Inlinée au build.
-  NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED: z.enum(['0', '1']).default('0'),
-
   // Geocoding
   GEOCODING_API_URL: z.url().default('https://data.geopf.fr/geocodage/search'),
 
@@ -230,12 +215,9 @@ export const WEB_ONLY_ENV = [
   'DOSSIERFACILE_TENANT_PROFILE_URL',
   'DOSSIERFACILE_TOKEN_URL',
   'DOSSIERFACILE_WEBHOOK_API_KEY',
-  'IMAGE_CACHE_MEMORY_MB',
-  'IMAGE_CACHE_S3_DISABLED',
   'NEXT_PUBLIC_CALENDLY_URL',
   'NEXT_PUBLIC_DOSSIERFACILE_LOCATAIRE_URL',
   'NEXT_PUBLIC_GITBOOK_URL',
-  'NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED',
   'NEXT_PUBLIC_MATOMO_SITE_ID',
   'NEXT_PUBLIC_MATOMO_URL',
   'NEXT_PUBLIC_TALLY_URL',

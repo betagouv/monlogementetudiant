@@ -38,7 +38,7 @@ const DEFAULT_CONCURRENCY = 20
  * n'implémente pas les bucket policies : l'ACL objet est le seul mécanisme d'accès.
  *
  * 1. Les préfixes gérés par l'application sont exclus. `image-cache/` porte bien un
- *    `ContentType` d'image mais ses dérivées sont délibérément privées (cf. `cache-handler.mjs`),
+ *    `ContentType` d'image mais ses dérivées sont délibérément privées,
  *    et `purges/` archive des données supprimées.
  * 2. Tout objet dont le `ContentType` n'est pas `image/*` est ignoré : un bucket balayé en
  *    entier finira par contenir autre chose que des médias, et rien ne doit devenir public

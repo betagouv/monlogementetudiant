@@ -26,11 +26,7 @@ const bucket = env.S3_BUCKET
  */
 export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=15552000, immutable'
 
-/**
- * Préfixe des dérivées écrites par le cache handler Next (cache-handler.mjs). Ces objets
- * ne sont référencés par aucune ligne en base : les balayages du bucket doivent les
- * ignorer plutôt que les prendre pour des orphelins.
- */
+/** Préfixe de l'ancien cache `next/image` : objets privés, référencés par aucune ligne en base. */
 export const IMAGE_CACHE_PREFIX = `image-cache/`
 
 /** Préfixe des archives NDJSON déposées par `purge-logs` — même remarque. */

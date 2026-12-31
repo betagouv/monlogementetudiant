@@ -234,41 +234,23 @@ signale.
 scalingo --app mle-prod --region osc-secnum-fr1 run pnpm cli backfill-cache-control --verbose
 ```
 
-##### Cache des images optimisées
-
-`next/image` écrit ses dérivées dans `.next/cache/images`, sur le disque **éphémère** du
-container : avec 4 containers web, une même vignette est réencodée par sharp jusqu'à 4 fois, et
-tout repart à zéro à chaque deploy. `cache-handler.mjs` (racine du repo, branché via
-`cacheHandler` + `images.customCacheHandler` dans `next.config.mjs`) remplace ce cache local par
-un cache à deux étages : un LRU en mémoire par container (`IMAGE_CACHE_MEMORY_MB`, 128 Mo par
-défaut) devant le bucket S3, partagé par les containers et conservé entre les deploys.
-
-Les dérivées vivent sous le préfixe `image-cache/`, sans ACL publique. Comme les
-archives de `purge-logs`, elles ne sont référencées par aucune ligne en base : `audit-storage`
-les exclut explicitement de son balayage des orphelins.
-
-Seules les entrées `IMAGE` sont détournées ; le reste du cache incrémental (fetch cache des
-services WordPress / RAMSESE, pages prérendues) est délégué au `FileSystemCache` de Next. Ce
-dernier est importé par un chemin interne à Next, non couvert par son semver public : **à
-revérifier à chaque montée de version majeure** — le handler échoue au boot plutôt que de
-dégrader le cache en silence.
-
-##### Variantes pré-calculées des photos de résidences
+##### Photos de résidences : variantes pré-calculées
 
 `uploadFile` dépose, à côté de chaque photo (jpeg, png, webp, avif), ses variantes WebP en 256, 640,
 828, 1200 et 1920 px sous `image-variants/<clé de la photo>/<largeur>.webp`, publiques et immuables.
 `deleteFile` et `audit-storage --write` les suppriment avec leur source.
 
-Le composant `MediaImage` (`src/components/ui/media-image.tsx`) sert ces variantes directement depuis
-S3 quand `NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED=1`, et passe par `/_next/image` sinon : les containers
-web n'encodent alors plus les photos avec sharp. La variable est inlinée au build, la changer demande
-un redéploiement.
+Le composant `MediaImage` (`src/components/ui/media-image.tsx`) fait charger ces variantes par le
+navigateur directement depuis S3 : les containers web n'encodent pas les photos. L'URL en base reste
+celle de l'original. `/_next/image` ne sert plus que les images locales du site, aucun hôte distant
+n'y est autorisé.
 
-Mise en service :
+Toute photo affichée doit avoir ses variantes : `pnpm cli backfill-image-variants` les génère pour
+les photos déposées avant ce mécanisme (reprenable, `--dry-run` pour compter). À lancer sur chaque
+bucket avant de déployer une version qui utilise `MediaImage`.
 
-1. déployer, puis lancer `pnpm cli backfill-image-variants` (reprenable, `--dry-run` pour compter) ;
-2. relancer la commande jusqu'à « 0 image(s) sans variantes complètes » ;
-3. poser `NEXT_PUBLIC_IMAGE_VARIANTS_ENABLED=1` sur l'app web et redéployer.
+Le préfixe `image-cache/` est un vestige de l'ancien cache `next/image` : plus rien n'y écrit, il
+peut être purgé.
 
 #### `purge-logs` — Purger les tables append-only
 
