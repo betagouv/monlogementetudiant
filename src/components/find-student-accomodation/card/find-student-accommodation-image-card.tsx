@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import { parseAsString, useQueryState } from 'nuqs'
+import { MediaImage } from '~/components/ui/media-image'
 
 const PLACEHOLDER_IMAGES = [
   '/images/placeholder/logement-etudiant-chambre-1.jpg',
@@ -29,7 +30,7 @@ export const FindStudentAccommodationPlaceholderImageCard = ({ id = 0 }: { id?: 
 export const FindStudentAccommodationImageCard = ({ image }: { image: string }) => {
   const [vue] = useQueryState('vue', parseAsString)
   return (
-    <Image
+    <MediaImage
       style={{ objectFit: 'cover', width: '100%', height: '100%' }}
       src={image}
       alt=""

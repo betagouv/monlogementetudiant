@@ -1,6 +1,8 @@
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { randomUUID } from 'crypto'
 import { env } from '~/server/env'
+import { buildImageVariants } from '~/server/services/image-variants'
+import { hasImageVariants, imageVariantKey, imageVariantKeys } from '~/utils/image-variants'
 
 export const s3 = new S3Client({
   endpoint: env.S3_ENDPOINT,
@@ -34,7 +36,7 @@ export const IMAGE_CACHE_PREFIX = `image-cache/`
 /** Préfixe des archives NDJSON déposées par `purge-logs` — même remarque. */
 export const PURGE_ARCHIVE_PREFIX = `purges/`
 
-export async function uploadFile(input: { key: string; body: Buffer; contentType: string }): Promise<string> {
+async function putPublicObject(input: { key: string; body: Buffer; contentType: string }): Promise<void> {
   await s3.send(
     new PutObjectCommand({
       Bucket: bucket,
@@ -45,6 +47,27 @@ export async function uploadFile(input: { key: string; body: Buffer; contentType
       ACL: 'public-read',
     }),
   )
+}
+
+export async function uploadImageVariants(key: string, source: Buffer, sourceContentType: string): Promise<{ fallback: boolean }> {
+  const { variants, fallback } = await buildImageVariants(source, sourceContentType)
+  for (const variant of variants) {
+    await putPublicObject({ key: imageVariantKey(key, variant.width), body: variant.body, contentType: variant.contentType })
+  }
+  return { fallback }
+}
+
+export async function uploadFile(input: { key: string; body: Buffer; contentType: string }): Promise<string> {
+  await putPublicObject(input)
+
+  if (hasImageVariants(input.key)) {
+    try {
+      await uploadImageVariants(input.key, input.body, input.contentType)
+    } catch (error) {
+      await deleteFile(input.key).catch(() => undefined)
+      throw error
+    }
+  }
 
   return `${publicBaseUrl()}${input.key}`
 }
@@ -89,10 +112,6 @@ export function generateAccommodationKey(ext: string): string {
 }
 
 export async function deleteFile(key: string): Promise<void> {
-  await s3.send(
-    new DeleteObjectCommand({
-      Bucket: bucket,
-      Key: key,
-    }),
-  )
+  const keys = hasImageVariants(key) ? [key, ...imageVariantKeys(key)] : [key]
+  await Promise.all(keys.map((Key) => s3.send(new DeleteObjectCommand({ Bucket: bucket, Key }))))
 }

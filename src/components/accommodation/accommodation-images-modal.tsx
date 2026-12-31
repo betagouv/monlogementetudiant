@@ -1,9 +1,9 @@
 'use client'
 
 import Button from '@codegouvfr/react-dsfr/Button'
-import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
+import { MediaImage } from '~/components/ui/media-image'
 import { accommodationPicturesModal, photoAlt } from './accommodation-images'
 
 export const AccommodationImagesModal = ({ children, images, title }: { children: React.ReactNode; images: string[]; title: string }) => {
@@ -22,7 +22,7 @@ export const AccommodationImagesModal = ({ children, images, title }: { children
             aria-labelledby={slideTitleId}
           >
             <div style={{ position: 'relative', width: '100%', height: '50vh' }}>
-              <Image
+              <MediaImage
                 src={images[currentImage]}
                 alt={photoAlt(t, currentImage + 1, images.length, title)}
                 fill
